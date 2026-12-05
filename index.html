@@ -1867,7 +1867,7 @@ function frame(now){
   draw();
   gainT-=dt;
   {let t="";
-   if(fever>0)t=superF?`超FEVER!! 採掘スピード999%アップ\n掘り×11 換金×3 あと${Math.ceil(fever)}秒`:`FEVER! 換金×1.5 掘り×2 あと${Math.ceil(fever)}秒`;
+   if(fever>0)t=superF?`超FEVER!! 採掘スピード999%アップ\n原石×11 換金×3 あと${Math.ceil(fever)}秒`:`FEVER! 換金×1.5 原石×2 あと${Math.ceil(fever)}秒`;
    else if(batchT<1.2&&batchN>0&&batchBonus>1.01)t=`まとめ売り +${Math.round((batchBonus-1)*100)}%`;
    fgFill.style.width=(fever>0?fever/FEVER_T:Math.min(1,S.feverG/FEVER_NEED))*100+"%";
    if(feverEl.textContent!==t){feverEl.textContent=t;feverEl.hidden=!t;feverEl.classList.toggle("hot",fever>0);feverEl.classList.toggle("super",fever>0&&superF);}}
