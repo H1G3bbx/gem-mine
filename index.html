@@ -90,7 +90,6 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .set input{width:100%;accent-color:var(--gold)}
 .set p{margin:0;font-size:12px;color:var(--muted)}
 #outBtn{width:100%;font:700 15px var(--body);background:linear-gradient(90deg,#1d4a6a,#2a6a5a);color:#eaf6ff;border:1px solid #9fd8ff;border-radius:10px;padding:10px;margin-bottom:8px}
-#dGo{font:700 18px var(--body);background:linear-gradient(90deg,#1d4a6a,#2a6a5a);color:#eaf6ff;border:1px solid #9fd8ff;border-radius:12px;padding:12px 26px;margin-top:10px}
 body.out #prog,body.out #prog *,body.out #fg{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 body.out #prog .bar{background:rgba(0,0,0,.3)}
 #ngBtn{width:100%;font:700 14px var(--body);background:linear-gradient(90deg,#3a2a10,#4a3610);color:var(--gold);border:1px solid var(--gold);border-radius:10px;padding:9px;margin-bottom:8px}
@@ -335,7 +334,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
       <button class="close" type="button" id="wNew">新しく始める</button>
     </div>
   </div>
-  <div id="despair" hidden><div id="dA"></div><div id="dB"></div><button id="dGo" type="button" hidden>外の山へ出る</button></div>
+  <div id="despair" hidden><div id="dA"></div><div id="dB"></div></div>
   <div id="loading">宝石鉱山</div>
 </div>
 
@@ -1318,10 +1317,9 @@ function despair(){
   setTimeout(()=>{a.classList.add("strike");},1400);
   setTimeout(()=>{const t0=performance.now();(function roll(){const k=Math.min(1,(performance.now()-t0)/2200);b.textContent="残り "+fmt(k<1?Math.pow(10,10.9+k*12):GOAL2-S.oreDug)+"個";if(k<1)requestAnimationFrame(roll);})();},2400);
   try{navigator.vibrate&&navigator.vibrate([200,100,400]);}catch(_){}
-  setTimeout(()=>{if(!O)$("dGo").hidden=false;},4800);
-  el.onclick=e=>{if(e.target.id!=="dGo")el.hidden=true;};setTimeout(()=>{if($("dGo").hidden)el.hidden=true;},9000);
+  el.onclick=()=>{el.hidden=true;};setTimeout(()=>{el.hidden=true;},9000);
 }
-$("dGo").addEventListener("click",goOutside);$("outBtn").addEventListener("click",goOutside);
+$("outBtn").addEventListener("click",goOutside);
 // Shrink the money text if it would run into the top buttons or past the HUD column.
 function fitMoney(){moneyEl.style.fontSize="";const m=moneyEl.getBoundingClientRect(),t=document.querySelector(".top-right").getBoundingClientRect();
   let room=moneyEl.parentElement.getBoundingClientRect().width;if(m.top<t.bottom&&m.bottom>t.top)room=Math.min(room,t.left-m.left-8);
@@ -1493,7 +1491,7 @@ $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("set
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
 // The run before is kept whole: in localStorage (gem-mine-before-ng) and, when cloud save is on, under a new 引き継ぎコード.
 let ngArmed=false;
-function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!ok&&!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=!ok;
+function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=!ok;
   $("ngInfo").textContent=S.loop>1?`いま ${S.loop}周目（売値×${fmt(loopMul())}）`:"";
   const b=(S.ngBak||[]).slice(-1)[0];$("ngBak").textContent=b?`${b.loop}周目のセーブ：コード ${b.code}（引き継ぐに入れると戻れる）`:"";}
 $("ngBtn").addEventListener("click",async e=>{
@@ -1843,9 +1841,46 @@ function placeCamera(dt){
   jetFx=Math.max(0,jetFx-dt);beam.visible=jetFx>0;
   if(beam.visible){beam.scale.set(1,jetEnd,1);beam.position.set(0.18,-0.25,-jetEnd/2);beam.material.opacity=0.3+jetFx*4;}
 }
+// ---- 777億 (ひげ): the rock wall behind the sell machine rumbles open, and walking through it leads outside ----
+const DOOR=(()=>{const a=Math.atan2(M.z,M.x),r=CAVE_R-2.2;return {a,x:Math.cos(a)*r,z:Math.sin(a)*r,w:5.6,h:7};})();
+let doorShaft=null,doorK=S.doorOpen?1:0,doorAnim=-1,doorGo=false,doorDust=0;
+const doorSlab=new THREE.Mesh(new THREE.BoxGeometry(DOOR.w+0.3,DOOR.h+0.3,0.7),new THREE.MeshStandardMaterial({color:0x9a8270,roughness:1,map:tex("tex_rock_brown.jpg",2,2)}));
+const doorLight=new THREE.PointLight(0xd8ecff,0,26,1.2);
+if(!O){
+  const G=new THREE.Group(),a=DOOR.a;G.position.set(DOOR.x,0,DOOR.z);G.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a));scene.add(G);
+  const rock=new THREE.MeshStandardMaterial({color:0x8a7668,roughness:1,map:tex("tex_rock_brown.jpg",2,3)}),wood=new THREE.MeshStandardMaterial({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);G.add(m);return m;};
+  const W=DOOR.w,Hh=DOOR.h;
+  add(new THREE.BoxGeometry(2.2,Hh+2.4,1.6),rock,-(W/2+1.1),(Hh+2.4)/2,-0.6);add(new THREE.BoxGeometry(2.2,Hh+2.4,1.6),rock,W/2+1.1,(Hh+2.4)/2,-0.6);
+  add(new THREE.BoxGeometry(W+4.4,2.6,1.6),rock,0,Hh+1.3,-0.6);
+  add(new THREE.BoxGeometry(W+4.4,6,0.4),rock,0,Hh/2,-1.6);   // back plate, hidden by the sky once open
+  add(new THREE.BoxGeometry(.4,Hh,.4),wood,-W/2-.1,Hh/2,0.3);add(new THREE.BoxGeometry(.4,Hh,.4),wood,W/2+.1,Hh/2,0.3);add(new THREE.BoxGeometry(W+.8,.4,.4),wood,0,Hh+.1,0.3);
+  const sky=add(new THREE.PlaneGeometry(W,Hh),new THREE.MeshBasicMaterial({color:0xd6ecff,fog:false}),0,Hh/2,-1.35);
+  sky.userData.door=1;
+  // loose boulders around the opening so it reads as rock, not a box
+  const lg=lumpGeo(1.1,1);for(let q=0;q<22;q++){const u=q/21,side=q%2?1:-1,onTop=q>=14;
+    const m=add(lg,rock,onTop?(u-0.83)*(W+3)*5:side*(W/2+0.7+hash(q,1)*1.2),onTop?Hh+0.6+hash(q,2)*1.6:hash(q,3)*(Hh+1),0.2+hash(q,4)*0.5);
+    const f=0.8+hash(q,5)*0.9;m.scale.set(f,f*(0.8+hash(q,6)*0.4),f);m.rotation.set(hash(q,7)*6,hash(q,8)*6,0);}
+  // light falling in on the floor
+  const shaft=add(new THREE.PlaneGeometry(W,9),new THREE.MeshBasicMaterial({color:0xe8f4ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),0,0.03,4.5);shaft.rotation.x=-Math.PI/2;doorShaft=shaft;
+  doorSlab.position.set(0,Hh/2-doorK*(Hh+0.4),-0.1);G.add(doorSlab);
+  doorLight.position.set(0,3,2.5);G.add(doorLight);doorLight.intensity=doorK*45;
+}
+function doorUpd(dt){
+  if(O)return;
+  if(!S.doorOpen&&doorAnim<0&&S.oreDug>=GOAL1&&$("despair").hidden){doorAnim=0;try{navigator.vibrate&&navigator.vibrate([300,120,300,120,600]);}catch(_){}}
+  if(doorAnim>=0){doorAnim=Math.min(1,doorAnim+dt/5.5);const k=doorAnim;doorK=k*k*(3-2*k);
+    shake=Math.max(shake,0.22+0.2*Math.sin(doorAnim*40));doorDust-=dt;
+    if(doorDust<=0){doorDust=0.12;burst(DOOR.x+(Math.random()-.5)*DOOR.w*0.9,0.3,DOOR.z,8,1.4);}
+    if(doorAnim>=1){doorAnim=-1;S.doorOpen=1;save();}}
+  doorSlab.position.y=DOOR.h/2-doorK*(DOOR.h+0.4);doorSlab.visible=doorK<0.999;doorLight.intensity=doorK*45;if(doorShaft)doorShaft.material.opacity=doorK*0.22;
+  if(doorK>=1&&!doorGo&&Math.hypot(P.x-DOOR.x,P.z-DOOR.z)<2.4){doorGo=true;
+    const w=document.createElement("div");w.style.cssText="position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .9s;z-index:99;pointer-events:none";document.body.appendChild(w);
+    requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,950);}
+}
 function blockedForPlayer(x,z){
   const rr=0.55;
-  if(Math.hypot(x,z)>CAVE_R-2)return true;
+  if(Math.hypot(x,z)>CAVE_R-2&&!(doorK>=1&&Math.hypot(x-DOOR.x,z-DOOR.z)<3))return true;
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const c=colAt(x+a*rr*.8,z+b*rr*.8);if(c>=0&&colH[c]>=2)return true;}
   const mx=x-M.x,mz=z-M.z;if(Math.hypot(mx,mz)<M.half*1.3+rr)return true;
   if(Math.hypot(x-FM.x,z-FM.z)<0.9+rr)return true;
@@ -1923,7 +1958,7 @@ function step(dt){
   const nx=P.x+(mx*cy+mz*sy)*v*dt,nz=P.z+(-mx*sy+mz*cy)*v*dt;
   if(!blockedForPlayer(nx,P.z))P.x=nx;
   if(!blockedForPlayer(P.x,nz))P.z=nz;
-  placeCamera(dt);
+  placeCamera(dt);doorUpd(dt);
 
   const T=TOOLS[S.tool];
   updateFalling(dt);
