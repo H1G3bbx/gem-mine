@@ -1136,9 +1136,14 @@ app.addEventListener("pointerup",endPtr);app.addEventListener("pointercancel",en
 app.addEventListener("contextmenu",e=>e.preventDefault());
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;keys[e.code]=true;if(e.code==="Space"||e.code==="KeyF")throwHeld=true;if(e.code==="KeyE")digHeld=true;});
 addEventListener("keyup",e=>{keys[e.code]=false;if(e.code==="Space"||e.code==="KeyF")throwHeld=false;if(e.code==="KeyE")digHeld=false;});
+// A held button must let go even if it disappears under the finger: iOS Safari can skip pointerup on a button that
+// was hidden mid-press, which left 投げる "held" so every stone picked up afterwards was thrown at once.
 function holdBtn(el,set){
-  el.addEventListener("pointerdown",e=>{e.stopPropagation();set(true);el.classList.add("on");try{el.setPointerCapture(e.pointerId);}catch(_){}});
-  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>el.addEventListener(ev,()=>{set(false);el.classList.remove("on");}));
+  let pid=null;const up=()=>{pid=null;set(false);el.classList.remove("on");};
+  el.addEventListener("pointerdown",e=>{e.stopPropagation();pid=e.pointerId;set(true);el.classList.add("on");try{el.setPointerCapture(e.pointerId);}catch(_){}});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>el.addEventListener(ev,up));
+  ["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,e=>{if(pid!==null&&e.pointerId===pid)up();},true));
+  el.release=()=>{if(pid!==null)up();};
 }
 const throwBtn=$("throwBtn"),digBtn=$("digBtn");
 holdBtn(throwBtn,v=>{throwHeld=v;});holdBtn(digBtn,v=>{digHeld=v;});
@@ -1183,7 +1188,7 @@ function hud(){
   setText(bagTx,bagDef().direct?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
   bagEl.classList.toggle("full",bagTotal()>=capacity());
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
-  throwBtn.hidden=bagDef().direct||bagCount()===0;
+  throwBtn.hidden=bagDef().direct||bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
