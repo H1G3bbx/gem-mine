@@ -623,7 +623,10 @@ let exM={yld:1,spd:1,dmg:1};
 function computeEx(){exM={yld:exMul("yld"),spd:exMul("spd"),dmg:exMul("dmg")};}
 computeEx();
 
-const powerVs=g=>S.tool===0||TOOLS[S.tool].tier>=g?1:Math.pow(0.2,g-TOOLS[S.tool].tier);   // dig efficiency against a grade
+// ひげ: a new tool fell to 20% too soon to enjoy it. Each tool now digs at full power up to 2 grades above its own
+// (its whole first mountain, core included); past that it drops to 50%, then 1/5 per further grade.
+const GRACE=2,fullTier=t=>TOOLS[t].tier+GRACE;
+const powerVs=g=>S.tool===0||fullTier(S.tool)>=g?1:0.5*Math.pow(0.2,g-fullTier(S.tool)-1);   // dig efficiency against a grade
 const toolHz=()=>TOOLS[S.tool].hz*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*colMul.spd*exM.spd;
 const toolYld=()=>TOOLS[S.tool].yld*(1+0.2*S.yldLv)*colMul.yld*exM.yld;
 const capOf=(t,lv)=>BAGS[t].c===Infinity?Infinity:Math.floor(BAGS[t].c*(1+0.2*lv));
@@ -1413,7 +1416,7 @@ function hitCells(list,dmg,gain,mult,force){
   let cx=0,cy=0,cz=0,n=0,shown=0;
   for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
     const q=idx(c,l);if(ctype[q]>=90)continue;const g=grade[q];
-    if(force){if(g>T.tier)continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
+    if(force){if(g>T.tier+GRACE)continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
     if(force||hp[q]<=0){cellPos(q,tmpV);dropFrom(q,gain,mult);cx+=tmpV.x;cy+=tmpV.y;cz+=tmpV.z;n++;let a=kill.get(c);if(!a)kill.set(c,a=[]);a.push(l);}
     else{refreshCell(q);if(shown++<6){cellPos(q,tmpV);burst(tmpV.x+(P.x-tmpV.x)*0.3,tmpV.y,tmpV.z+(P.z-tmpV.z)*0.3,2,0.6);}}
   }
@@ -1746,7 +1749,7 @@ function step(dt){
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):spAct()==="jet"?raycastBlock(spVal()):spAct()==="laser"?raycastBlock(T.reach):findTarget(reachOf());
   crossEl.classList.toggle("hit",!!target);
-  {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>T.tier&&S.tool>0){const nt=TOOLS.find(t=>t.tier>=g),e=powerVs(g)*100;msg=`硬さ${g+1}：効率 ${e<1?e.toPrecision(1):Math.round(e)}%`+(nt?`　${nt.name}なら全力`:"");}}
+  {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>T.tier+GRACE&&S.tool>0){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;msg=`硬さ${g+1}：効率 ${e<1?e.toPrecision(1):Math.round(e)}%`+(nt?`　${nt.name}なら全力`:"");}}
    if(hardEl.textContent!==msg){hardEl.textContent=msg;hardEl.hidden=!msg;}}
 
   digT-=dt;
