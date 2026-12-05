@@ -107,11 +107,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:22px;color:var(--gold);background:var(--bg)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#hint{transition:none}#shopBtn.ready{animation:none}}
-#cols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-bottom:8px}
+#cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:8px}
 #cols .gem{background:rgba(255,255,255,.06);border-radius:10px;padding:6px 4px;text-align:center;font-size:11px}
 #cols .gem img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
 #cols .gem b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cols .gem small{opacity:.7}
+#cols .gem small{opacity:.7;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cols .gem{min-width:0}
 #getBtn{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:110px;height:110px;border:3px solid #ffe9a8;background:radial-gradient(circle,rgba(255,240,190,.45),rgba(255,200,90,.15));box-shadow:0 0 34px rgba(255,220,140,.7);animation:pulse 1s ease-in-out infinite;z-index:6}
 #getBtn img{width:58%}
 #reveal{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-start;justify-content:center;z-index:15;padding-top:13vh}
@@ -215,7 +215,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
   .sheet{width:min(100% - 24px,760px);max-height:94%}
   .tgrid{grid-template-columns:repeat(4,1fr)}
   .ggrid{grid-template-columns:repeat(8,1fr)}
-  #cols{grid-template-columns:repeat(8,1fr)}
+  #cols{grid-template-columns:repeat(8,minmax(0,1fr))}
   #ups{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
   #ups>h3,#ups>.tgrid,#ups>.ggrid,#ups>.target,#ups>.exnote{grid-column:1/-1}
   #digBtn{width:88px;height:88px}
@@ -1373,7 +1373,7 @@ function renderCol(){
   const pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
   $("colSum").innerHTML=`今の恩恵：獲得量 <b>×${colMul.yld.toFixed(2)}</b>　掘る速さ <b>×${colMul.spd.toFixed(2)}</b>　売値 <b>×${colMul.sale.toFixed(2)}</b>`;
   $("cols").innerHTML=GEMS.map((g,t)=>{const n=S.col[t],k=COL_NAME[COL_KIND(t)];
-    return (t%10?"":`<h4>${stars(t)}</h4>`)+`<div class="gem${n?"":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${n?g.name:"？？？"}</b><small>${n?n+"個":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");
+    return (t%10?"":`<h4>${stars(t)}</h4>`)+`<div class="gem${n?"":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${n?g.name:"？？？"}</b><small>${n?fmt(n)+"個":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");
 }
 colBtn.addEventListener("click",()=>{colNew=false;renderCol();openModal("col");});
 document.querySelectorAll(".modal").forEach(m=>{
