@@ -99,7 +99,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .act span{font-size:12px;line-height:1}
 #throwBtn.far{border-color:var(--bad);background:rgba(122,111,132,.18);box-shadow:none}
 #throwBtn.far span{color:var(--muted)}
-#handImg{position:absolute;right:-3vw;bottom:-4vh;height:min(24vh,54vw);width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
+#handImg{position:absolute;right:-3vw;bottom:-4vh;height:min(35vh,78vw);width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
 .up{grid-template-columns:auto 1fr auto}
 .up .ic{grid-row:1 / span 4;grid-column:1;width:40px;height:40px;align-self:center}
 .up .nm,.up .ef,.up .ms,.up .pips{grid-column:2}
@@ -207,7 +207,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #colBtn.ready{box-shadow:0 0 0 2px #9ff3ff}
 /* landscape (横画面): short screen -> taller sheets, wider grids, smaller HUD, buttons stacked on the right */
 @media (orientation:landscape) and (max-height:600px){
-  #handImg{height:44vh;right:-2vw;bottom:-6vh}
+  #handImg{height:60vh;right:-2vw;bottom:-8vh}
   #hint{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px);width:min(60vw,440px);font-size:13px;line-height:1.5;padding:8px 12px}
   .sheet{width:min(100% - 24px,760px);max-height:94%}
   .tgrid{grid-template-columns:repeat(4,1fr)}
