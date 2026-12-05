@@ -705,8 +705,12 @@ const O=!!S.outside;document.body.classList.toggle("out",O);if(O)SHOE_MAX=25;
 // ひげ: going outside starts the tools over. Kept (losing them would only hurt): collected gems, 図鑑, 奥義, shoes,
 // exchange rate, one-time buys, settings, the ore count. Reset (keeping them would kill the fun): dig tools and their
 // levels and gem extras, money, the bag (everyone gets ポンプ直結 from the start).
+// ひげ: the cave and the outside each keep their own strength. Going through the door swaps these sets.
+const SIDE_KEYS=["toolMax","tl","ex","tool","spdLv","yldLv","spLv","money","bag","bagT","bagLv","shoeLv","feverG","spOff"];
+const sidePick=()=>JSON.parse(JSON.stringify(SIDE_KEYS.reduce((o,k)=>(o[k]=S[k],o),{})));
 function outReset(){
   try{localStorage.setItem("gem-mine-before-out",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
+  S.caveSt=sidePick();   // the cave's strength, given back when you go inside again
   Object.assign(S,{toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
   S.out=S.out||{};S.out.ng=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
 }
@@ -869,6 +873,8 @@ async function goOutside(){
   if(!O&&!(S.out&&S.out.ng)){   // first time out: keep the whole run before it, also in the cloud under its own code
     if(fb){const code=newCode();try{await Promise.race([fbStore(code.replace(/-/g,"")).put(localStorage.getItem(SAVE_KEY)||JSON.stringify(S)),new Promise((_,j)=>setTimeout(j,6000))]);S.outBak={code,at:Date.now()};}catch(_){}}
     outReset();}
+  else if(!O){S.caveSt=sidePick();if(S.outSt)Object.assign(S,S.outSt);}   // in → out: keep the cave set, take the outside set
+  else{S.outSt=sidePick();if(S.caveSt)Object.assign(S,S.caveSt);}       // out → in: the other way round
   S.outside=!O;if(!S.out)S.out={d:""};if(!O)S.savedAt=Math.max(S.savedAt||0,Date.now());
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";if(fb)await Promise.race([cloudPush(true),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});location.reload();
@@ -1546,7 +1552,7 @@ $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("set
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
 // The run before is kept whole: in localStorage (gem-mine-before-ng) and, when cloud save is on, under a new 引き継ぎコード.
 let ngArmed=false;
-function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=!ok;
+function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=true;
   $("ngInfo").textContent=S.loop>1?`いま ${S.loop}周目（売値×${fmt(loopMul())}）`:"";
   const b=(S.ngBak||[]).slice(-1)[0];$("ngBak").textContent=(b?`${b.loop}周目のセーブ：コード ${b.code}（引き継ぐに入れると戻れる）`:"")+(S.outBak?`${b?"\n":""}外に出る前のセーブ：コード ${S.outBak.code}`:"");}
 $("ngBtn").addEventListener("click",async e=>{
