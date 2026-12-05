@@ -134,7 +134,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 @keyframes rvFade{from{opacity:0}}
 @keyframes rvFloat{50%{transform:translateY(-10px) scale(1.04)}}
 @keyframes rvWhite{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
-.cloud{font-size:13px;margin:4px 0 8px;color:var(--muted)}.cloud.on{color:#9ff3ff}
+.cloud{font-size:13px;margin:4px 0 8px;color:var(--muted)}
+#welcome{z-index:25}#welcome .sheet{align-self:center;border-radius:18px;border:2px solid var(--gold)}#welcome input{font-size:16px}#wGo{font:700 15px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:10px;padding:10px}#wNew{font:700 14px var(--body);background:transparent;color:var(--muted);border:1px solid var(--bad);border-radius:10px;padding:10px}.cloud.on{color:#9ff3ff}
 .row2{display:flex;gap:8px;margin:0 0 10px}.row2 input{min-width:0;font-size:14px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#myCode{color:#fff;letter-spacing:1px;user-select:all}.row2>*{flex:1;font-size:13px}
 .btnlike{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;padding:10px 6px;background:var(--panel);color:var(--fg);cursor:pointer;text-align:center}
 .ougi{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
@@ -298,6 +299,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
         <div class="row2"><button id="expBtn" type="button">⬇ セーブをファイルに保存</button><label class="btnlike" for="impFile">⬆ ファイルから戻す</label><input id="impFile" type="file" accept=".json,application/json,text/plain" hidden></div>
         <button id="reset" type="button">最初からやり直す（2回押す）</button>
       </div>
+    </div>
+  </div>
+  <div id="welcome" class="modal" hidden>
+    <div class="sheet" role="dialog" aria-label="続きから遊ぶ">
+      <h2>前に遊んでた？</h2>
+      <p class="cloud">Safariや別の端末で遊んでたなら、そっちの 設定 → データ にある引き継ぎコードを入れると続きから遊べる</p>
+      <div class="row2"><input id="wCode" type="text" placeholder="引き継ぎコード" autocomplete="off" spellcheck="false" autocapitalize="characters"><button id="wGo" type="button">続きから</button></div>
+      <p id="wMsg" class="cloud"></p>
+      <button class="close" type="button" id="wNew">新しく始める</button>
     </div>
   </div>
   <div id="despair" hidden><div id="dA"></div><div id="dB"></div></div>
@@ -1090,7 +1100,7 @@ const keys={};let throwHeld=false,digHeld=false,throwT=0,digT=0;
 const joy={id:null,ox:0,oy:0,dx:0,dy:0},look={id:null,x:0,y:0};
 const $=id=>document.getElementById(id);
 const app=$("app"),joyEl=$("joy"),knob=$("knob");
-const modalOpen=()=>!$("shop").hidden||!$("settings").hidden||!$("pol").hidden||!$("col").hidden;
+const modalOpen=()=>!$("welcome").hidden||!$("shop").hidden||!$("settings").hidden||!$("pol").hidden||!$("col").hidden;
 app.addEventListener("pointerdown",e=>{
   if(e.target.closest("button,input,.modal,#tool"))return;
   if(e.pointerType!=="mouse"&&e.clientX<innerWidth*0.45&&joy.id===null){
@@ -1880,7 +1890,22 @@ async function cloudPush(force){
   }catch(e){cloudLabel("☁ クラウド保存できない（この端末だけに保存）");if(String(e&&e.code)==="invalid_argument")cloud=null;}
   cloudBusy=false;
 }
+// A new device, or an iPhone home-screen icon (its storage is separate from Safari's), starts empty.
+// Until the player has bought a second tool, ask once whether they want to continue from an old code.
+const freshStart=()=>!S.tool&&!S.toolMax;
+async function loadByCode(v,say){
+  try{const c=fbStore(v),d=await c.get();if(!d||!d.raw){say("そのコードのセーブは見つからんかった");return;}JSON.parse(d.raw);
+    localStorage.setItem("gem-mine-before-import",localStorage.getItem(SAVE_KEY)||"");localStorage.setItem(SAVE_KEY,d.raw);
+    localStorage.setItem("gem-mine-code",v.replace(/(.{4})(?!$)/g,"$1-"));localStorage.setItem("gem-mine-start","code");resetArmed="done";location.reload();}catch(e){say("今はつながらん。あとでもう一回");}}
+const cleanCode=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+function askStart(){return new Promise(done=>{const w=$("welcome");w.hidden=false;
+  const say=t=>{$("wMsg").textContent=t;};
+  $("wGo").addEventListener("click",()=>{const v=cleanCode($("wCode").value);if(v.length!==16){say("コードは16文字やで");return;}
+    if(v===cleanCode(localStorage.getItem("gem-mine-code")||"")){say("それはこの画面のコードやで。前に遊んでた方のを入れてな");return;}say("読み込み中…");loadByCode(v,say);});
+  $("wNew").addEventListener("click",()=>{localStorage.setItem("gem-mine-start","new");done();});
+  new MutationObserver(()=>{if(w.hidden)done();}).observe(w,{attributes:true,attributeFilter:["hidden"]});});}
 async function fbStart(){
+  if(!localStorage.getItem("gem-mine-start")){if(freshStart())await askStart();else localStorage.setItem("gem-mine-start","old");}
   let code=localStorage.getItem("gem-mine-code");if(!code){code=newCode();localStorage.setItem("gem-mine-code",code);}
   fb=fbStore(code.replace(/-/g,""));$("codeBox").hidden=false;$("myCode").textContent=code;
   try{const c=await fb.get();
@@ -1889,10 +1914,7 @@ async function fbStart(){
     cloudDirty=true;await cloudPush(true);
   }catch(e){cloudLabel("☁ 今はつながらん（この端末には保存してある）");}
 }
-$("codeGo").addEventListener("click",async()=>{if(!fb)return;const v=$("codeIn").value.toUpperCase().replace(/[^A-Z0-9]/g,"");if(v.length!==16){cloudLabel("コードは16文字やで");return;}
-  try{const c=fbStore(v),d=await c.get();if(!d||!d.raw){cloudLabel("そのコードのセーブは見つからんかった");return;}JSON.parse(d.raw);
-    localStorage.setItem("gem-mine-before-import",localStorage.getItem(SAVE_KEY)||"");localStorage.setItem(SAVE_KEY,d.raw);
-    localStorage.setItem("gem-mine-code",v.replace(/(.{4})(?!$)/g,"$1-"));resetArmed="done";location.reload();}catch(e){cloudLabel("今はつながらん。あとでもう一回");}});
+$("codeGo").addEventListener("click",()=>{if(!fb)return;const v=cleanCode($("codeIn").value);if(v.length!==16){cloudLabel("コードは16文字やで");return;}loadByCode(v,cloudLabel);});
 (async()=>{
   try{
     if(FB.projectId&&FB.apiKey&&!/claudeusercontent|claude\.ai/.test(location.hostname)){await fbStart();return;}
