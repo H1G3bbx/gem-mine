@@ -1055,14 +1055,16 @@ showTool();
 // texture and remapped with a Panini (cylindrical, d=1) projection along the long screen axis.
 const rt=new THREE.WebGLRenderTarget(4,4,{colorSpace:THREE.SRGBColorSpace});rt.texture.colorSpace=THREE.SRGBColorSpace;
 const postMat=new THREE.ShaderMaterial({
-  uniforms:{tex:{value:rt.texture},ext:{value:new THREE.Vector2(1,1)},rtTan:{value:new THREE.Vector2(1,1)},vert:{value:1}},
+  uniforms:{tex:{value:rt.texture},ext:{value:new THREE.Vector2(1,1)},rtTan:{value:new THREE.Vector2(1,1)},vert:{value:1},pd:{value:1}},
   vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}",
-  fragmentShader:`uniform sampler2D tex;uniform vec2 ext;uniform vec2 rtTan;uniform float vert;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tex;uniform vec2 ext;uniform vec2 rtTan;uniform float vert;uniform float pd;varying vec2 vUv;
   void main(){
     vec2 p=(vUv*2.-1.)*ext;
     float a=vert>.5?p.y:p.x, b=vert>.5?p.x:p.y;
-    float ph=2.*atan(a*.5), c=cos(ph);
-    float h=b*(1.+c)*.5;
+    float k=a*a/((pd+1.)*(pd+1.));
+    float c=(-k*pd+sqrt(max(0.,k*k*pd*pd-(k+1.)*(k*pd*pd-1.))))/(k+1.);
+    float ph=sign(a)*acos(clamp(c,-1.,1.));
+    float h=b*(pd+c)/(pd+1.);
     vec2 r=vert>.5?vec2(h/c,tan(ph)):vec2(tan(ph),h/c);
     gl_FragColor=texture2D(tex,.5+.5*r/rtTan);
     #include <colorspace_fragment>
@@ -1071,10 +1073,14 @@ const postMat=new THREE.ShaderMaterial({
 const postScene=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 {const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat);q.frustumCulled=false;postScene.add(q);}
 let usePanini=false;
+const PAN_D=0.3,PAN_CAP=62;
 function applyFov(){
   const w=innerWidth,h=innerHeight,a=w/h;let half=S.hfov*Math.PI/360;
   // a tall screen can't go past ~150° top-to-bottom, which caps the side-to-side angle; turning the phone sideways lifts the cap
-  if(S.panini)half=a<1?Math.min(half,Math.atan(2*Math.tan(39*Math.PI/180)*a)):Math.min(half,78*Math.PI/180);
+  // ひげ: the old full-strength Panini (d=1) over ~156° top-to-bottom looked like a fisheye. Now a gentler generalized
+  // Panini (PAN_D: 0 = straight camera, 1 = old look) and at most PAN_CAP° from the centre to the top/bottom edge.
+  const pS=t=>(PAN_D+1)*Math.sin(t)/(PAN_D+Math.cos(t));   // Panini coordinate of an angle off-centre
+  if(S.panini)half=a<1?Math.min(half,Math.atan(pS(PAN_CAP*Math.PI/180)*a)):Math.min(half,78*Math.PI/180);
   usePanini=!!S.panini;
   if(!usePanini){
     camera.fov=2*Math.atan(Math.tan(half)/a)*180/Math.PI;camera.aspect=a;camera.updateProjectionMatrix();return;
@@ -1082,10 +1088,11 @@ function applyFov(){
   const vert=a<1;
   // Panini extents: short axis keeps tan(angle) at the centre line, long axis follows the screen shape
   let ex,ey;
-  if(vert){ex=Math.tan(half);ey=ex/a;}else{ex=2*Math.tan(half/2);ey=ex/a;}
+  if(vert){ex=Math.tan(half);ey=ex/a;}else{ex=pS(half);ey=ex/a;}
   const long=vert?ey:ex,short=vert?ex:ey;
-  const phM=2*Math.atan(long/2),cM=Math.cos(phM);
-  const tLong=Math.tan(phM),tShort=short*(1+cM)/(2*cM);  // the rectilinear camera must cover the corners
+  const kk=long*long/((PAN_D+1)*(PAN_D+1)),cM=(-kk*PAN_D+Math.sqrt(Math.max(0,kk*kk*PAN_D*PAN_D-(kk+1)*(kk*PAN_D*PAN_D-1))))/(kk+1),phM=Math.acos(cM);
+  const tLong=Math.tan(phM),tShort=short*(PAN_D+cM)/((PAN_D+1)*cM);  // the rectilinear camera must cover the corners
+  postMat.uniforms.pd.value=PAN_D;
   const tx=vert?tShort:tLong,ty=vert?tLong:tShort;
   camera.fov=2*Math.atan(ty)*180/Math.PI;camera.aspect=tx/ty;camera.updateProjectionMatrix();
   postMat.uniforms.ext.value.set(ex,ey);postMat.uniforms.rtTan.value.set(tx,ty);postMat.uniforms.vert.value=vert?1:0;
@@ -1129,9 +1136,14 @@ app.addEventListener("pointerup",endPtr);app.addEventListener("pointercancel",en
 app.addEventListener("contextmenu",e=>e.preventDefault());
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;keys[e.code]=true;if(e.code==="Space"||e.code==="KeyF")throwHeld=true;if(e.code==="KeyE")digHeld=true;});
 addEventListener("keyup",e=>{keys[e.code]=false;if(e.code==="Space"||e.code==="KeyF")throwHeld=false;if(e.code==="KeyE")digHeld=false;});
+// A held button must let go even if it disappears under the finger: iOS Safari can skip pointerup on a button that
+// was hidden mid-press, which left 投げる "held" so every stone picked up afterwards was thrown at once.
 function holdBtn(el,set){
-  el.addEventListener("pointerdown",e=>{e.stopPropagation();set(true);el.classList.add("on");try{el.setPointerCapture(e.pointerId);}catch(_){}});
-  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>el.addEventListener(ev,()=>{set(false);el.classList.remove("on");}));
+  let pid=null;const up=()=>{pid=null;set(false);el.classList.remove("on");};
+  el.addEventListener("pointerdown",e=>{e.stopPropagation();pid=e.pointerId;set(true);el.classList.add("on");try{el.setPointerCapture(e.pointerId);}catch(_){}});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>el.addEventListener(ev,up));
+  ["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,e=>{if(pid!==null&&e.pointerId===pid)up();},true));
+  el.release=()=>{if(pid!==null)up();};
 }
 const throwBtn=$("throwBtn"),digBtn=$("digBtn");
 holdBtn(throwBtn,v=>{throwHeld=v;});holdBtn(digBtn,v=>{digHeld=v;});
@@ -1176,7 +1188,7 @@ function hud(){
   setText(bagTx,bagDef().direct?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
   bagEl.classList.toggle("full",bagTotal()>=capacity());
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
-  throwBtn.hidden=bagDef().direct||bagCount()===0;
+  throwBtn.hidden=bagDef().direct||bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
