@@ -99,7 +99,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .act span{font-size:12px;line-height:1}
 #throwBtn.far{border-color:var(--bad);background:rgba(122,111,132,.18);box-shadow:none}
 #throwBtn.far span{color:var(--muted)}
-#handImg{position:absolute;right:-3vw;bottom:-4vh;height:min(24vh,54vw);width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
+#handImg{position:absolute;right:-3vw;bottom:-4vh;height:min(35vh,78vw);width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
 .up{grid-template-columns:auto 1fr auto}
 .up .ic{grid-row:1 / span 4;grid-column:1;width:40px;height:40px;align-self:center}
 .up .nm,.up .ef,.up .ms,.up .pips{grid-column:2}
@@ -207,7 +207,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #colBtn.ready{box-shadow:0 0 0 2px #9ff3ff}
 /* landscape (横画面): short screen -> taller sheets, wider grids, smaller HUD, buttons stacked on the right */
 @media (orientation:landscape) and (max-height:600px){
-  #handImg{height:44vh;right:-2vw;bottom:-6vh}
+  #handImg{height:60vh;right:-2vw;bottom:-8vh}
   #hint{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px);width:min(60vw,440px);font-size:13px;line-height:1.5;padding:8px 12px}
   .sheet{width:min(100% - 24px,760px);max-height:94%}
   .tgrid{grid-template-columns:repeat(4,1fr)}
@@ -559,6 +559,13 @@ const bagDef=()=>BAGS[S.bagT];
 const pickRadius=()=>bagDef().r*(bagDef().direct?1+0.1*S.bagLv:1);
 const SHOE_MAX=10;
 const MPOL_COST=2e4;   // portable facet machine: polish from anywhere
+// ひげ: スリーポイントシュート, one-time buy. Aim above the top of the rock between you and the machine while throwing
+// from afar and the load flies in a high arc that clears it. No passing through rock: it still bounces if it hits.
+const THREE_COST=1e4;
+function rockPeak(){   // highest rock on the straight line from the player to the machine: {h, d} (height, distance)
+  const dx=M.x-P.x,dz=M.z-P.z,L=Math.hypot(dx,dz);let h=0,d=0;
+  for(let u=0.5;u<L-M.half;u+=0.25){const c=colAt(P.x+dx*u/L,P.z+dz*u/L);if(c>=0&&colH[c]*CS>h){h=colH[c]*CS;d=u;}}
+  return {h,d};}
 const SAVE_KEY="gem-mine-v19";   // v19: rebalanced economy -> fresh progress, settings carried over
 const S={money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:[],col:[],sold:0,sens:2.25,hfov:72,panini:true,autoDig:true,gone:null,feverG:0};
 try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
@@ -1268,6 +1275,7 @@ function renderShop(){
        tag=cc=>[1,2,3].map(w=>{const g=cc-1-(w-1)*4;return g>=0?`${ic(g)}<b>1/${Math.pow(10,w)}</b>`:"";}).filter(Boolean).join(" "),
        now=tag(c)||"—",nx=tag(c+1);
      if(!B.direct)h+=row({id:"comp",icon:"gem_quartz_rough",name:"圧縮",lv:c,max:COMP_MAX,eff:c<COMP_MAX?`${now} → ${nx}`:now,price:c<COMP_MAX?cost.comp():null});}
+    h+=row({id:"three",icon:"icon_deposit",name:"スリーポイントシュート",eff:"岩のてっぺんより上を向いて「投げる」と、山を越えてマシーンに入る",price:S.three?null:THREE_COST,label:S.three?"持ってる":undefined});
     h+=row({id:"mpol",icon:"gem_diamond_cut",name:"携帯磨き機",eff:S.mpol?"どこでも「磨く」":"どこでも「磨く」が押せる",price:S.mpol?null:MPOL_COST,label:S.mpol?"持ってる":undefined});
     h+=`<h3>足と換金</h3>`;
     h+=row({id:"shoe",icon:"icon_shoes",name:"靴",lv:S.shoeLv,max:SHOE_MAX,eff:S.shoeLv<SHOE_MAX?`歩く速さ <b>${speedOf(S.shoeLv).toFixed(1)}</b> → <b>${speedOf(S.shoeLv+1).toFixed(1)}</b> m/秒`:`歩く速さ <b>${speedOf(S.shoeLv).toFixed(1)}</b> m/秒`,price:S.shoeLv<SHOE_MAX?cost.shoe():null});
@@ -1306,7 +1314,7 @@ function buyUp(id){
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
   if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(q<=S.toolMax)equip(q);return false;}
-  const L0=[S.compLv,S.mpol,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
+  const L0=[S.compLv,S.mpol,S.three,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
   if(id==="spd"&&S.spdLv<LV_MAX&&buy(cost.spd()))S.spdLv++;
   if(id==="yld"&&S.yldLv<LV_MAX&&buy(cost.yld()))S.yldLv++;
   if(id==="sp"&&TOOLS[S.tool].sp&&S.spLv<LV_MAX&&buy(cost.sp()))S.spLv++;
@@ -1315,9 +1323,10 @@ function buyUp(id){
   if(id==="bagT"&&nextBagOpen()&&buy(BAGS[S.bagT+1].unlock)){S.bagT++;S.bagLv=0;}
   if(id==="comp"&&(S.compLv||0)<COMP_MAX&&buy(cost.comp()))S.compLv=(S.compLv||0)+1;
   if(id==="mpol"&&!S.mpol&&buy(MPOL_COST))S.mpol=true;
+  if(id==="three"&&!S.three&&buy(THREE_COST))S.three=true;
   if(id==="shoe"&&S.shoeLv<SHOE_MAX&&buy(cost.shoe()))S.shoeLv++;
   if(id==="rate"&&S.rateLv<RATE_MAX&&buy(cost.rate()))S.rateLv++;
-  return L0!==[S.compLv,S.mpol,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
+  return L0!==[S.compLv,S.mpol,S.three,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
 }
 // press = buy once; hold = keep buying: 1 at a time, then 10 at a time after 2s, 100 at a time after 4s, ...
 // tap = buy once (on release, so a finger that scrolls the list buys nothing);
@@ -1366,7 +1375,7 @@ digBtn.hidden=!!S.autoDig;
 let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
-  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false});
+  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false});
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
   location.reload();
@@ -1779,8 +1788,11 @@ function step(dt){
     const avail=q=>S.bag[q];
     const types=bagDef().dump?GEMS.map((_,q)=>q).filter(q=>avail(q)>0):(()=>{let t=GEMS.length-1;while(t>=0&&avail(t)<=0)t--;return t<0?[]:[t];})();
     const y0=1.3,tx=M.x+(Math.random()-.5)*.6,tz=M.z+(Math.random()-.5)*.8;
-    const apex=Math.min(5.2,Math.max(M.lip+.5,y0+0.6+md*0.18)),vy=Math.sqrt(40*(apex-y0));
-    const ft=(vy+Math.sqrt(Math.max(0,vy*vy-40*(M.lip+.2-y0))))/20;
+    let apex=Math.min(5.2,Math.max(M.lip+.5,y0+0.6+md*0.18));
+    if(S.three&&md>=DEPOSIT_R){const pk=rockPeak();   // スリーポイントシュート: only when aiming above the rock's top
+      if(pk.h>apex-1&&P.pitch>Math.atan2(pk.h-1.6,pk.d)){const fl=a=>{const v=Math.sqrt(40*(a-y0)),T=(v+Math.sqrt(Math.max(0,v*v-40*(M.lip+.2-y0))))/20,t=T*pk.d/md;return y0+v*t-10*t*t;};
+        apex=pk.h+1;while(apex<H-2&&fl(apex)<pk.h+0.6)apex+=0.5;}}
+    const vy=Math.sqrt(40*(apex-y0)),ft=(vy+Math.sqrt(Math.max(0,vy*vy-40*(M.lip+.2-y0))))/20;
     const sx=P.x+Math.sin(P.yaw+0.5)*-0.3,sz=P.z+Math.cos(P.yaw+0.5)*-0.3;
     types.forEach(t=>{
       const n=bagDef().dump?avail(t):Math.min(Math.max(1,Math.ceil(capacity()/10/gemW(t))),avail(t));
