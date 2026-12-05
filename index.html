@@ -144,6 +144,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 .ougi .next{color:var(--fg);border:1px solid rgba(255,220,140,.5)}
 .ougi .next i{position:absolute;left:0;bottom:0;height:2px;width:var(--p);background:var(--gold)}
 .ougiv{font-size:12px;color:var(--muted);margin:0 0 8px}.ougiv b{color:#fff}
+.ougic{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin:0 0 8px}.ougic span{padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}.ougic .ok{color:#9ff3ff;border-color:rgba(159,243,255,.45)}#goalTx{font-size:11px;margin-top:3px;opacity:.85}
 #cols h4{grid-column:1/-1;margin:8px 0 0;font-size:12px;color:var(--gold);letter-spacing:2px}
 #despair{position:absolute;inset:0;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20}
 #despair #dA{font-family:var(--display);font-size:clamp(30px,10vw,56px);color:var(--gold);transition:color 1s,opacity 1s}
@@ -237,7 +238,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
   <div id="fever" hidden></div>
-  <div id="prog">掘り進み 0%<div class="bar"><div class="fill"></div></div></div>
+  <div id="prog">1つ目の山<div class="bar"><div class="fill"></div></div><div id="goalTx"></div></div>
   <div class="top-right">
     <button id="setBtn" type="button"><img src="assets/icon_settings.png" alt="">設定</button>
     <button id="colBtn" type="button"><img src="assets/gem_diamond_cut.png" alt="">宝石</button>
@@ -1133,7 +1134,7 @@ const throwBtn=$("throwBtn"),digBtn=$("digBtn");
 holdBtn(throwBtn,v=>{throwHeld=v;});holdBtn(digBtn,v=>{digHeld=v;});
 
 // ================= UI =================
-const fgFill=document.querySelector("#fg .fill"),feverEl=$("fever"),hardEl=$("hard"),moneyEl=$("money"),bagEl=$("bag"),toolEl=$("tool"),gainEl=$("gain"),hintEl=$("hint"),crossEl=$("cross"),progEl=$("prog"),shopBtn=$("shopBtn");
+const goalTx=$("goalTx"),fgFill=document.querySelector("#fg .fill"),feverEl=$("fever"),hardEl=$("hard"),moneyEl=$("money"),bagEl=$("bag"),toolEl=$("tool"),gainEl=$("gain"),hintEl=$("hint"),crossEl=$("cross"),progEl=$("prog"),shopBtn=$("shopBtn");
 const bagTx=bagEl.querySelector("span"),toolTx=toolEl.querySelector("span"),bagIco=$("bagIco");
 const setText=(el,t)=>{if(el.textContent!==t)el.textContent=t;};
 let gainSum=0,gainT=0;
@@ -1179,7 +1180,8 @@ function hud(){
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
   setText(toolTx,`${TOOLS[S.tool].name} ${toolHz().toFixed(1)}回/秒 ×${fmt(toolYld())}`+(S.tool===0&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
   const done=S.oreDug>=GOAL,pct=done?100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100);
-  setText(progEl.firstChild,done?"888垓個 削り切った……":`残り ${fmt(GOAL-S.oreDug)}個　${GEN+1}つ目の山`);
+  // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
+  setText(progEl.firstChild,done?"888垓個 削り切った……":`${GEN+1}つ目の山`);setText(goalTx,done?"":`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
   if(GOAL===GOAL1&&S.oreDug>=GOAL1)despair();
   colBtn.classList.toggle("ready",colNew);
   progEl.querySelector(".fill").style.width=pct+"%";
@@ -1227,6 +1229,9 @@ function renderShop(){
     h+=`<h3>宝石で強化　<span class="mul">速さ${mx(exM.spd)}　獲得量${mx(exM.yld)}　威力${mx(exM.dmg)}</span></h3>`;
     if(S.tool===0){const o=S.ougi||0,w=fistWind();
       h+=`<div class="ougi">`+OUGI.map((q,i)=>i<o?`<span class="on">◆${q.name}</span>`:i===o?`<span class="next">◇${q.name}<i style="--p:${Math.min(100,(S.spdLv<LV_MAX||S.yldLv<LV_MAX?0:Math.log10(Math.max(1,exM.dmg))/Math.log10(q.need)*100)).toFixed(0)}%"></i></span>`:`<span class="lock">◇？？？</span>`).join("")+`</div>`;
+      // what unlocks the next art, as three checks (ひげ: couldn't tell how to learn them)
+      if(o<OUGI.length){const c=(ok,t)=>`<span class="${ok?"ok":""}">${ok?"✓":"・"}${t}</span>`;
+        h+=`<div class="ougic">次の奥義${c(S.spdLv>=LV_MAX,"速さLv"+LV_MAX)}${c(S.yldLv>=LV_MAX,"獲得量Lv"+LV_MAX)}${c(exM.dmg>=OUGI[o].need,"威力×"+fmt(OUGI[o].need))}</div>`;}
       if(o)h+=`<div class="ougiv">届く <b>${w.reach.toFixed(0)}m</b>　貫通 <b>${fmt(w.pierce)}</b>${o>=2?`　旋風 <b>${w.r.toFixed(1)}m</b>`:""}${o>=3?`　刃 <b>${w.fan}</b>`:""}${o>=4?`　追撃 <b>${w.waves}</b>`:""}</div>`;}
     h+=`<div class="ggrid">`;
     const short={yld:"獲得量",spd:"速さ",dmg:"威力",all:"全部"};
