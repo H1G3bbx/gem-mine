@@ -89,6 +89,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 .set output{color:var(--gem);font-variant-numeric:tabular-nums}
 .set input{width:100%;accent-color:var(--gold)}
 .set p{margin:0;font-size:12px;color:var(--muted)}
+#outBtn{width:100%;font:700 15px var(--body);background:linear-gradient(90deg,#1d4a6a,#2a6a5a);color:#eaf6ff;border:1px solid #9fd8ff;border-radius:10px;padding:10px;margin-bottom:8px}
+#dGo{font:700 18px var(--body);background:linear-gradient(90deg,#1d4a6a,#2a6a5a);color:#eaf6ff;border:1px solid #9fd8ff;border-radius:12px;padding:12px 26px;margin-top:10px}
+body.out #prog,body.out #prog *,body.out #fg{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+body.out #prog .bar{background:rgba(0,0,0,.3)}
 #ngBtn{width:100%;font:700 14px var(--body);background:linear-gradient(90deg,#3a2a10,#4a3610);color:var(--gold);border:1px solid var(--gold);border-radius:10px;padding:9px;margin-bottom:8px}
 #cols .gem.seen img{opacity:.4}#cols .gem.seen em{opacity:.5}
 #cols .gem i{display:block;font-style:normal;font-size:9px;color:var(--gold);opacity:.8}
@@ -317,7 +321,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
         <div id="codeBox" hidden><p class="cloud">引き継ぎコード <b id="myCode"></b></p>
           <div class="row2"><input id="codeIn" type="text" placeholder="別の端末のコードを入力" autocomplete="off" spellcheck="false"><button id="codeGo" type="button">引き継ぐ</button></div></div>
         <div class="row2"><button id="expBtn" type="button">⬇ セーブをファイルに保存</button><label class="btnlike" for="impFile">⬆ ファイルから戻す</label><input id="impFile" type="file" accept=".json,application/json,text/plain" hidden></div>
-        <div id="ngBox" hidden><p id="ngInfo" class="cloud"></p><button id="ngBtn" type="button">強くてニューゲーム（2回押す）</button><p id="ngBak" class="cloud"></p></div>
+        <div id="ngBox" hidden><p id="ngInfo" class="cloud"></p><button id="outBtn" type="button" hidden></button><button id="ngBtn" type="button">強くてニューゲーム（2回押す）</button><p id="ngBak" class="cloud"></p></div>
         <button id="reset" type="button">最初からやり直す（2回押す）</button>
       </div>
     </div>
@@ -331,7 +335,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
       <button class="close" type="button" id="wNew">新しく始める</button>
     </div>
   </div>
-  <div id="despair" hidden><div id="dA"></div><div id="dB"></div></div>
+  <div id="despair" hidden><div id="dA"></div><div id="dB"></div><button id="dGo" type="button" hidden>外の山へ出る</button></div>
   <div id="loading">宝石鉱山</div>
 </div>
 
@@ -581,7 +585,7 @@ const MPOL_COST=2e4;   // portable facet machine: polish from anywhere
 const THREE_COST=1e4;
 function rockPeak(){   // highest rock on the straight line from the player to the machine: {h, d} (height, distance)
   const dx=M.x-P.x,dz=M.z-P.z,L=Math.hypot(dx,dz);let h=0,d=0;
-  for(let u=0.5;u<L-M.half;u+=0.25){const c=colAt(P.x+dx*u/L,P.z+dz*u/L);if(c>=0&&colH[c]*CS>h){h=colH[c]*CS;d=u;}}
+  for(let u=0.5;u<L-M.half;u+=0.25){const t=colTop(P.x+dx*u/L,P.z+dz*u/L);if(t>h){h=t;d=u;}}
   return {h,d};}
 const SAVE_KEY="gem-mine-v19";   // v19: rebalanced economy -> fresh progress, settings carried over
 const S={money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:[],col:[],sold:0,sens:2.25,hfov:72,panini:true,autoDig:true,gone:null,feverG:0};
@@ -689,8 +693,12 @@ function fmt(n){
 // The mountain is small 0.5m cells stacked in columns; digging a cell makes everything above it drop down,
 // so the whole mountain visibly sinks and shrinks. The outer shell is loose pebbles; the core is the hardest
 // rock with the rarest gems.
-const CS=0.5, NX=88, NZ=88, NY=42, X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
-const CAVE_R=36, CAVE_H=28, H=CAVE_H;
+// 外の山 (ひげ, after 777億): an open-air mountain 1000x the cave one's volume (10x each way: ~410m wide, 200m tall).
+// Only a window of 88x88 columns around the player is real cells (the same engine as the cave); the rest is a
+// height map drawn as one terrain mesh. The save keeps only how many cells each column has lost.
+const O=!!S.outside;document.body.classList.toggle("out",O);
+const CS=0.5, NX=88, NZ=88, NY=42;let X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
+const CAVE_R=O?700:36, CAVE_H=O?60:28, H=CAVE_H;
 const NC=NX*NZ, N=NC*NY;
 const MT={x:0,z:0,R:11,H:10};
 const mtR=g=>Math.min(20.5,11+g*0.75),mtH=g=>Math.min(20,10+g*0.8);   // each new mountain is bigger, up to ~4x the first one's radius² 
@@ -714,6 +722,103 @@ if(typeof S.oreDug!=="number")S.oreDug=0;
 if(!(S.loop>=1))S.loop=1;
 if(!Array.isArray(S.found))S.found=GEMS.map((_,t)=>(S.col&&S.col[t]>0)?1:0);
 const loopMul=()=>Math.pow(2,S.loop-1);   // sale bonus: ×2 per run
+// ---------- 外の山: global height map + a window of real cells that follows the player ----------
+const P0={x:0,z:27.5};
+const GW=848,GX0=-212,GZ0=-402,OMT={x:0,z:-178,R:205,H:200};   // 424m square grid; mountain foot ~10m in front of the machines
+let H0=null,gN=null,WI=0,WK=0,outTot=1,outDug=0,OG0=0;
+const gcOf=c=>(WI+c%NX)+GW*(WK+Math.floor(c/NX));
+const gHt=(x,z)=>{const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;const g=i+GW*k;return(H0[g]-gN[g])*CS;};
+function outShape(x,z){   // original height (m) of the outside mountain
+  const dx=x-OMT.x,dz=z-OMT.z,a=Math.atan2(dz,dx);
+  const R=OMT.R*(1+0.06*Math.sin(a*3+1)+0.04*Math.cos(a*7-2)),rr=Math.hypot(dx,dz)/R;if(rr>=1)return 0;
+  const f=1-rr,big=18*Math.sin(x*0.029+z*0.017)+12*Math.cos(z*0.041-x*0.023)+7*Math.sin(x*0.071+z*0.093);
+  const small=1.6*Math.sin(x*0.7+z*0.3)+1.2*Math.cos(z*0.9-x*0.4)+0.7*Math.sin(x*1.9+z*1.7);
+  return Math.max(0,OMT.H*Math.pow(f,1.25)+big*Math.pow(f,0.7)+small*Math.min(1,f*8));
+}
+function outInit(){
+  H0=new Uint16Array(GW*GW);gN=new Uint16Array(GW*GW);
+  for(let k=0;k<GW;k++)for(let i=0;i<GW;i++){const h=Math.round(outShape(GX0+(i+.5)*CS,GZ0+(k+.5)*CS)/CS);H0[i+GW*k]=h;outTot+=h;}
+  S.out=S.out||{};OG0=S.out.g0=Math.max(21,S.out.g0||GEN);   // 777億 is reached around the 21st mountain
+  if(typeof S.out.d==="string"&&S.out.d){try{const b=atob(S.out.d);let g=0;
+    for(let p=0;p+3<b.length&&g<GW*GW;p+=4){const v=b.charCodeAt(p)|(b.charCodeAt(p+1)<<8),n=b.charCodeAt(p+2)|(b.charCodeAt(p+3)<<8);
+      for(let j=0;j<n&&g<GW*GW;j++,g++)if(v!==0xFFFF){gN[g]=Math.max(0,H0[g]-v);outDug+=gN[g];}}}catch(e){gN.fill(0);outDug=0;}}
+  WI=Math.round((P0.x-GX0)/CS)-NX/2;WK=Math.round((P0.z-GZ0)/CS)-NZ/2;X0=GX0+WI*CS;Z0=GZ0+WK*CS;
+  for(let c=0;c<NC;c++)winCol(c);
+}
+// save: per column the height left (0xFFFF = never touched), run-length coded
+function packOut(){const a=[];let v=-1,n=0;
+  const put=()=>{if(n)a.push(v&255,v>>8,n&255,n>>8);};
+  for(let g=0;g<GW*GW;g++){const w=gN[g]?H0[g]-gN[g]:0xFFFF;if(w===v&&n<65535)n++;else{put();v=w;n=1;}}put();
+  let bin="";for(let q=0;q<a.length;q+=8192)bin+=String.fromCharCode.apply(null,a.slice(q,q+8192));return btoa(bin);}
+// a cell of the outside mountain, from its column and original layer. Deeper inside = later rock: harder, richer, rarer gems.
+function setCellO(q,gc,L){
+  const gi=gc%GW,gk=(gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS,dm=Math.max(0,(H0[gc]-L)*CS),dIn=Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z));
+  const d=Math.min(dIn,dm),g=Math.min(466,Math.floor(OG0+(466-OG0)*Math.pow(Math.min(1,d/170),1.5))),st=stageOf(g);
+  let r=(Math.imul(gc+1,0x9E3779B1)^Math.imul(L+11,0x85EBCA77))>>>0;
+  const rnd=()=>{r=(r+0x6D2B79F5)>>>0;let t=Math.imul(r^(r>>>15),1|r);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
+  const gr=Math.min(49,Math.floor(st)+(dm>3?1:0));
+  const top=Math.max(1,Math.min(89,Math.floor(1+1.8*st+Math.min(dm,8)/2.6)));
+  let t=-1;
+  if(rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));else t=Math.max(1,top-Math.floor(-Math.log(1-rnd())/0.45));}
+  ctype[q]=t;grade[q]=gr;cgen[q]=g;orig[q]=L&255;dropY[q]=0;hpMax[q]=hp[q]=cellHp(t,gr);
+}
+function winCol(c){const gi=WI+c%NX,gk=WK+Math.floor(c/NX);if(gi<0||gk<0||gi>=GW||gk>=GW){colH[c]=0;return;}
+  const gc=gi+GW*gk,n=gN[gc],L=Math.max(0,Math.min(NY,H0[gc]-n));colH[c]=L;for(let l=0;l<L;l++)setCellO(idx(c,l),gc,n+l);}
+// cells broken in window column c: the column loses them for good; cells above the window slide in from the top
+function outRemoved(c,k){const gc=gcOf(c);gN[gc]+=k;outDug+=k;
+  const L=Math.max(0,Math.min(NY,H0[gc]-gN[gc]));
+  for(let l=colH[c];l<L;l++){const q=idx(c,l);setCellO(q,gc,gN[gc]+l);dropY[q]=k*CS;}
+  if(L>colH[c]){colH[c]=L;falling.add(c);}
+  meshDirty(gc);}
+let winBuf=null;
+function winShift(nwi,nwk){
+  const A=[ctype,hp,hpMax,grade,orig,dropY,cgen],dwi=nwi-WI,dwk=nwk-WK;
+  if(!winBuf)winBuf={A:A.map(a=>new a.constructor(a.length)),h:new Uint8Array(NC)};
+  A.forEach((a,j)=>winBuf.A[j].set(a));winBuf.h.set(colH);
+  for(const m of [rockMesh,veinMesh])m.count=0;lists.rock.length=0;lists.vein.length=0;slotOf.fill(-1);visLo.fill(0);visHi.fill(0);
+  falling.clear();frozen.clear();
+  WI=nwi;WK=nwk;X0=GX0+WI*CS;Z0=GZ0+WK*CS;
+  for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++){const c=ci(i,k),oi=i+dwi,ok=k+dwk;
+    if(oi>=0&&oi<NX&&ok>=0&&ok<NZ){const oc=ci(oi,ok),s=oc*NY;colH[c]=winBuf.h[oc];for(let j=0;j<A.length;j++)A[j].set(winBuf.A[j].subarray(s,s+NY),c*NY);}
+    else winCol(c);}
+  dropY.fill(0);
+  for(let c=0;c<NC;c++)showColumn(c);
+}
+function outFollow(){
+  const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
+  if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
+  meshFlush();
+}
+// far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
+const VS=4,VW=Math.floor(GW/VS)+1;let tGeo=null,tDirty=new Set(),tNormT=0,tNormDirty=false;
+function vtxY(vi,vk){let m=1e9;for(let k=vk*VS-VS;k<vk*VS+VS;k++)for(let i=vi*VS-VS;i<vi*VS+VS;i++){const h=(i<0||k<0||i>=GW||k>=GW)?0:H0[i+GW*k]-gN[i+GW*k];if(h<m)m=h;}
+  return Math.max(-0.4,m*CS-0.45);}
+function meshDirty(gc){const gi=gc%GW,gk=(gc-gi)/GW,a=Math.floor(gi/VS),b=Math.floor(gk/VS);
+  for(let k=b;k<=b+1&&k<VW;k++)for(let i=a;i<=a+1&&i<VW;i++)tDirty.add(i+VW*k);}
+function meshFlush(){
+  if(tDirty.size){const p=tGeo.attributes.position;const u=tGeo.attributes.uv;for(const v of tDirty){const i=v%VW,k=(v-i)/VW,y=vtxY(i,k),x=p.getX(v),z=p.getZ(v);p.setY(v,y);u.setXY(v,(x-y*0.5)/9,(z+y*0.8)/9);}tDirty.clear();p.needsUpdate=true;u.needsUpdate=true;tNormDirty=true;}
+  const t=performance.now();if(tNormDirty&&t-tNormT>600){tNormT=t;tNormDirty=false;tGeo.computeVertexNormals();}
+}
+function outScene(){
+  const g=new THREE.PlaneGeometry(4000,4000);g.rotateX(-Math.PI/2);
+  const gm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x9a9a72,roughness:1,map:tex("tex_floor_dirt.jpg",400,400)}));gm.position.y=-0.02;scene.add(gm);
+  const pos=new Float32Array(VW*VW*3),uv=new Float32Array(VW*VW*2),col=new Float32Array(VW*VW*3),ix=[],cA=new THREE.Color(0xa07a5c),cB=new THREE.Color(0x9a948c),cC=new THREE.Color(0xe8e4de),cT=new THREE.Color();
+  for(let k=0;k<VW;k++)for(let i=0;i<VW;i++){const v=i+VW*k,x=GX0+i*VS*CS,z=GZ0+k*VS*CS;pos[v*3]=x;pos[v*3+1]=vtxY(i,k);pos[v*3+2]=z;uv[v*2]=(x-pos[v*3+1]*0.5)/9;uv[v*2+1]=(z+pos[v*3+1]*0.8)/9;
+    const h=Math.max(0,pos[v*3+1])/OMT.H,w=0.08*Math.sin(x*0.13+z*0.07)+0.06*Math.cos(z*0.21-x*0.11);   // brown foot, grey rock, pale summit
+    cT.copy(cA).lerp(cB,Math.min(1,Math.max(0,h*1.6+w))).lerp(cC,Math.max(0,Math.min(1,(h-0.72)*3.5+w)));col[v*3]=cT.r;col[v*3+1]=cT.g;col[v*3+2]=cT.b;}
+  for(let k=0;k<VW-1;k++)for(let i=0;i<VW-1;i++){const a=i+VW*k,b=a+1,c=a+VW,d=c+1;ix.push(a,c,b,b,c,d);}
+  tGeo=new THREE.BufferGeometry();tGeo.setAttribute("position",new THREE.BufferAttribute(pos,3));tGeo.setAttribute("uv",new THREE.BufferAttribute(uv,2));tGeo.setAttribute("color",new THREE.BufferAttribute(col,3));tGeo.setIndex(ix);
+  tGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);tGeo.computeVertexNormals();
+  const tm=new THREE.Mesh(tGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)}));tm.frustumCulled=false;scene.add(tm);
+  const sun=new THREE.DirectionalLight(0xfff2dc,2.2);sun.position.set(-120,260,160);scene.add(sun);
+}
+// unlocked at 777億: go out (or back to the cave). Both mountains stay as they were.
+function goOutside(){
+  if(S.oreDug<GOAL1&&!O)return;
+  save();S.outside=!O;if(!S.out)S.out={g0:GEN,d:""};S.savedAt=Date.now();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
+  resetArmed="done";location.reload();
+}
 function setCell(q,l,hs,rr,g,rnd){
   const y=(l+.5)*CS,dm=Math.max(0,Math.min(hs-y,(1-rr)*mtR(g)*0.6)),st=stageOf(g);   // metres below the surface (roughly)
   const gr=Math.min(49,Math.floor(st)+Math.floor(dm/3.2));            // the core is a grade or two harder than the shell
@@ -741,8 +846,9 @@ function packMountain(){
   for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++){const q=idx(c,l);a.push(ctype[q]+1,grade[q],cgen[q]&255,cgen[q]>>8);}
   let bin="";for(let q=0;q<a.length;q+=8192)bin+=String.fromCharCode.apply(null,a.slice(q,q+8192));return btoa(bin);
 }
-let loaded=false;
-if(typeof S.mtn==="string"){try{
+let loaded=O;
+if(O)outInit();
+else if(typeof S.mtn==="string"){try{
   const b=atob(S.mtn),og=S.grid||48,oNC=og*og,off=(NX-og)>>1,map=oc=>ci(oc%og+off,Math.floor(oc/og)+off);   // older saves used a 48x48 grid
   let p=oNC;for(let oc=0;oc<oNC;oc++)colH[map(oc)]=b.charCodeAt(oc);
   const OG=[0,3,10,12,20,30,35,40,43,48,50,53,60,65,70,71],OGR=[0,1,3,6,13,20];
@@ -759,10 +865,10 @@ if(!loaded){
 }
 S.gone=null;
 for(let c=0;c<NC;c++)cellsNow+=colH[c];
-TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;
+if(O)TOTAL=1;else{TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;}
 function copyCell(a,b){ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
 function save(){
-  try{S.gen=GEN;S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
+  try{S.gen=GEN;if(O)S.out.d=packOut();else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
   cloudDirty=true;
 }
 let cloudDirty=false;
@@ -770,8 +876,8 @@ const ORE=t=>t>0?2:1;              // stones a cell gives at yield x1
 const oreGem=t=>t>0?t:0;           // plain rock gives 水晶
 
 function colAt(x,z){const i=Math.floor((x-X0)/CS),k=Math.floor((z-Z0)/CS);return(i<0||i>=NX||k<0||k>=NZ)?-1:ci(i,k);}
-const solidAtWorld=(x,y,z)=>{if(y<0)return true;const c=colAt(x,z);return c>=0&&y<colH[c]*CS;};
-const colTop=(x,z)=>{const c=colAt(x,z);return c<0?0:colH[c]*CS;};
+const solidAtWorld=(x,y,z)=>{if(y<0)return true;if(O)return y<gHt(x,z);const c=colAt(x,z);return c>=0&&y<colH[c]*CS;};
+const colTop=(x,z)=>{if(O)return gHt(x,z);const c=colAt(x,z);return c<0?0:colH[c]*CS;};
 
 // ================= three setup =================
 const canvas=document.getElementById("c");
@@ -779,9 +885,9 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"h
 let pixelRatio=Math.min(window.devicePixelRatio||1,1.5);
 renderer.setPixelRatio(pixelRatio);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x2e2636);
-scene.fog=new THREE.Fog(0x2e2636,55,150);
-const camera=new THREE.PerspectiveCamera(70,1,0.05,120);
+scene.background=new THREE.Color(O?0xa9cdea:0x2e2636);
+scene.fog=O?new THREE.Fog(0xb9d6ec,140,1300):new THREE.Fog(0x2e2636,55,150);
+const camera=new THREE.PerspectiveCamera(70,1,0.05,O?1800:120);
 camera.rotation.order="YXZ";scene.add(camera);
 scene.add(new THREE.HemisphereLight(0xf0e8f8,0x8a6a54,4.6));
 scene.add(new THREE.AmbientLight(0xfff0e0,1.6));
@@ -791,7 +897,7 @@ const headlamp=new THREE.PointLight(0xfff0d8,16,26,1.2);headlamp.position.set(0,
 const texLoader=new THREE.TextureLoader();
 function tex(name,rx,ry){const t=texLoader.load("assets/"+name);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=4;return t;}
 // cavern: round floor, rock wall all around, dark ceiling
-{
+if(O)outScene();else{
   const floorMat=new THREE.MeshStandardMaterial({color:0x8a7a6c,roughness:1,map:tex("tex_floor_dirt.jpg",14,14)});
   const fl=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1,64),floorMat);fl.rotation.x=-Math.PI/2;scene.add(fl);
   const wallMat=new THREE.MeshStandardMaterial({color:0x8a7668,roughness:1,side:THREE.BackSide,map:tex("tex_rock_brown.jpg",16,3)});
@@ -803,7 +909,7 @@ function tex(name,rx,ry){const t=texLoader.load("assets/"+name);t.colorSpace=THR
   const wood=new THREE.MeshStandardMaterial({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
   [[-24,22],[24,22],[-30,-8],[30,-8],[0,-33]].forEach(([x,z])=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.4,CAVE_H,.4),wood);p.position.set(x,CAVE_H/2,z);scene.add(p);});
 }
-[[-17,16,17],[17,16,17],[0,24,-6],[-24,14,-14],[24,14,-14]].forEach(([x,y,z])=>{
+if(!O)[[-17,16,17],[17,16,17],[0,24,-6],[-24,14,-14],[24,14,-14]].forEach(([x,y,z])=>{
   const l=new THREE.PointLight(0xffb066,70,34,1.1);l.position.set(x,y,z);scene.add(l);
   const b=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshBasicMaterial({color:0xffd08a}));b.position.copy(l.position);scene.add(b);
 });
@@ -812,7 +918,9 @@ function tex(name,rx,ry){const t=texLoader.load("assets/"+name);t.colorSpace=THR
 const lumpGeo=(r,d)=>{const g=new THREE.IcosahedronGeometry(r,d);const p=g.attributes.position,v=new THREE.Vector3();
   for(let q=0;q<p.count;q++){v.fromBufferAttribute(p,q);const n=1+0.2*Math.sin(v.x*14+v.y*6.6)+0.14*Math.cos(v.z*12.6-v.x*4.2)+0.1*Math.sin(v.y*19+v.z*8.2);v.multiplyScalar(n);p.setXYZ(q,v.x,v.y,v.z);}
   g.computeVertexNormals();return g;};
-const hash=(c,s)=>(((c+1)*2654435761+s*40503)>>>0)%10000/10000;
+const hash=O?(c,s)=>{let h=Math.imul(c+1,0x9E3779B1)^Math.imul(s+7,0x85EBCA77);h=Math.imul(h^(h>>>13),0xC2B2AE35);return((h^(h>>>16))>>>0)%10000/10000;}
+  :(c,s)=>(((c+1)*2654435761+s*40503)>>>0)%10000/10000;
+const cid=(c,q)=>O?(gcOf(c)*397+orig[q])|0:c*NY+orig[q];
 const RCAP=40000,VCAP=10000;
 const rockMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),new THREE.MeshStandardMaterial({roughness:.95,flatShading:true,map:tex("tex_rock_brown.jpg",1,1)}),RCAP);
 const veinTex=tex("tex_rock_vein.jpg",1,1);
@@ -824,17 +932,17 @@ const tmpC2=new THREE.Color(),tmpO=new THREE.Object3D(),tmpC=new THREE.Color(),W
 const meshFor=q=>ctype[q]>0?veinMesh:rockMesh;
 const listFor=q=>ctype[q]>0?lists.vein:lists.rock;
 const capFor=q=>ctype[q]>0?VCAP:RCAP;
-function cellPos(q,out){const c=Math.floor(q/NY),l=q%NY,i=c%NX,k=Math.floor(c/NX),id=c*NY+orig[q];
+function cellPos(q,out){const c=Math.floor(q/NY),l=q%NY,i=c%NX,k=Math.floor(c/NX),id=cid(c,q);
   out.x=X0+(i+.5)*CS+(hash(id,2)-.5)*.1;out.y=(l+.5)*CS+dropY[q]+(hash(id,3)-.5)*.06;out.z=Z0+(k+.5)*CS+(hash(id,4)-.5)*.1;return out;}
 function cellMatrix(q){
-  const c=Math.floor(q/NY),id=c*NY+orig[q],g=grade[q];
+  const c=Math.floor(q/NY),id=cid(c,q),g=grade[q];
   const f=(0.88+0.12*(hp[q]/hpMax[q]))*(g===0?0.95+hash(id,1)*0.2:1.05+hash(id,1)*0.15);   // outer pebbles vary more and are smaller
   cellPos(q,tmpO.position);
   tmpO.scale.set(f,f*(0.8+hash(id,5)*0.35),f);tmpO.rotation.set(hash(id,6)*6.3,hash(id,7)*6.3,hash(id,8)*6.3);tmpO.updateMatrix();
   return tmpO.matrix;
 }
 function cellColor(q){
-  const t=ctype[q],c=Math.floor(q/NY),id=c*NY+orig[q];
+  const t=ctype[q],c=Math.floor(q/NY),id=cid(c,q);
   if(t>0){tmpC.set(GEMS[t].color).lerp(WHITE,0.25);return tmpC;}
   const h=hash(id,9),g=grade[q];
   const gs=Math.min(5,Math.sqrt(g)*0.75);tmpC.setHSL(0.07-gs*0.012,0.14+h*0.1-gs*0.012,0.72+h*0.14-gs*0.04);return tmpC;
@@ -875,6 +983,7 @@ function removeCell(c,l){
   for(let m=l;m<L-1;m++){copyCell(idx(c,m+1),idx(c,m));dropY[idx(c,m)]+=CS;}
   colH[c]=L-1;
   if(l<L-1)falling.add(c);
+  if(O)outRemoved(c,1);
   showColumn(c);
   const i=c%NX,k=Math.floor(c/NX);
   [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(([a,b])=>{const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)rebuildColumn(ci(ii,kk));});
@@ -1209,8 +1318,10 @@ function despair(){
   setTimeout(()=>{a.classList.add("strike");},1400);
   setTimeout(()=>{const t0=performance.now();(function roll(){const k=Math.min(1,(performance.now()-t0)/2200);b.textContent="残り "+fmt(k<1?Math.pow(10,10.9+k*12):GOAL2-S.oreDug)+"個";if(k<1)requestAnimationFrame(roll);})();},2400);
   try{navigator.vibrate&&navigator.vibrate([200,100,400]);}catch(_){}
-  el.onclick=()=>{el.hidden=true;};setTimeout(()=>{el.hidden=true;},9000);
+  setTimeout(()=>{if(!O)$("dGo").hidden=false;},4800);
+  el.onclick=e=>{if(e.target.id!=="dGo")el.hidden=true;};setTimeout(()=>{if($("dGo").hidden)el.hidden=true;},9000);
 }
+$("dGo").addEventListener("click",goOutside);$("outBtn").addEventListener("click",goOutside);
 // Shrink the money text if it would run into the top buttons or past the HUD column.
 function fitMoney(){moneyEl.style.fontSize="";const m=moneyEl.getBoundingClientRect(),t=document.querySelector(".top-right").getBoundingClientRect();
   let room=moneyEl.parentElement.getBoundingClientRect().width;if(m.top<t.bottom&&m.bottom>t.top)room=Math.min(room,t.left-m.left-8);
@@ -1229,9 +1340,9 @@ function hud(){
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
   setText(toolTx,`${TOOLS[S.tool].name} ${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(S.tool===0&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
-  const done=S.oreDug>=GOAL,pct=done?100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100);
+  const done=S.oreDug>=GOAL,pct=done?100:O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
-  setText(progEl.firstChild,done?"888垓個 削り切った……":`${GEN+1}つ目の山`);setText(goalTx,done?"":`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
+  setText(progEl.firstChild,done?"888垓個 削り切った……":O?`外の山 ${pct===0?"0":pct<0.01?pct.toPrecision(2):pct<10?pct.toFixed(2):pct.toFixed(1)}% 削った`:`${GEN+1}つ目の山`);setText(goalTx,done?"":`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
   if(GOAL===GOAL1&&S.oreDug>=GOAL1)despair();
   colBtn.classList.toggle("ready",colNew);
   progEl.querySelector(".fill").style.width=pct+"%";
@@ -1382,7 +1493,7 @@ $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("set
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
 // The run before is kept whole: in localStorage (gem-mine-before-ng) and, when cloud save is on, under a new 引き継ぎコード.
 let ngArmed=false;
-function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1;$("ngBtn").hidden=!ok;
+function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!ok&&!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=!ok;
   $("ngInfo").textContent=S.loop>1?`いま ${S.loop}周目（売値×${fmt(loopMul())}）`:"";
   const b=(S.ngBak||[]).slice(-1)[0];$("ngBak").textContent=b?`${b.loop}周目のセーブ：コード ${b.code}（引き継ぐに入れると戻れる）`:"";}
 $("ngBtn").addEventListener("click",async e=>{
@@ -1396,7 +1507,7 @@ $("ngBtn").addEventListener("click",async e=>{
     catch(_){e.target.textContent="今はつながらん。あとでもう一回";setTimeout(()=>{e.target.textContent="強くてニューゲーム（2回押す）";},3000);return;}}
   const keep={sens:S.sens,hfov:S.hfov,panini:S.panini,autoDig:S.autoDig,ougi:S.ougi||0,three:!!S.three,mpol:!!S.mpol,found:S.found.slice(),
     ngBak:(S.ngBak||[]).concat(bak?[bak]:[]).slice(-3),loop:S.loop+1};
-  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,goal2:false},keep);
+  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,goal2:false,outside:false,out:null},keep);
   S.resetAt=S.savedAt=Date.now();   // a deliberate restart: the cloud copy of the old run must not win over it
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());});
@@ -1423,7 +1534,7 @@ digBtn.hidden=!!S.autoDig;
 let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
-  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0)});
+  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
   location.reload();
@@ -1500,7 +1611,7 @@ function removeBatch(kill){
     hideColumn(c);let w=0,moved=false;
     for(let l=0;l<L;l++){const q=idx(c,l);if(dead[l]){S.oreDug+=genWorth(cgen[q]);cellsNow--;continue;}
       if(w!==l){const d=idx(c,w);copyCell(q,d);dropY[d]+=(l-w)*CS;moved=true;}w++;}
-    colH[c]=w;if(moved)falling.add(c);
+    colH[c]=w;if(moved)falling.add(c);if(O&&w<L)outRemoved(c,L-w);
     const i=c%NX,k=Math.floor(c/NX);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)touched.add(ci(ii,kk));}}
   for(const c of touched)rebuildColumn(c);
 }
@@ -1816,7 +1927,7 @@ function step(dt){
 
   const T=TOOLS[S.tool];
   updateFalling(dt);
-  if(cellsNow<TOTAL*0.12&&S.oreDug<GOAL2)refill();
+  if(O)outFollow();else if(cellsNow<TOTAL*0.12&&S.oreDug<GOAL2)refill();
   scanMyth(dt);updFx(dt);checkOugi();
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):spAct()==="jet"?raycastBlock(spVal()):spAct()==="laser"?raycastBlock(T.reach):findTarget(reachOf());
