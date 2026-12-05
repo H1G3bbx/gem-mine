@@ -154,6 +154,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #spTog{pointer-events:auto;font:700 12px var(--body);cursor:pointer}
 #spTog.off{opacity:.55;text-decoration:line-through}
 #polBtn{right:calc(env(safe-area-inset-right,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:84px;height:84px;border:3px solid #9ff3ff;background:rgba(159,243,255,.18);box-shadow:0 0 20px rgba(159,243,255,.25)}
+/* ひげ: with ポンプ直結 nothing is thrown any more, so 磨く takes the 投げる button's place */
+#polBtn.slot{right:calc(env(safe-area-inset-right,0px) + 132px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);width:88px;height:88px}
+#polBtn.slot.solo{right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:96px;height:96px}
 .gtile.mk{border:2px solid #9ff3ff}
 .gtile.mk::after{content:"✓";position:absolute;top:2px;right:6px;color:#9ff3ff;font-size:14px}
 .shead{position:sticky;top:-16px;z-index:3;background:#17121d;margin:-16px -16px 0;padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px;border-radius:18px 18px 0 0}
@@ -219,10 +222,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
   #throwBtn{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 118px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #throwBtn.solo{width:80px;height:80px;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #polBtn{width:70px;height:70px;bottom:calc(env(safe-area-inset-bottom,0px) + 116px)}
+  #polBtn.slot{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 118px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
+  #polBtn.slot.solo{width:80px;height:80px;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #fever{top:18%}
 }
 /* Narrow portrait: the top buttons fill the first row, so the money/HUD column starts under them (ひげ: money hid under 設定) */
-@media (orientation:portrait) and (max-width:600px){.hud{top:calc(env(safe-area-inset-top,0px) + 60px);max-width:calc(100vw - min(38vw,200px) - 40px)}}
+.mrow{display:flex;align-items:baseline;gap:8px}.mrow #gain{font-size:15px}.crow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.crow .chip{align-self:auto}
+/* ひげ: the HUD took the whole top half on a phone -> smaller top buttons, tighter HUD, money+gain and tool+special share rows */
+@media (orientation:portrait) and (max-width:600px){
+  .top-right{gap:6px}.top-right button{font-size:13px;padding:7px 10px;border-radius:10px}.top-right img{width:18px;height:18px}
+  .hud{top:calc(env(safe-area-inset-top,0px) + 48px);gap:3px;max-width:calc(100vw - 24px)}
+  .mrow{max-width:calc(100vw - min(38vw,200px) - 40px)}
+  #prog{top:calc(env(safe-area-inset-top,0px) + 50px)}
+  #money{font-size:24px}#fg{font-size:11px}#fg .bar{width:70px}
+  .chip{font-size:12px;padding:2px 8px}.chip img{width:16px;height:16px}
+}
 </style>
 
 <div id="app">
@@ -231,11 +245,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
   <div id="cross"></div>
   <div id="hard" hidden></div>
   <div class="hud">
-    <div id="money">0円</div>
-    <div id="gain"></div>
+    <div class="mrow"><div id="money">0円</div><div id="gain"></div></div>
     <div id="fg">フィーバー<div class="bar"><div class="fill"></div></div></div>
-    <div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>素手</span></div>
-    <button id="spTog" type="button" class="chip" hidden></button>
+    <div class="crow"><div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>素手</span></div>
+    <button id="spTog" type="button" class="chip" hidden></button></div>
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
   <div id="fever" hidden></div>
@@ -1198,6 +1211,7 @@ function hud(){
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
   throwBtn.hidden=bagDef().direct||bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
+  polBtn.classList.toggle("slot",!!bagDef().direct);polBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
