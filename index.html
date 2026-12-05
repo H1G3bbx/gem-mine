@@ -37,7 +37,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #fg{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
 #fg .bar{width:90px;height:6px;border-radius:3px;background:rgba(244,238,230,.14);overflow:hidden}
 #fg .fill{height:100%;width:0;background:linear-gradient(90deg,#ff9a3c,#ffdf6b)}
-#fever.super{color:#fff;background:linear-gradient(90deg,#c41e63,#c85a10,#a88a00,#14896a,#2a56c0,#7a33bf);border-color:#fff;text-shadow:0 1px 0 #000,0 0 8px #000;font-size:clamp(15px,4.4vw,21px)}
+#fever.super{white-space:pre;text-align:center;line-height:1.35;border-radius:16px;color:#fff;background:linear-gradient(90deg,#c41e63,#c85a10,#a88a00,#14896a,#2a56c0,#7a33bf);border-color:#fff;text-shadow:0 1px 0 #000,0 0 8px #000;font-size:clamp(15px,4.4vw,21px)}
 @media (prefers-reduced-motion:reduce){#fever.hot{animation:none}}
 #prog{position:absolute;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 62px);width:min(38vw,200px);pointer-events:none;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
 #prog .bar{height:6px;border-radius:3px;background:rgba(244,238,230,.12);overflow:hidden;margin-top:3px}
@@ -1643,7 +1643,7 @@ let upN=0,upFx=0;
 // まとめ売り: stones sold in one go (no gap over 1.2s) build a bonus up to +50% at a full load.
 // A full load (90%+) also starts FEVER: 8s of x1.5 sale price, 1.5x dig speed and 2x yield.
 let batchN=0,batchT=9,fever=0,batchBonus=1,superF=false;
-// ひげ: 5% of fevers are a 超フィーバー: digging +999% (×11 instead of ×2) and selling ×3 (instead of ×1.5)
+// ひげ: 5% of fevers are a 超フィーバー: dig speed and dig yield +999% (×11) and selling ×3 (instead of ×1.5)
 const SUPER_P=0.05,fevYld=()=>fever>0?(superF?11:2):1,fevSale=()=>fever>0?(superF?3:1.5):1;
 const FEVER_T=8,FEVER_NEED=4;   // gauge: each load adds (load/capacity)^2, so 4 full loads = fever; half loads barely count
 if(typeof S.feverG!=="number")S.feverG=0;
@@ -1769,7 +1769,7 @@ function step(dt){
 
   digT-=dt;
   if((digHeld||(S.autoDig&&target))&&digT<=0){
-    const hz=toolHz()*(fever>0?1.5:1),want=Math.max(1,-digT*hz+1),n=Math.min(12,Math.floor(want));
+    const hz=toolHz()*(fever>0?(superF?11:1.5):1),want=Math.max(1,-digT*hz+1),n=Math.min(12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
   batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0)batchN=0;}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
@@ -1867,7 +1867,7 @@ function frame(now){
   draw();
   gainT-=dt;
   {let t="";
-   if(fever>0)t=superF?`超FEVER!! 換金×3 掘り×11 あと${Math.ceil(fever)}秒`:`FEVER! 換金×1.5 掘り×2 あと${Math.ceil(fever)}秒`;
+   if(fever>0)t=superF?`超FEVER!! 採掘スピード999%アップ\n掘り×11 換金×3 あと${Math.ceil(fever)}秒`:`FEVER! 換金×1.5 掘り×2 あと${Math.ceil(fever)}秒`;
    else if(batchT<1.2&&batchN>0&&batchBonus>1.01)t=`まとめ売り +${Math.round((batchBonus-1)*100)}%`;
    fgFill.style.width=(fever>0?fever/FEVER_T:Math.min(1,S.feverG/FEVER_NEED))*100+"%";
    if(feverEl.textContent!==t){feverEl.textContent=t;feverEl.hidden=!t;feverEl.classList.toggle("hot",fever>0);feverEl.classList.toggle("super",fever>0&&superF);}}
