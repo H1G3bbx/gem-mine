@@ -1856,7 +1856,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&resetArmed
 let cloudT=0,cloud=null,cloudBusy=false;
 // Outside claude.ai (own hosting): Firestore over plain REST, no login. Each player gets a long random 引き継ぎコード;
 // the save lives at saves/<code>. Fill FB in to switch it on; empty = off.
-const FB={projectId:"",apiKey:""};
+const FB={projectId:"gem-holider",apiKey:"AIzaSyCeUK3fdVb3SpOH3mQLUTjBlQSaLGfKBVE"};
 const fbUrl=c=>`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/saves/${c}?key=${FB.apiKey}`;
 function fbStore(code){return {
   async get(){const r=await fetch(fbUrl(code));if(r.status===404)return null;if(!r.ok)throw new Error("get "+r.status);const f=(await r.json()).fields||{};
