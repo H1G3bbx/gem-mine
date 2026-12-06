@@ -2351,27 +2351,31 @@ const revealQ=[];let revealOn=false;
 const GRP=t=>t<100?Math.floor(t/10):t<120?10:t<150?11:t<170?12:13;   // 外の山: 原石 / 鉱石 / 宝石 / 最上位
 const GRP_N=["","","","","","","","","","","外・原石","外・鉱石","外・宝石","外・最上位"];
 const stars=t=>t<100?"★".repeat(Math.floor(t/10)+1):GRP_N[GRP(t)];
-function reveal(t){revealQ.push(t);if(!revealOn)nextReveal();}
+// ひげ: when many new gems arrive at once, tapping through them showed the previous gem's picture for a moment.
+// The pictures of queued gems are loaded ahead, and the picture stays hidden until the right one is ready.
+const rvPre={};function rvLoad(src){if(!rvPre[src]){const im=new Image();im.src=src;rvPre[src]=im;}return rvPre[src];}
+function rvShow(src){const img=$("rvImg");img.style.visibility="hidden";img.onload=()=>{img.style.visibility="";};img.src=src;if(img.complete&&img.naturalWidth)img.style.visibility="";}
+function reveal(t){revealQ.push(t);if(typeof t==="number"){rvLoad("assets/gem_"+GEMS[t].key+"_cut.png");if(MYTH(t)||OTOP(t))rvLoad("assets/gem_"+GEMS[t].key+"_rough.png");}if(!revealOn)nextReveal();}
 function nextReveal(){
   const t=revealQ.shift(),el=$("reveal");if(t===undefined){revealOn=false;el.hidden=true;return;}
   revealOn=true;
   if(typeof t==="object"){const o=OUGI[t.ougi];el.className="big";el.hidden=false;el.querySelectorAll(".whiteout").forEach(w=>w.remove());
-    $("rvImg").src="assets/ref_arm_fist_v2.png";$("rvName").textContent="奥義・"+o.name;$("rvStars").textContent="◆".repeat(t.ougi+1);$("rvBonus").textContent="";
+    rvShow("assets/ref_arm_fist_v2.png");$("rvName").textContent="奥義・"+o.name;$("rvStars").textContent="◆".repeat(t.ougi+1);$("rvBonus").textContent="";
     const rv=el.querySelector(".rv");rv.style.animation="none";void rv.offsetWidth;rv.style.animation="";
     const w=document.createElement("div");w.className="whiteout";el.appendChild(w);shake=1;try{navigator.vibrate&&navigator.vibrate([60,40,60,40,200]);}catch(_){}
-    const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}el.onclick=null;el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
+    const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}if(el._m){clearTimeout(el._m);el._m=0;}el.onclick=null;if(revealQ.length){nextReveal();return;}el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
     const t0=performance.now();el._t=setTimeout(close,5000);el.onclick=()=>{if(performance.now()-t0>900)close();};return;}
   const g=GEMS[t],myth=MYTH(t)||OTOP(t),big=t>=70,stay=t>=100;   // ひげ: a new 外の石 stays in the middle of the screen until you tap it
   el.className=myth?"big myth":big?"big":"";el.hidden=false;el.querySelectorAll(".whiteout").forEach(w=>w.remove());
   const k=COL_KIND(t),ek=EX_KIND(t),pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
-  $("rvImg").src="assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png";$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
+  rvShow("assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png");$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
   $("rvBonus").textContent=`${COL_NAME[k]} ${pc(colPowAt(t,1))}`+(ek!==k?`　強化：${EX_NAME[ek]}`:"");
   const rv=el.querySelector(".rv");rv.style.animation="none";void rv.offsetWidth;rv.style.animation="";
   let dur=2300;
   if(big){dur=myth?8000:4200;try{navigator.vibrate&&navigator.vibrate(myth?[80,60,80,60,300]:[40,40,120]);}catch(_){}}
-  if(myth){setTimeout(()=>{const w=document.createElement("div");w.className="whiteout";el.appendChild(w);$("rvImg").src="assets/gem_"+g.key+"_cut.png";shake=1;},1500);}
-  const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}el.onclick=null;el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
-  if(!stay)el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>900)close();}:null;const t0=performance.now();
+  if(myth){el._m=setTimeout(()=>{el._m=0;const w=document.createElement("div");w.className="whiteout";el.appendChild(w);rvShow("assets/gem_"+g.key+"_cut.png");shake=1;},1500);}
+  const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}if(el._m){clearTimeout(el._m);el._m=0;}el.onclick=null;if(revealQ.length){nextReveal();return;}el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
+  if(!stay)el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>500)close();}:null;const t0=performance.now();
 }
 function collect(t,n){
   if(t>=100&&!oOwn[t-100]){oOwn[t-100]=1;oCn=0;if(O){for(let q=0;q<N;q++)if(ctype[q]===t)hpMax[q]=hp[q]=cellHp(t,grade[q]);oPend=oPend.filter(o=>o.t!==t);}}
