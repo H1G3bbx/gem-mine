@@ -193,7 +193,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 .tabs{display:flex;gap:6px}
 .tabs button{flex:1;font:700 14px var(--body);color:var(--muted);background:#211a29;border:1px solid #2f2639;border-radius:10px;padding:9px 4px}
 .tabs button.on{color:#1a1205;background:var(--gold);border-color:var(--gold)}
-#tool{pointer-events:auto;cursor:pointer}
+#tool{pointer-events:auto;cursor:pointer;border-radius:12px}#tool span{white-space:pre;line-height:1.15}
 #tool::after{content:"▾";margin-left:2px;opacity:.7}
 .tgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .tcard{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:700 13px var(--body);color:var(--fg);background:#211a29;border:1px solid #2f2639;border-radius:12px;padding:10px 6px}
@@ -1596,7 +1596,12 @@ $("outBtn").addEventListener("click",goOutside);
 function fitMoney(){moneyEl.style.fontSize="";const m=moneyEl.getBoundingClientRect(),t=document.querySelector(".top-right").getBoundingClientRect();
   let room=moneyEl.parentElement.getBoundingClientRect().width;if(m.top<t.bottom&&m.bottom>t.top)room=Math.min(room,t.left-m.left-8);
   if(moneyEl.scrollWidth>room&&room>40)moneyEl.style.fontSize=Math.max(12,parseFloat(getComputedStyle(moneyEl).fontSize)*room/moneyEl.scrollWidth)+"px";}
-addEventListener("resize",()=>setTimeout(fitMoney,50));
+// ひげ: big numbers pushed the tool chip under 設定 -> shrink its text to the room left of the top buttons
+function fitEl(el){const tx=el.dataset.fit;if(tx===el.textContent)return;el.dataset.fit=el.textContent;el.style.fontSize="";
+  const m=el.getBoundingClientRect(),t=document.querySelector(".top-right").getBoundingClientRect();
+  let room=innerWidth-m.left-12;if(m.top<t.bottom+4&&m.bottom>t.top)room=Math.min(room,t.left-m.left-8);
+  if(el.offsetWidth>room&&room>60)el.style.fontSize=Math.max(9,parseFloat(getComputedStyle(el).fontSize)*room/el.offsetWidth)+"px";}
+addEventListener("resize",()=>setTimeout(()=>{fitMoney();toolEl.dataset.fit="";fitEl(toolEl);},50));
 function hud(){
   guide();
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
@@ -1611,7 +1616,7 @@ function hud(){
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
-  setText(toolTx,`${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
+  {const h=toolHz();setText(toolTx,`1秒に${h<100?h.toFixed(1):fmt(Math.round(h))}回\n獲得量×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));fitEl(toolEl);}
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
   if(O&&S.out)S.out.pct=pct;
