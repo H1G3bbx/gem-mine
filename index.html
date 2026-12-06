@@ -707,13 +707,16 @@ function fmt(n){
 // ひげ gets motion sick: none of them moves the camera or shakes the screen; all big motion happens on the slope,
 // going away from you or upward. Tiers are set so each tool's full-power range covers about a tenth of the mountain.
 function FIST(){return !S.outside&&S.tool===0;}
+// ひげ: the first tool up to the third should come quickly; after that it's a time sink. Costs are set from what the tool
+// before earns per second at Lv5 in its own layer (neutral player, no collection bonus): ~3 min, ~5 min, then 30 → 120 min.
+const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25],OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26];
 const OTOOLS=(()=>{const CT=TOOLS.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[1.4,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
        ["暴走丸ノコ","o_saw","chainsaw","chainsaw"],["地すべりの杭","o_slide","quake","quake"],["巨大アリ地獄","o_pit","tornado","tornado"],["大地のアイロン","o_iron","giantfist","giantfist"]];
   return def.map((a,i)=>{const t=tiers[i],c=CT[Math.max(1,t)];
     return {name:a[0],key:a[1],sp:a[1],arm:a[3],ico:a[2],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i<2?5:8,
-      unlock:i?Math.round(CT[t].unlock*10):0,c:c.c.map(v=>v*10),out:1};});})();
+      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 const OVOL=(i,lv)=>Math.round(150*Math.pow(1.7,i)*(1+0.35*lv));
 const OSZ={o_wedge:lv=>3+0.4*lv,o_stamp:lv=>2+0.25*lv,o_skip:lv=>3+Math.floor(lv*0.5),o_peel:lv=>10+3*lv,o_balloon:lv=>0.5*Math.sqrt(OVOL(4,lv)/12),o_winch:lv=>16+3*lv,o_saw:lv=>20+3.5*lv,o_slide:lv=>8+2*lv,o_pit:lv=>5+1.2*lv,o_iron:lv=>12+3*lv};
@@ -1814,12 +1817,11 @@ function oSinkNow(g,d,mu,opt,all){
   if((at&&at.n)||far)progPop();
   if(opt.each)opt.each(at);
 }
-// outside the pump is always 直結: a big tool's stones are cashed in where the rock broke instead of all flying at the camera
-function oGain(gain,p){if(!bagDef().direct){spawnGain(gain,p);return;}let n=0;
-  for(const k in gain){const t=+k;let m=gain[k];if(m<=0)continue;n+=m;
-    if(S.col[t]===0){collect(t,1);m--;}if(m<=0)continue;
-    if(S.pmark&&S.pmark[t])collect(t,m);else sell({t,n:m,x:p.x,y:p.y,z:p.z});}
-  if(n)burst(p.x,Math.max(1,p.y),p.z,Math.min(24,4+n/40),1.6);}
+// ひげ: stones falling out of the rock and getting sucked in is half the fun, so outside tools still drop real stones.
+// They pop out where the rock broke (a few piles per gem, spread a little) instead of being thrown at your face.
+function oGain(gain,p){for(const k in gain){const t=+k,n=gain[k];if(n<=0)continue;const m=Math.min(3,n);
+    for(let j=0;j<m;j++){const a=Math.random()*Math.PI*2,r=Math.random()*1.2;
+      spawnStone(t,Math.floor(n/m)+(j<n%m?1:0),p.x+Math.cos(a)*r,Math.max(0.5,p.y)+0.3,p.z+Math.sin(a)*r,Math.cos(a)*1.5,3+Math.random()*2,Math.sin(a)*1.5,0.25);}}}
 // ひげ: efficiency is the dopamine → the 削った bar jumps a little every time a big hit lands
 let popT=0;function progPop(){const t=performance.now();if(t-popT<350)return;popT=t;progEl.classList.remove("pop");void progEl.offsetWidth;progEl.classList.add("pop");}
 function farSink(x,z,n,gain,mu){const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;
@@ -2275,11 +2277,11 @@ function step(dt){
       if(B.all){s.allT=(s.allT||0)+dt;if(s.allT>0.35){s.allT=0;if(S.col[s.t]===0||(S.pmark&&S.pmark[s.t])){collect(s.t,s.n);s.alive=false;}else sell(s);continue;}}
       if(space>0){const dx=s.x-P.x,dz=s.z-P.z,dy=s.y-1,d=Math.hypot(dx,dz);
         const pr=pickRadius();
-        if(B.suck&&d<pr&&d>1.2){ // vacuum pull
+        if(B.suck&&d<pr&&d>(O?2:1.2)){ // vacuum pull
           const k=Math.min(1,dt*6),sp2=14;s.sleep=false;
-          s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=((1.2-s.y)*6-s.vy)*k;
+          s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=(((O?0.35:1.2)-s.y)*6-s.vy)*k;
         }
-        if(d<(B.suck?1.3:pr)&&Math.abs(dy)<1.6){
+        if(d<(B.suck?(O?2.1:1.3):pr)&&Math.abs(dy)<1.6){
           if(S.col[s.t]===0){collect(s.t,1);if(--s.n<=0){s.alive=false;continue;}} // a new kind of gem goes straight to the collection
           if(B.direct){if(S.pmark&&S.pmark[s.t]){collect(s.t,s.n);s.alive=false;continue;}sell(s);continue;}
           const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take<=0)continue;S.bag[s.t]+=take;s.n-=take;if(s.n<=0)s.alive=false;}}
