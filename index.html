@@ -793,7 +793,8 @@ computeEx();
 const GRACE=2,fullTier=t=>TOOLS[t].tier+GRACE;
 const powerVs=g=>FIST()||fullTier(S.tool)>=g?1:0.5*Math.pow(0.2,g-fullTier(S.tool)-1);   // dig efficiency against a grade
 const hzF=v=>v<1e4?v.toFixed(1):fmt(v);
-const toolHz=()=>TOOLS[S.tool].hz*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*colMul.spd*exM.spd;
+const spdC=()=>S.outside&&S.out&&S.out.ps>0?colMul.spd/S.out.ps:colMul.spd;   // outside: only what you collected after going out counts
+const toolHz=()=>TOOLS[S.tool].hz*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd;
 const toolYld=()=>TOOLS[S.tool].yld*(1+0.2*S.yldLv)*colMul.yld*exM.yld;
 const capOf=(t,lv)=>BAGS[t].c===Infinity?Infinity:Math.floor(BAGS[t].c*(1+0.2*lv));
 const capacity=()=>capOf(S.bagT,S.bagLv);
@@ -836,7 +837,12 @@ function fmt(n){
 function FIST(){return !S.outside&&S.tool===0;}
 // ひげ: the first tool up to the third should come quickly; after that it's a time sink. Costs are set from what the tool
 // before earns per second at Lv5 in its own layer (neutral player, no collection bonus): ~3 min, ~5 min, then 30 → 120 min.
-const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25],OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26];
+// ひげ (2026-12-06 evening): the outside mountain should take about 100 hours to clear, dug from the top down.
+// Volume per hit is now OVOL below (×OVF(i) of the old one); prices follow what the slower tools earn, and each tool's stint
+// is stretched from the old 3,5,30..120 min to OMN minutes (tool 10 then works ~35 h to finish the mountain).
+const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,2122];
+const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
+      OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
 const OTOOLS=(()=>{const CT=TOOLS.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[1.4,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
@@ -845,8 +851,12 @@ const OTOOLS=(()=>{const CT=TOOLS.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=
     return {name:a[0],key:a[1],sp:a[1],arm:a[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i<2?5:8,
       unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
-const OVOL=(i,lv)=>Math.round(150*Math.pow(1.7,i)*(1+0.35*lv));
-const OSZ={o_wedge:lv=>3+0.4*lv,o_stamp:lv=>2+0.25*lv,o_skip:lv=>3+Math.floor(lv*0.5),o_peel:lv=>10+3*lv,o_balloon:lv=>0.5*Math.sqrt(OVOL(4,lv)/12),o_winch:lv=>16+3*lv,o_saw:lv=>20+3.5*lv,o_slide:lv=>8+2*lv,o_pit:lv=>5+1.2*lv,o_iron:lv=>12+3*lv};
+const OVOL=(i,lv)=>Math.max(4,Math.round(3.84*Math.pow(1.5,i)*(1+0.35*lv)));
+// sizes follow the volume (about 2-3 cells deep), so a hit really takes about OVOL cells
+const slideA=lv=>(25+2*lv)*Math.PI/180;
+const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)/3)),o_stamp:lv=>Math.max(1,CS*Math.sqrt(OVOL(1,lv)/4)),o_skip:lv=>3+Math.floor(lv*0.5),o_peel:lv=>0,
+  o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(3,CS*OVOL(6,lv)/12),
+  o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.2*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/2/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>OVOL(0,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff});
 if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
@@ -857,6 +867,7 @@ if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
   // multiplier you bring out is recorded once (S.out.pm) and the outside tool prices are raised by it, so tool 1→3 stays quick
   // and the rest stays a time sink for everyone. Gems collected after that still pay off.
   if(!(S.out.pm>0))S.out.pm=Math.max(1,colMul.sale*colMul.yld*rateMult(S.rateLv|0)*Math.pow(2,Math.max(1,S.loop|0)-1));
+  if(!(S.out.ps>0))S.out.ps=Math.max(1,colMul.spd);   // same for the dig speed bonus (ひげ 2026-12-06: 100 hours to clear)
   for(const T of TOOLS){T.unlock*=S.out.pm;T.c=T.c.map(c=>c*S.out.pm);}}
 const O=!!S.outside;document.body.classList.toggle("out",O);if(O)SHOE_MAX=25;
 // 軽量化 (ひげ, 2026-12-06: phone got too hot outside). Outside, the big terrain uses the cheaper Lambert shading
@@ -885,8 +896,8 @@ if(S.out&&!S.out.v2){
   S.out={ng:1,ot:1,v2:1,intro:S.out.intro,d:""};
   S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
 }
-const CS=0.5, NX=88, NZ=88, NY=42;let X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
-const CAVE_R=O?700:36, CAVE_H=O?60:28, H=CAVE_H;
+const CS=0.5, NX=88, NZ=88, NY=O?64:42;let X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
+const CAVE_R=O?700:36, CAVE_H=O?420:28, H=CAVE_H;
 const NC=NX*NZ, N=NC*NY;
 const MT={x:0,z:0,R:11,H:10};
 const mtR=g=>Math.min(20.5,11+g*0.75),mtH=g=>Math.min(20,10+g*0.8);   // each new mountain is bigger, up to ~4x the first one's radius² 
@@ -917,7 +928,7 @@ const loopMul=()=>Math.pow(2,S.loop-1);   // sale bonus: ×2 per run
 // ---------- 外の山: global height map + a window of real cells that follows the player ----------
 const P0={x:0,z:27.5};
 const GW=848,GX0=-212,GZ0=-402,OMT={x:0,z:-178,R:205,H:200};   // 424m square grid; mountain foot ~10m in front of the machines
-let H0=null,gN=null,WI=0,WK=0,outTot=1,outDug=0,OG0=0,outPacked=-1;
+let H0=null,gN=null,WI=0,WK=0,WY=0,outTot=1,outDug=0,OG0=0,outPacked=-1;
 const gcOf=c=>(WI+c%NX)+GW*(WK+Math.floor(c/NX));
 const gHt=(x,z)=>{const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;const g=i+GW*k;return(H0[g]-gN[g])*CS;};
 function outShape(x,z){   // original height (m) of the outside mountain
@@ -973,7 +984,7 @@ const C3=n=>{n=Math.max(0,n);const s=n*(n+1)/2;return s*s;};
 function u3Sum(gc,a,b){if(b<=a)return 0;const gi=gc%GW,gk=(gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS,h=H0[gc];
   const D=Math.min(180,Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z))),K=Math.floor(D/CS),k1=h-b+1,k2=h-a;   // k in [k1,k2]
   const lo=Math.min(k2,K);let v=lo>=k1?0.125*(C3(lo)-C3(k1-1)):0;v+=Math.max(0,k2-Math.max(K,k1-1))*D*D*D;return v/5832000;}
-function oInit(){oS3=0;oDug3=0;for(let g=0;g<GW*GW;g++)if(H0[g]){oS3+=u3Sum(g,0,H0[g]);if(gN[g])oDug3+=u3Sum(g,0,gN[g]);}
+function oInit(){oS3=0;oDug3=0;for(let g=0;g<GW*GW;g++)if(H0[g]){oS3+=u3Sum(g,0,H0[g]);if(gN[g])oDug3+=u3Sum(g,H0[g]-gN[g],H0[g]);}
   for(let i=0;i<O_N;i++)oB[i]/=(outTot+oA[i]*oS3);oOwnSync();}
 function oOwnSync(){oCn=0;for(let i=0;i<O_N;i++)oOwn[i]=(S.col[100+i]>0||S.found[100+i])?1:0;}
 const O_X10=1/3000,O_MY=1/40000;   // cave ★10 "ちょくちょく" (~19000 in all), cave mythic (~1450 in all, the later ones rarer)
@@ -991,13 +1002,23 @@ function oRoll(d,x){
 function setCellO(q,gc,L){cellO(gc,L);ctype[q]=cT;grade[q]=cGr;cgen[q]=cG;orig[q]=L&255;dropY[q]=0;hpMax[q]=hp[q]=cellHp(cT,cGr);}
 
 function winCol(c){const gi=WI+c%NX,gk=WK+Math.floor(c/NX);if(gi<0||gk<0||gi>=GW||gk>=GW){colH[c]=0;return;}
-  const gc=gi+GW*gk,n=gN[gc],L=Math.max(0,Math.min(NY,H0[gc]-n));colH[c]=L;for(let l=0;l<L;l++)setCellO(idx(c,l),gc,n+l);}
+  const gc=gi+GW*gk,L=Math.max(0,Math.min(NY,H0[gc]-gN[gc]-WY));colH[c]=L;for(let l=0;l<L;l++)setCellO(idx(c,l),gc,WY+l);}
 // cells broken in window column c: the column loses them for good; cells above the window slide in from the top
-function outRemoved(c,k){const gc=gcOf(c);oDug3+=u3Sum(gc,gN[gc],gN[gc]+k);gN[gc]+=k;outDug+=k;
-  const L=Math.max(0,Math.min(NY,H0[gc]-gN[gc]));
-  for(let l=colH[c];l<L;l++){const q=idx(c,l);setCellO(q,gc,gN[gc]+l);dropY[q]=k*CS;}
-  if(L>colH[c]){colH[c]=L;falling.add(c);}
-  meshDirty(gc);}
+function outRemoved(c,k){const gc=gcOf(c),h=H0[gc]-gN[gc];oDug3+=u3Sum(gc,h-k,h);gN[gc]+=k;outDug+=k;meshDirty(gc);}
+// a window column whose top is above or below the window: dug like a far column, then the window copy is re-read
+const topIn=c=>{const gc=gcOf(c);return H0[gc]-gN[gc]-WY===colH[c]&&colH[c]>0;};
+function winColRedo(c){hideColumn(c);winCol(c);const i=c%NX,k=Math.floor(c/NX);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)rebuildColumn(ci(ii,kk));}}
+// the window moves up and down with you: layers are copied, only the new ones are generated
+function winShiftY(nwy){nwy=Math.max(0,nwy);const dy=nwy-WY;if(!dy)return;
+  const A=[ctype,hp,hpMax,grade,orig,dropY,cgen];
+  for(const m of [rockMesh,veinMesh])m.count=0;lists.rock.length=0;lists.vein.length=0;slotOf.fill(-1);visLo.fill(0);visHi.fill(0);falling.clear();
+  WY=nwy;
+  for(let c=0;c<NC;c++){const gi=WI+c%NX,gk=WK+Math.floor(c/NX);if(gi<0||gk<0||gi>=GW||gk>=GW){colH[c]=0;continue;}
+    const gc=gi+GW*gk,L=Math.max(0,Math.min(NY,H0[gc]-gN[gc]-WY)),b=c*NY;
+    if(dy>0){for(const a of A)a.copyWithin(b,b+dy,b+NY);}else{for(const a of A)a.copyWithin(b-dy,b,b+NY+dy);}
+    for(let l=0;l<L;l++){const ol=l+dy;if(ol<0||ol>=colH[c])setCellO(b+l,gc,WY+l);}
+    colH[c]=L;}
+  dropY.fill(0);for(let c=0;c<NC;c++)showColumn(c);}
 let winBuf=null;
 function winShift(nwi,nwk){
   const A=[ctype,hp,hpMax,grade,orig,dropY,cgen],dwi=nwi-WI,dwk=nwk-WK;
@@ -1021,6 +1042,7 @@ function outFollow(){
     requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,850);}
   const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
   if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
+  {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10)winShiftY(want);}
   meshFlush();
 }
 // far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
@@ -1205,7 +1227,7 @@ const meshFor=q=>ctype[q]>0?veinMesh:rockMesh;
 const listFor=q=>ctype[q]>0?lists.vein:lists.rock;
 const capFor=q=>ctype[q]>0?VCAP:RCAP;
 function cellPos(q,out){const c=Math.floor(q/NY),l=q%NY,i=c%NX,k=Math.floor(c/NX),id=cid(c,q);
-  out.x=X0+(i+.5)*CS+(hash(id,2)-.5)*.1;out.y=(l+.5)*CS+dropY[q]+(hash(id,3)-.5)*.06;out.z=Z0+(k+.5)*CS+(hash(id,4)-.5)*.1;return out;}
+  out.x=X0+(i+.5)*CS+(hash(id,2)-.5)*.1;out.y=(WY+l+.5)*CS+dropY[q]+(hash(id,3)-.5)*.06;out.z=Z0+(k+.5)*CS+(hash(id,4)-.5)*.1;return out;}
 function cellMatrix(q){
   const c=Math.floor(q/NY),id=cid(c,q),g=grade[q];
   const f=(0.88+0.12*(hp[q]/hpMax[q]))*(g===0?0.95+hash(id,1)*0.2:1.05+hash(id,1)*0.15);   // outer pebbles vary more and are smaller
@@ -1523,7 +1545,8 @@ function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();}
 addEventListener("resize",resize);
 
 // ================= input =================
-const P={x:0,z:27.5,yaw:0,pitch:0.04};   // start: the whole mountain ahead, sell machine front-left, facet machine front-right
+const P={x:0,z:27.5,y:0,yaw:0,pitch:0.04};   // y = feet (outside you climb the mountain)
+let eyeY=1.6;const EYE=()=>eyeY;   // start: the whole mountain ahead, sell machine front-left, facet machine front-right
 const keys={};let throwHeld=false,digHeld=false,throwT=0,digT=0;
 const joy={id:null,ox:0,oy:0,dx:0,dy:0},look={id:null,x:0,y:0};
 const $=id=>document.getElementById(id);
@@ -1662,7 +1685,7 @@ function renderShop(){
   let h="";
   if(shopTab==="tool"&&shopView==="list")h+=toolCards();
   if(shopTab==="tool"&&shopView==="detail"){
-    const hzN=T.hz*(1+0.1*(S.spdLv+1))*colMul.spd*exM.spd*(spAct()==="spin"?spVal():1),yN=T.yld*(1+0.2*(S.yldLv+1))*colMul.yld*exM.yld;
+    const hzN=T.hz*(1+0.1*(S.spdLv+1))*spdC()*exM.spd*(spAct()==="spin"?spVal():1),yN=T.yld*(1+0.2*(S.yldLv+1))*colMul.yld*exM.yld;
     h+=`<div class="target"><button type="button" class="back" data-up="back">◀</button><img src="assets/${ti}.png" alt=""><b>${T.name}</b></div>`;
     h+=row({id:"spd",icon:ti,name:"速さ",lv:S.spdLv,max:LV_MAX,pips:pips(S.spdLv),eff:S.spdLv<LV_MAX?`<b>${hzF(toolHz())}</b> → <b>${hzF(hzN)}</b> 回/秒`:`<b>${hzF(toolHz())}</b> 回/秒`,price:S.spdLv<LV_MAX?cost.spd():null});
     h+=row({id:"yld",icon:ti,name:"獲得量",lv:S.yldLv,max:LV_MAX,pips:pips(S.yldLv),eff:S.yldLv<LV_MAX?`<b>×${fmt(toolYld())}</b> → <b>×${fmt(yN)}</b>`:`<b>×${fmt(toolYld())}</b>`,price:S.yldLv<LV_MAX?cost.yld():null});
@@ -1846,7 +1869,7 @@ const fwd=new THREE.Vector3();
 // voxel ray march (Amanatides & Woo) through the mountain grid from the eye
 function rayCells(maxM,cb){
   camera.getWorldDirection(fwd);
-  const gx=(P.x-X0)/CS,gy=1.6/CS,gz=(P.z-Z0)/CS,dx=fwd.x,dy=fwd.y,dz=fwd.z;
+  const gx=(P.x-X0)/CS,gy=EYE()/CS-WY,gz=(P.z-Z0)/CS,dx=fwd.x,dy=fwd.y,dz=fwd.z;
   let i=Math.floor(gx),j=Math.floor(gy),k=Math.floor(gz);
   const sx=Math.sign(dx),sy=Math.sign(dy),sz=Math.sign(dz);
   const tdx=Math.abs(1/dx),tdy=Math.abs(1/dy),tdz=Math.abs(1/dz);
@@ -1862,13 +1885,19 @@ function rayCells(maxM,cb){
 function raycastBlock(reach){let hit=null;reach/=Math.hypot(Math.hypot(fwd.x,fwd.z),0.55*fwd.y)||1;rayCells(reach,(c,l,t)=>{hit={c,l,t};return true;});return hit;}
 const tmpV=new THREE.Vector3();
 // aim assist: exact hit first, otherwise the closest visible cell within a 25° cone
+const O_ABOVE=3;   // outside you can carve rock up to this far above your feet
 function findTarget(reach){
   camera.getWorldDirection(fwd);
+  if(O){let best=null,bd=Math.cos(28*Math.PI/180);const ey=EYE();
+    for(const L of [lists.rock,lists.vein])for(const q of L){const c=Math.floor(q/NY),l=q%NY;if(l!==colH[c]-1||!topIn(c))continue;
+      cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if(d>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
+      const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d+(UNDIG(ctype[q])?-1:0);if(dot>bd){bd=dot;best={c,l,t:d};}}
+    return best;}
   const h=raycastBlock(reach);if(h)return h;
   let best=null,bd=Math.cos(25*Math.PI/180);
   for(const L of [lists.rock,lists.vein])for(const q of L){
     const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c])continue;
-    cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-1.6,z=tmpV.z-P.z,d=Math.hypot(x,y,z);
+    cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-EYE(),z=tmpV.z-P.z,d=Math.hypot(x,y,z);
     if(Math.hypot(x,0.55*y,z)>reach+0.3||d<0.01)continue;const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d;
     if(dot>bd){bd=dot;best={c,l,t:d};}
   }
@@ -1890,16 +1919,22 @@ function spawnGain(gain,at){
 // damage a set of cells; removes broken ones top-down per column so indices stay valid
 function hitCells(list,dmg,gain,mult,force){
   const seen=new Set(),kill=new Map(),T=TOOLS[S.tool],fm=spAct()==="freeze"?spVal():1,now=clock();
-  let cx=0,cy=0,cz=0,n=0,shown=0;
+  let cx=0,cy=0,cz=0,n=0,shown=0,stop=null;
+  if(O){list=oTopOnly(list);stop=new Set();}
   for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
+    if(stop&&stop.has(c))continue;
     const q=idx(c,l);if(UNDIG(ctype[q]))continue;const g=grade[q];
     if(force){if(g>T.tier+GRACE)continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
+    if(stop&&!(force||hp[q]<=0))stop.add(c);   // a cell that holds keeps the ones under it
     if(force||hp[q]<=0){cellPos(q,tmpV);dropFrom(q,gain,mult);cx+=tmpV.x;cy+=tmpV.y;cz+=tmpV.z;n++;let a=kill.get(c);if(!a)kill.set(c,a=[]);a.push(l);}
     else{refreshCell(q);if(shown++<6){cellPos(q,tmpV);burst(tmpV.x+(P.x-tmpV.x)*0.3,tmpV.y,tmpV.z+(P.z-tmpV.z)*0.3,2,0.6);}}
   }
   if(kill.size)removeBatch(kill);
   return n?{x:cx/n,y:cy/n,z:cz/n,n}:null;
 }
+// outside (ひげ 2026-12-06): dug from the top down. Per column keep only the run that starts at its top and goes down without a gap.
+function oTopOnly(list){const by=new Map();for(const e of list){if(e.c<0)continue;let a=by.get(e.c);if(!a)by.set(e.c,a=new Set());a.add(e.l);}
+  const out=[];for(const [c,ls] of by){if(!topIn(c))continue;for(let l=colH[c]-1;l>=0&&ls.has(l);l--)out.push({c,l});}return out;}
 // remove many cells at once: each column is compacted once and its neighbours are rebuilt once
 function removeBatch(kill){
   const touched=new Set();
@@ -1912,9 +1947,9 @@ function removeBatch(kill){
   for(const c of touched)rebuildColumn(c);
 }
 function cellsInSphere(x,y,z,r){const out=[];
-  const i0=Math.floor((x-r-X0)/CS),i1=Math.floor((x+r-X0)/CS),k0=Math.floor((z-r-Z0)/CS),k1=Math.floor((z+r-Z0)/CS),l0=Math.max(0,Math.floor((y-r)/CS)),l1=Math.floor((y+r)/CS);
+  const i0=Math.floor((x-r-X0)/CS),i1=Math.floor((x+r-X0)/CS),k0=Math.floor((z-r-Z0)/CS),k1=Math.floor((z+r-Z0)/CS),l0=Math.max(0,Math.floor((y-r)/CS)-WY),l1=Math.floor((y+r)/CS)-WY;
   for(let k=Math.max(0,k0);k<=Math.min(NZ-1,k1);k++)for(let i=Math.max(0,i0);i<=Math.min(NX-1,i1);i++){const c=ci(i,k);
-    for(let l=l0;l<=Math.min(colH[c]-1,l1);l++){const px=X0+(i+.5)*CS,py=(l+.5)*CS,pz=Z0+(k+.5)*CS;if((px-x)**2+(py-y)**2+(pz-z)**2<=r*r)out.push({c,l});}}
+    for(let l=l0;l<=Math.min(colH[c]-1,l1);l++){const px=X0+(i+.5)*CS,py=(WY+l+.5)*CS,pz=Z0+(k+.5)*CS;if((px-x)**2+(py-y)**2+(pz-z)**2<=r*r)out.push({c,l});}}
   return out;}
 let jetFx=0,shake=0,digMul=1;
 const clock=()=>performance.now()/1000;
@@ -1972,7 +2007,7 @@ const ringTex=(()=>{const c=document.createElement("canvas");c.width=c.height=12
 const WR=[];for(let i=0;i<60;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:ringTex,transparent:true,depthWrite:false,fog:false,opacity:0}));sp.visible=false;scene.add(sp);WR.push({s:sp,life:0});}
 let windCd=0;
 function wind(x1,y1,z1,dur,n){
-  const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw),x0=P.x+rx*0.35+fwd.x*0.6,y0=1.35,z0=P.z+rz*0.35+fwd.z*0.6;
+  const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw),x0=P.x+rx*0.35+fwd.x*0.6,y0=EYE()-0.25,z0=P.z+rz*0.35+fwd.z*0.6;
   for(let k=0;k<(n||3);k++){const w=WR.find(w=>w.life<=0);if(!w)return;Object.assign(w,{x0,y0,z0,x1,y1,z1,life:dur+k*0.05,max:dur+k*0.05,k});w.s.visible=true;}
 }
 function updWind(dt){windCd-=dt;for(const w of WR){if(w.life<=0)continue;w.life-=dt;const t=Math.min(1,1-w.life/w.max),e=1-(1-t)*(1-t);
@@ -2004,7 +2039,8 @@ const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(_){}};
 function oSink(cx,cz,R,shape,d,mu,opt){
   opt=opt||{};const groups=new Map();
   const i0=Math.max(0,Math.floor((cx-R-GX0)/CS)),i1=Math.min(GW-1,Math.floor((cx+R-GX0)/CS)),k0=Math.max(0,Math.floor((cz-R-GZ0)/CS)),k1=Math.min(GW-1,Math.floor((cz+R-GZ0)/CS));
-  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const gc=i+GW*k,h=Math.min(40,H0[gc]-gN[gc]);if(h<1)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS,s=shape(x,z);if(!s||s[0]<0.5)continue;
+  const yMax=(P.y+O_ABOVE)/CS;
+  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const gc=i+GW*k,ht=H0[gc]-gN[gc],h=Math.min(40,ht);if(h<1||ht>yMax)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS,s=shape(x,z);if(!s||s[0]<0.5)continue;
     const t=Math.round((s[1]||0)*20)/20;let g=groups.get(t);if(!g)groups.set(t,g=[]);g.push(x,z,s[0],h);}
   // scale the depth so one hit takes about opt.V cells (a column can only give what it has)
   if(opt.V){const tot=f=>{let v=0;for(const g of groups.values())for(let j=2;j<g.length;j+=4)v+=Math.min(g[j+1],Math.max(1,Math.round(g[j]*f)));return v;};
@@ -2017,7 +2053,7 @@ function oSink(cx,cz,R,shape,d,mu,opt){
 function oSinkNow(g,d,mu,opt,all){
   const list=[],gain=opt.keep?all.gain:{};let far=0,fx=0,fz=0;
   for(let j=0;j<g.length;j+=4){const x=g[j],z=g[j+1],n=g[j+2],c=colAt(x,z);
-    if(c>=0){const L=colH[c];for(let l=Math.max(0,L-n);l<L;l++)list.push({c,l});}
+    if(c>=0&&colH[c]>0){const L=colH[c];for(let l=Math.max(0,L-n);l<L;l++)list.push({c,l});}
     else if(farSink(x,z,n,gain,mu)){far++;fx+=x;fz+=z;}}
   const at=list.length?hitCells(list,d,gain,mu,false):null;
   if(!opt.keep){let p=opt.at||at;if(!p&&far){const x=fx/far,z=fz/far;p={x,y:colTop(x,z)+0.5,z};}   // ひげ: stones appear where the rock broke, even far up the slope
@@ -2036,9 +2072,9 @@ function oGain(gain,p){
 let popT=0;function progPop(){const t=performance.now();if(t-popT<350)return;popT=t;progEl.classList.remove("pop");void progEl.offsetWidth;progEl.classList.add("pop");}
 function farSink(x,z,n,gain,mu){const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;
   const gc=i+GW*k,left=H0[gc]-gN[gc],T=TOOLS[S.tool];let m=0;
-  for(;m<Math.min(n,left);m++){cellO(gc,gN[gc]+m);if(UNDIG(cT)){oPendAdd(gc,gN[gc]+m,cT);break;}if(cGr>T.tier+GRACE)break;
+  const h=H0[gc]-gN[gc];for(;m<Math.min(n,left);m++){cellO(gc,h-1-m);if(UNDIG(cT)){oPendAdd(gc,h-1-m,cT);break;}if(cGr>T.tier+GRACE)break;
     const tt=oreGem(cT);gain[tt]=(gain[tt]||0)+Math.max(1,Math.round(ORE(cT)*toolYld()*fevYld()*(mu||1)));S.oreDug+=genWorth(cG);}
-  if(m){oDug3+=u3Sum(gc,gN[gc],gN[gc]+m);gN[gc]+=m;outDug+=m;meshDirty(gc);}return m;}
+  if(m){oDug3+=u3Sum(gc,h-m,h);gN[gc]+=m;outDug+=m;meshDirty(gc);}return m;}
 // local frame of the aim: u = to the right, w = forward (into the mountain)
 const oLocal=(x,z,ox,oz,fx,fz)=>{const dx=x-ox,dz=z-oz;return [dx*-fz+dz*fx,dx*fx+dz*fz];};
 const ROCK=0x8a7a68,rockTx={t:null},rockMat=()=>stdMat({map:rockTx.t||(rockTx.t=tex("tex_rock_brown.jpg",1,1)),color:0x9a7a62,roughness:1,transparent:true});
@@ -2051,12 +2087,12 @@ function oStampShape(kind,R){const s=new THREE.Shape();
 function inPoly(px,py,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>py)!==(b.y>py)&&px<(b.x-a.x)*(py-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
 let oStampN=0;
 const OSP={
-  // 割りくさび: a crack runs up the face and the rock behind it crumbles (no prop in front of the player)
-  o_wedge(o){const lv=S.spLv,w=o.s,h=4+0.3*lv,n=Math.round(h/CS),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
-    const pts=[];for(let s=0;s<=h*1.6;s+=0.5){const x=ox+o.fx*s,z=oz+o.fz*s;pts.push([x,Math.min(o.hy+s*0.9,colTop(x,z)+0.15),z]);}
+  // 割りくさび: a crack runs over the rock where you hit, and the block it splits off breaks away (only real rock, no props)
+  o_wedge(o){const w=o.s,n=4,ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
+    const pts=[];for(let s=0;s<=w+0.3;s+=0.25){const x=ox+o.fx*s,z=oz+o.fz*s;pts.push([x,colTop(x,z)+0.12,z]);}
     zap(jag(pts[0],pts[pts.length-1],10),0xfff0c0,0.5);flash(o.hx,o.hy,o.hz,0.5,0xfff0c0,0.2);vib(15);
-    oSink(ox+o.fx*0.9,oz+o.fz*0.9,Math.max(w,2),(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=-0.2&&f<=1.6?[n,0.3]:null;},o.d,o.mu,
-      {V:o.v,each:()=>{burst(ox+o.fx*2,o.hy+1,oz+o.fz*2,30,2);}});},
+    oSink(ox+o.fx*0.9,oz+o.fz*0.9,Math.max(w,2),(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=-0.2&&f<=w?[n,0.3]:null;},o.d,o.mu,
+      {V:o.v,each:()=>{burst(ox+o.fx*w/2,o.hy+0.5,oz+o.fz*w/2,20,1.6);}});},
   // 型抜きプレス: a shadow, then a ★/♥/◆/● stamp drops from the sky and punches its shape into the slope
   o_stamp(o){const R=o.s,n=Math.round((2+0.25*S.spLv)/CS),kind=(oStampN++)%4,sh=oStampShape(kind,R),poly=sh.getPoints(24);
     const cx=o.hx+o.fx*(R+1),cz=o.hz+o.fz*(R+1),y0=colTop(cx,cz);
@@ -2070,9 +2106,9 @@ const OSP={
       flash(cx,y0+0.5,cz,R*1.8,0xffe0a0,0.4);burst(cx,y0+0.5,cz,40,2.4);vib(30);oDrop(shd);
       oAnim(0.6,k=>{m.position.y=y0+0.5+k*6;oFade(m,1-k);},()=>oDrop(m));});},
   // 水切り砲: the shell skips up the slope, leaving a line of craters, the last one the biggest
-  o_skip(o){const hops=Math.round(o.s),r0=1.2+0.12*S.spLv,ball=oAdd(new THREE.Mesh(new THREE.SphereGeometry(0.4,16,12),oMat(0x303034)));
+  o_skip(o){const hops=Math.round(o.s),r0=Math.max(0.6,CS*Math.sqrt(o.v/(hops+1)/2/Math.PI)),ball=oAdd(new THREE.Mesh(new THREE.SphereGeometry(0.4,16,12),oMat(0x303034)));
     const stops=[];let s=0;for(let k=0;k<hops;k++){s+=k?3+r0*1.2:0.3;const x=o.hx+o.fx*s,z=o.hz+o.fz*s;stops.push([x,colTop(x,z),z,k===hops-1?r0*1.7:r0]);}
-    let prev=[P.x+o.rx*0.3+o.fx*0.6,1.3,P.z+o.rz*0.3+o.fz*0.6];
+    let prev=[P.x+o.rx*0.3+o.fx*0.6,EYE()-0.3,P.z+o.rz*0.3+o.fz*0.6];
     const hop=k=>{if(k>=stops.length){oDrop(ball);return;}const a=prev,b=stops[k],arc=k?1.6:0.4;
       oAnim(k?0.24:0.18,t=>{ball.position.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+arc*4*t*(1-t),a[2]+(b[2]-a[2])*t);},()=>{
         const r=b[3],dep=r*0.8;oSink(b[0],b[2],r,(x,z)=>{const q=Math.hypot(x-b[0],z-b[2])/r;return q<1?[dep*(1-q*q)/CS+0.5,0]:null;},o.d,o.mu,{V:o.v/(stops.length+1)*(k===stops.length-1?2:1)});
@@ -2080,7 +2116,7 @@ const OSP={
         prev=[b[0],b[1]-dep+0.3,b[2]];hop(k+1);});};
     hop(0);},
   // 山の皮むき器: a strip from your feet toward the summit is peeled off; the peel curls up as it goes and flies off
-  o_peel(o){const len=o.s,w=1.5+0.2*S.spLv,n=1+Math.floor(S.spLv/3),ox=o.hx-o.fx*0.4,oz=o.hz-o.fz*0.4,sp=20;
+  o_peel(o){const n=1+Math.floor(S.spLv/3),w=CS*Math.max(2,Math.round(Math.sqrt(o.v/4))),len=Math.max(2,CS*o.v/(w/CS)/n),ox=o.hx-o.fx*0.4,oz=o.hz-o.fz*0.4,sp=20;
     oSink(ox+o.fx*len/2,oz+o.fz*len/2,len/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=len?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
     const geo=new THREE.TorusGeometry(0.5,0.18,8,20,Math.PI*1.6);const curl=oAdd(new THREE.Mesh(geo,oMat(0x9a8068)));
     curl.scale.set(1,1,w*2.2);curl.rotation.order="YXZ";curl.rotation.y=P.yaw+Math.PI/2;
@@ -2102,17 +2138,17 @@ const OSP={
         oGain(gain,{x:cx,y,z:cz});});}});},
   // 引っこ抜きウインチ: the hook flies deep into the mountain, the cable snaps tight, and the band between collapses
   // from the far end to your feet like dominoes; the stones pile up at your feet
-  o_winch(o){const D=o.s,w=Math.max(2,o.v*0.025/D),n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
+  o_winch(o){const D=o.s,w=1,n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
     const hook=oAdd(new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,8),oMat(0x9aa4b0)));hook.rotation.x=-Math.PI/2;hook.rotation.order="YXZ";hook.rotation.y=P.yaw;
     const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),cable=oAdd(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0x303030})));cable.frustumCulled=false;
-    const hx0=P.x+o.rx*0.3+o.fx*0.6,hz0=P.z+o.rz*0.3+o.fz*0.6,setCable=(x,y,z)=>{const p=lg.attributes.position;p.setXYZ(0,hx0,1.3,hz0);p.setXYZ(1,x,y,z);p.needsUpdate=true;};
-    oAnim(0.3,k=>{const x=hx0+(ex-hx0)*k,y=1.3+(ey-1.3)*k+2*k*(1-k),z=hz0+(ez-hz0)*k;hook.position.set(x,y,z);setCable(x,y,z);},()=>{
+    const hx0=P.x+o.rx*0.3+o.fx*0.6,hz0=P.z+o.rz*0.3+o.fz*0.6,setCable=(x,y,z)=>{const p=lg.attributes.position;p.setXYZ(0,hx0,EYE()-0.3,hz0);p.setXYZ(1,x,y,z);p.needsUpdate=true;};
+    oAnim(0.3,k=>{const y0=EYE()-0.3,x=hx0+(ex-hx0)*k,y=y0+(ey-y0)*k+2*k*(1-k),z=hz0+(ez-hz0)*k;hook.position.set(x,y,z);setCable(x,y,z);},()=>{
       flash(ex,ey,ez,1.2,0xd0e0ff,0.3);vib(12);
       oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=1.5&&f<=D?[n,0.35+(1-f/D)*0.9]:null;},o.d,o.mu,
-        {V:o.v,at:{x:P.x+o.fx*2.2,y:1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
+        {V:o.v,at:{x:P.x+o.fx*2.2,y:P.y+1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
       oAnim(1.3,k=>{const kk=Math.max(0,(k-0.25)/0.75),x=ex+(hx0-ex)*kk,z=ez+(hz0-ez)*kk,y=colTop(x,z)+0.4;hook.position.set(x,y,z);setCable(x,y,z);},()=>{oDrop(hook);oDrop(cable);});});},
   // 暴走丸ノコ: a giant saw runs up the mountain on its own and slits a narrow, deep canyon
-  o_saw(o){const D=o.s,w=1.5+0.05*S.spLv,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24;
+  o_saw(o){const D=o.s,w=1,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24;
     oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
     const g=oAdd(new THREE.Group()),disk=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.18,40),oMat(0xc8ccd2)),rim=new THREE.Mesh(new THREE.TorusGeometry(r,0.12,6,40),oMat(0xff8030,0xff6010,1.2));
     disk.rotation.z=Math.PI/2;rim.rotation.y=Math.PI/2;g.add(disk);g.add(rim);g.rotation.order="YXZ";g.rotation.y=P.yaw;
@@ -2120,7 +2156,7 @@ const OSP={
       if(Math.random()<0.7){burst(x,y-r*0.3,z,3,1.6);}if(Math.random()<0.25)flash(x,y-r*0.4,z,0.8,0xffa040,0.15);},
       ()=>oAnim(0.5,k=>oFade(g,1-k),()=>oDrop(g)));},
   // 地すべりの杭: drive a stake at the foot; the slope above it, in a fan, slides away from the top down
-  o_slide(o){const R=o.s,A=(25+2*S.spLv)*Math.PI/180,nm=Math.round((2.5+0.25*S.spLv)/CS),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
+  o_slide(o){const R=o.s,A=slideA(S.spLv),nm=Math.round((2.5+0.25*S.spLv)/CS),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
     const st=oAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.04,2.2,8),oMat(0x707880)));const band=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.3,8),oMat(0xd02020));band.position.y=0.6;st.add(band);
     const y0=o.hy;oAnim(0.18,k=>st.position.set(ox,y0+6-5.2*k,oz),()=>{flash(ox,y0,oz,0.8,0xffffff,0.2);vib(20);
       oSink(ox+o.fx*R/2,oz+o.fz*R/2,R,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz),d=Math.hypot(u,f);if(f<0||d>R||Math.abs(Math.atan2(u,f))>A)return null;
@@ -2132,12 +2168,12 @@ const OSP={
     oSink(cx,cz,R,(x,z)=>{const q=Math.hypot(x-cx,z-cz)/R;return q<1?[(1-q)*dep/CS+0.5,q*T]:null;},o.d,o.mu,{V:o.v});
     let a=0;oAnim(T+0.4,(k,dt)=>{a+=dt*1.6;const r=Math.min(1,k*1.15)*R*0.8;for(let j=0;j<2;j++){const b=a+j*Math.PI,x=cx+Math.cos(b)*r,z=cz+Math.sin(b)*r;burst(x,colTop(x,z)+0.2,z,1,0.4);}
       if(Math.random()<0.15)flash(cx,colTop(cx,cz)+0.3,cz,r*0.5,0xf0d8a8,0.3);});vib(20);},
-  // 大地のアイロン: press it down; a flat ring spreads out and irons everything inside it down to the ground
-  o_iron(o){const R=o.s,cap=Math.round((5+0.5*S.spLv)/CS),cx=o.hx+o.fx*5,cz=o.hz+o.fz*5,T=2.2,y0=colTop(cx,cz);
+  // 大地のアイロン: press it down; a flat ring spreads out and irons everything inside it flat, one step below your feet
+  o_iron(o){const R=o.s,cap=Math.round((5+0.5*S.spLv)/CS),cx=o.hx+o.fx*R*0.6,cz=o.hz+o.fz*R*0.6,T=2.2,y0=colTop(cx,cz);
     const g=oAdd(new THREE.Group()),sole=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.4,3),oMat(0x50545c,0xff7020,0.6)),hd=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.8,1.6),oMat(0x8a6a40));
     hd.position.y=0.8;g.add(sole);g.add(hd);g.rotation.y=P.yaw;g.position.set(cx,y0+5,cz);
     oAnim(0.25,k=>g.position.y=y0+5-4.6*k,()=>{vib(30);flash(cx,y0+0.5,cz,3,0xffffff,0.4);
-      oSink(cx,cz,R,(x,z)=>{const q=Math.hypot(x-cx,z-cz)/R;return q<1?[cap,q*T]:null;},o.d,o.mu,{V:o.v});
+      oSink(cx,cz,R,(x,z)=>{const q=Math.hypot(x-cx,z-cz)/R,k=Math.min(cap,(colTop(x,z)-P.y+1.5)/CS);return q<1&&k>=0.5?[k,q*T]:null;},o.d,o.mu,{V:o.v});
       let acc=0;oAnim(T,(k,dt)=>{acc+=dt;if(acc<0.08)return;acc=0;const r=k*R;for(let j=0;j<10;j++){const b=j/10*Math.PI*2+k*2,x=cx+Math.cos(b)*r,z=cz+Math.sin(b)*r;
         flash(x,colTop(x,z)+0.5,z,0.9+k,0xffffff,0.25);}burst(cx,y0+0.6,cz,4,1.2);},()=>oAnim(0.6,k=>{g.position.y+=0.08;oFade(g,1-k);},()=>oDrop(g)));});},
 };
@@ -2295,7 +2331,7 @@ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.03,.07,1,8,1,true),new THR
 beam.rotation.x=Math.PI/2;beam.visible=false;camera.add(beam);
 function placeCamera(dt){
   shake=Math.max(0,shake-dt);const k=shake*0.18;
-  camera.position.set(P.x+(Math.random()-.5)*k,1.6+(Math.random()-.5)*k,P.z+(Math.random()-.5)*k);camera.rotation.set(P.pitch,P.yaw,0);
+  camera.position.set(P.x+(Math.random()-.5)*k,EYE()+(Math.random()-.5)*k,P.z+(Math.random()-.5)*k);camera.rotation.set(P.pitch,P.yaw,0);
   jetFx=Math.max(0,jetFx-dt);beam.visible=jetFx>0;
   if(beam.visible){beam.scale.set(1,jetEnd,1);beam.position.set(0.18,-0.25,-jetEnd/2);beam.material.opacity=0.3+jetFx*4;}
 }
@@ -2336,11 +2372,27 @@ function doorUpd(dt){
     const w=document.createElement("div");w.style.cssText="position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .9s;z-index:99;pointer-events:none";document.body.appendChild(w);
     requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,950);}
 }
+const O_STEP=0.8,O_CLIMB=2.2;
+const groundAt=(x,z)=>Math.max(gHt(x,z),gHt(x+0.25,z),gHt(x-0.25,z),gHt(x,z+0.25),gHt(x,z-0.25));
+function oMove(dx,dz,dt){
+  const g0=groundAt(P.x,P.z),moving=Math.hypot(dx,dz)>1e-4;let climb=false;
+  const tryAx=(nx,nz,d)=>{if(blockedForPlayer(nx,nz))return;const g=groundAt(nx,nz);
+    if(g-P.y<=O_STEP){const rise=Math.max(0,g-g0)/Math.max(1e-3,Math.abs(d));const f=1/(1+rise);   // 45° uphill = half speed
+      if(f<1){nx=P.x+(nx-P.x)*f;nz=P.z+(nz-P.z)*f;}P.x=nx;P.z=nz;}
+    else climb=true;};
+  tryAx(P.x+dx,P.z,dx);tryAx(P.x,P.z+dz,dz);
+  const g=groundAt(P.x,P.z);
+  if(climb&&moving){P.y+=O_CLIMB*dt;P.vy=0;}                        // pushing into a wall: climb it slowly
+  else if(P.y<g){P.y=g;P.vy=0;}
+  else if(P.y>g){P.vy=Math.max(-7,(P.vy||0)-14*dt);P.y=Math.max(g,P.y+P.vy*dt);if(P.y===g)P.vy=0;}
+  else P.vy=0;
+  eyeY+=(P.y+1.6-eyeY)*Math.min(1,dt*9);
+}
 function blockedForPlayer(x,z){
   const rr=0.55;
   if(Math.hypot(x,z)>CAVE_R-2&&!(doorK>=1&&Math.hypot(x-DOOR.x,z-DOOR.z)<3))return true;
   if(O&&Math.hypot(x-CAVE_OUT.x,z-CAVE_OUT.z)<CAVE_OUT.r+0.6)return true;
-  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const c=colAt(x+a*rr*.8,z+b*rr*.8);if(c>=0&&colH[c]>=2)return true;}
+  if(!O)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const c=colAt(x+a*rr*.8,z+b*rr*.8);if(c>=0&&colH[c]>=2)return true;}
   const mx=x-M.x,mz=z-M.z;if(Math.hypot(mx,mz)<M.half*1.3+rr)return true;
   if(Math.hypot(x-FM.x,z-FM.z)<0.9+rr)return true;
   return false;
@@ -2432,8 +2484,8 @@ function scanMyth(dt){
   let best=null,bd=1e9;const shown=[];
   for(const q of lists.vein){const t=ctype[q];if(!UNDIG(t))continue;const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c])continue;
     cellPos(q,tmpV);if(shown.length<PIL_N&&!shown.some(o=>Math.hypot(o.x-tmpV.x,o.z-tmpV.z)<2))shown.push({x:tmpV.x,z:tmpV.z,t});
-    if(!exposed(c,l))continue;const d=Math.hypot(tmpV.x-P.x,(tmpV.y-1.6)*0.55,tmpV.z-P.z);if(d<bd){bd=d;best={c,l,t};}}
-  if(O){oPend=oPend.filter(o=>UNDIG(o.t)&&H0[o.gc]-gN[o.gc]>0&&gN[o.gc]<=o.L);
+    if(!exposed(c,l))continue;const d=Math.hypot(tmpV.x-P.x,(tmpV.y-EYE())*0.55,tmpV.z-P.z);if(d<bd){bd=d;best={c,l,t};}}
+  if(O){oPend=oPend.filter(o=>UNDIG(o.t)&&H0[o.gc]-gN[o.gc]>o.L);
     for(const o of oPend){if(shown.length>=PIL_N)break;const gi=o.gc%GW,gk=(o.gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS;
       if(!shown.some(v=>Math.hypot(v.x-x,v.z-z)<2))shown.push({x,z,t:o.t});}}
   pillars.forEach((m,i)=>{const o=shown[i];m.visible=!!o;if(o){m.position.set(o.x,O?160:20,o.z);m.material.color.set(GEMS[o.t].color);}});
@@ -2450,8 +2502,9 @@ function step(dt){
   const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
   const v=speedOf(S.shoeLv),sy=Math.sin(P.yaw),cy=Math.cos(P.yaw);
   const nx=P.x+(mx*cy+mz*sy)*v*dt,nz=P.z+(-mx*sy+mz*cy)*v*dt;
-  if(!blockedForPlayer(nx,P.z))P.x=nx;
-  if(!blockedForPlayer(P.x,nz))P.z=nz;
+  if(O)oMove(nx-P.x,nz-P.z,dt);
+  else{if(!blockedForPlayer(nx,P.z))P.x=nx;
+  if(!blockedForPlayer(P.x,nz))P.z=nz;}
   placeCamera(dt);doorUpd(dt);
 
   const T=TOOLS[S.tool];
@@ -2496,7 +2549,8 @@ function step(dt){
   for(const s of stones){
     if(!s.alive)continue;
     if(s.noPick>0)s.noPick-=dt;
-    if(s.alive&&s.y<H-1&&solidAtWorld(s.x,s.y,s.z)){const d=Math.hypot(s.x,s.z)||1;for(let k=0;k<60&&solidAtWorld(s.x,s.y,s.z);k++){s.x+=s.x/d*0.25;s.z+=s.z/d*0.25;}s.sleep=false;}
+    if(O&&s.alive&&solidAtWorld(s.x,s.y,s.z)){s.y=gHt(s.x,s.z)+0.2;s.sleep=false;}
+    else if(s.alive&&s.y<H-1&&solidAtWorld(s.x,s.y,s.z)){const d=Math.hypot(s.x,s.z)||1;for(let k=0;k<60&&solidAtWorld(s.x,s.y,s.z);k++){s.x+=s.x/d*0.25;s.z+=s.z/d*0.25;}s.sleep=false;}
     const r=R*chunkScale(s.n);
     if(!s.sleep){
       s.vy-=20*dt;
@@ -2516,11 +2570,11 @@ function step(dt){
     if(s.noPick<=0){
       const B=bagDef(),space=cap-bagTotal();
       if(B.all){s.allT=(s.allT||0)+dt;if(s.allT>0.35){s.allT=0;if(S.col[s.t]===0||(S.pmark&&S.pmark[s.t])){collect(s.t,s.n);s.alive=false;}else sell(s);continue;}}
-      if(space>0){const dx=s.x-P.x,dz=s.z-P.z,dy=s.y-1,d=Math.hypot(dx,dz);
+      if(space>0){const dx=s.x-P.x,dz=s.z-P.z,dy=s.y-P.y-1,d=Math.hypot(dx,dz);
         const pr=pickRadius();
         if(B.suck&&d<pr&&d>(O?2:1.2)){ // vacuum pull
           const k=Math.min(1,dt*6),sp2=14;s.sleep=false;
-          s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=(((O?0.35:1.2)-s.y)*6-s.vy)*k;
+          s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=(((O?P.y+0.35:1.2)-s.y)*6-s.vy)*k;
         }
         if(d<(B.suck?(O?2.1:1.3):pr)&&Math.abs(dy)<1.6){
           if(S.col[s.t]===0){collect(s.t,1);if(--s.n<=0){s.alive=false;continue;}} // a new kind of gem goes straight to the collection
