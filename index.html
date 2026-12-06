@@ -153,7 +153,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 @keyframes rvWhite{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 .cloud{font-size:13px;margin:4px 0 8px;color:var(--muted)}
 #welcome{z-index:25}#welcome .sheet{align-self:center;border-radius:18px;border:2px solid var(--gold)}#welcome input{font-size:16px}#wGo{font:700 15px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:10px;padding:10px}#wNew{font:700 14px var(--body);background:transparent;color:var(--muted);border:1px solid var(--bad);border-radius:10px;padding:10px}.cloud.on{color:#9ff3ff}
-.row2{display:flex;gap:8px;margin:0 0 10px}.row2 input{min-width:0;font-size:14px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#myCode{color:#fff;letter-spacing:1px;user-select:all}.row2>*{flex:1;font-size:13px}
+.row2{display:flex;gap:8px;margin:0 0 10px}.row2 input{min-width:0;font-size:14px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#codeCopy{font:700 12px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:8px;padding:3px 10px;margin-left:6px;vertical-align:1px}#myCode{color:#fff;letter-spacing:1px;user-select:all}.row2>*{flex:1;font-size:13px}
 .btnlike{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;padding:10px 6px;background:var(--panel);color:var(--fg);cursor:pointer;text-align:center}
 .ougi{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
 .ougi span{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);position:relative;overflow:hidden}
@@ -254,6 +254,14 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   #polBtn.slot{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 118px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #polBtn.slot.solo{width:80px;height:80px;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #fever{top:18%}
+  /* ひげ (2026-12-07): as a home-screen app in landscape the screen is short — tighter HUD and sheets that use the full height */
+  .top-right{gap:6px}.top-right button{font-size:13px;padding:6px 10px;border-radius:10px}.top-right img{width:18px;height:18px}
+  #money{font-size:24px}#fg{font-size:11px}#fg .bar{width:70px}.hud{gap:3px}
+  .chip{font-size:12px;padding:2px 8px}.chip img{width:16px;height:16px}
+  .sheet{max-height:calc(100% - env(safe-area-inset-top,0px) - 4px);height:calc(100% - env(safe-area-inset-top,0px) - 4px);padding-top:8px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+  .sheet>h2{top:-8px;margin:-8px -16px 0;padding:8px 16px 6px;font-size:18px}.sheet h2 button{padding:4px 10px;font-size:13px}
+  .tabs button{padding:6px 4px;font-size:13px}
+  .tgrid{grid-template-columns:repeat(6,1fr)}.tcard{padding:6px 4px;font-size:12px}
 }
 /* Narrow portrait: the top buttons fill the first row, so the money/HUD column starts under them (ひげ: money hid under 設定) */
 .mrow{display:flex;align-items:baseline;gap:8px}#fg #gain{font-size:15px;white-space:nowrap}.crow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.crow .chip{align-self:auto}
@@ -340,7 +348,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
       <div class="set">
         <label for="reset">データ</label>
         <p id="cloudSt" class="cloud">☁ 確認中…</p>
-        <div id="codeBox" hidden><p class="cloud">引き継ぎコード <b id="myCode"></b></p>
+        <div id="codeBox" hidden><p class="cloud">引き継ぎコード <b id="myCode"></b> <button id="codeCopy" type="button">コピー</button></p>
           <div class="row2"><input id="codeIn" type="text" placeholder="別の端末のコードを入力" autocomplete="off" spellcheck="false"><button id="codeGo" type="button">引き継ぐ</button></div></div>
         <div class="row2"><button id="expBtn" type="button">⬇ セーブをファイルに保存</button><label class="btnlike" for="impFile">⬆ ファイルから戻す</label><input id="impFile" type="file" accept=".json,application/json,text/plain" hidden></div>
         <div id="ngBox" hidden><p id="ngInfo" class="cloud"></p><button id="outBtn" type="button" hidden></button><button id="ngBtn" type="button">強くてニューゲーム（2回押す）</button><p id="ngBak" class="cloud"></p></div>
@@ -2688,6 +2696,11 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&resetArmed
 // On load the newer-progress copy wins: more ore dug wins; a deliberate restart (resetAt) beats an older cloud copy.
 // Everyone can also save the game to a file and load it back (works without any account).
 let cloudT=0,cloud=null,cloudBusy=false;
+// one tap copy (ひげ: the 引き継ぎコード couldn't be copied in one go)
+function copyText(t,btn){const ok=()=>{if(!btn)return;btn.textContent="コピーした";setTimeout(()=>{btn.textContent="コピー";},1500);};
+  const old=()=>{const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(a);
+    a.select();a.setSelectionRange(0,t.length);try{document.execCommand("copy");ok();}catch(_){}a.remove();};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,old);else old();}
 // Outside claude.ai (own hosting): Firestore over plain REST, no login. Each player gets a long random 引き継ぎコード;
 // the save lives at saves/<code>. Fill FB in to switch it on; empty = off.
 const FB={projectId:"gem-holider",apiKey:"AIzaSyCeUK3fdVb3SpOH3mQLUTjBlQSaLGfKBVE"};
@@ -2731,7 +2744,7 @@ function askStart(){return new Promise(done=>{const w=$("welcome");w.hidden=fals
 async function fbStart(){
   if(!localStorage.getItem("gem-mine-start")){if(freshStart())await askStart();else localStorage.setItem("gem-mine-start","old");}
   let code=localStorage.getItem("gem-mine-code");if(!code){code=newCode();localStorage.setItem("gem-mine-code",code);}
-  fb=fbStore(code.replace(/-/g,""));$("codeBox").hidden=false;$("myCode").textContent=code;
+  fb=fbStore(code.replace(/-/g,""));$("codeBox").hidden=false;$("myCode").textContent=code;$("codeCopy").onclick=()=>copyText(code,$("codeCopy"));
   try{const c=await fb.get();
     // a newer deliberate restart (やり直し / 強くてニューゲーム) on another device wins even though it has less progress
     if(c&&c.raw&&((c.resetAt||0)>(S.resetAt||0)+1000||prog(c)>prog({oreDug:S.oreDug,sold:S.sold})&&!((S.resetAt||0)>(c.savedAt||0)))){JSON.parse(c.raw);
