@@ -868,7 +868,9 @@ const colH=new Uint8Array(NC);
 const ctype=new Int16Array(N),hp=new Float32Array(N),hpMax=new Float32Array(N),grade=new Uint8Array(N),orig=new Uint8Array(N),dropY=new Float32Array(N);
 const ci=(i,k)=>i+NX*k, idx=(c,l)=>c*NY+l;
 // 50 hardness grades, one per tool. A cell's hp is 1.6^grade (x1.5 for gem veins); a tool below the grade hits at 1/5 per grade short (素手 ignores this).
-const UNDIG=t=>!O&&MYTH(t);   // cave mythic gems are taken with the 入手 button; outside everything can be dug
+// cave mythic gems are taken with the 入手 button. Outside (ひげ, 2026-12-06): a new 外の石 can't be dug until you have
+// walked up to it and pressed 入手 once (a light pillar marks it); after that first one, that kind digs like any rock.
+const UNDIG=t=>O?t>=100&&!oOwn[t-100]:MYTH(t);
 const cellHp=(t,gr)=>UNDIG(t)?1e300:Math.pow(1.6,gr)*(t>0?1.5:1);
 function stageOf(g){let i=0;while(i<49&&STAGE_GEN[i+1]<=g)i++;const a=STAGE_GEN[i],b=STAGE_GEN[i+1];return i+(b>a?Math.min(1,(g-a)/(b-a)):0);}
 // The goal: carve 777億 ore in total. A mountain is ~9000 cells; when it is almost gone a new one rains down from the
@@ -1980,7 +1982,7 @@ function oGain(gain,p){
 let popT=0;function progPop(){const t=performance.now();if(t-popT<350)return;popT=t;progEl.classList.remove("pop");void progEl.offsetWidth;progEl.classList.add("pop");}
 function farSink(x,z,n,gain,mu){const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;
   const gc=i+GW*k,left=H0[gc]-gN[gc],T=TOOLS[S.tool];let m=0;
-  for(;m<Math.min(n,left);m++){cellO(gc,gN[gc]+m);if(UNDIG(cT)||cGr>T.tier+GRACE)break;
+  for(;m<Math.min(n,left);m++){cellO(gc,gN[gc]+m);if(UNDIG(cT)){oPendAdd(gc,gN[gc]+m,cT);break;}if(cGr>T.tier+GRACE)break;
     const tt=oreGem(cT);gain[tt]=(gain[tt]||0)+Math.max(1,Math.round(ORE(cT)*toolYld()*fevYld()*(mu||1)));S.oreDug+=genWorth(cG);}
   if(m){oDug3+=u3Sum(gc,gN[gc],gN[gc]+m);gN[gc]+=m;outDug+=m;meshDirty(gc);}return m;}
 // local frame of the aim: u = to the right, w = forward (into the mountain)
@@ -2342,7 +2344,7 @@ function nextReveal(){
   el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>900)close();}:null;const t0=performance.now();
 }
 function collect(t,n){
-  if(t>=100){oOwn[t-100]=1;oCn=0;}
+  if(t>=100&&!oOwn[t-100]){oOwn[t-100]=1;oCn=0;if(O){for(let q=0;q<N;q++)if(ctype[q]===t)hpMax[q]=hp[q]=cellHp(t,grade[q]);oPend=oPend.filter(o=>o.t!==t);}}
   const first=S.col[t]===0;if(first&&!S.found[t])reveal(t);if(!S.found[t])S.found[t]=S.loop;S.col[t]+=n||1;computeColMul();updateShelf();flashT=0.4;
   burst(FM.x,1.6,FM.z,first?40:10,first?2.2:1);
   if(first){try{navigator.vibrate&&navigator.vibrate([30,30,60]);}catch(_){} colNew=true;}
@@ -2352,12 +2354,22 @@ const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.35,.6,40,16,1,true),new 
 pillar.visible=false;scene.add(pillar);
 const getBtn=$("getBtn");let mythT=0,mythHere=null;
 const exposed=(c,l)=>{if(l>=colH[c]-1)return true;const i=c%NX,k=Math.floor(c/NX);return nbH(i+1,k)<=l||nbH(i-1,k)<=l||nbH(i,k+1)<=l||nbH(i,k-1)<=l;};
+// 外の山: new 外の石 that are still locked. Ones in the cell window are found by scanning; ones a far-reaching tool ran
+// into beyond the window are remembered here (not saved: the same rock blocks the same column again after a reload).
+let oPend=[];
+function oPendAdd(gc,L,t){if(oPend.some(o=>o.gc===gc))return;oPend.push({gc,L,t});if(oPend.length>12)oPend.shift();}
+const PIL_N=8,pillars=[pillar];for(let i=1;i<PIL_N;i++){const m=new THREE.Mesh(pillar.geometry,pillar.material.clone());m.visible=false;scene.add(m);pillars.push(m);}
+if(O)pillars.forEach(m=>m.scale.set(1.6,8,1.6));   // outside: 320m tall, so it shows over the mountain from anywhere
 function scanMyth(dt){
-  if(O)return;mythT-=dt;if(mythT>0)return;mythT=0.3;
-  let best=null,bd=1e9,shown=null;
-  for(const q of lists.vein){const t=ctype[q];if(t<90)continue;const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c]||!exposed(c,l))continue;
-    cellPos(q,tmpV);const d=Math.hypot(tmpV.x-P.x,(tmpV.y-1.6)*0.55,tmpV.z-P.z);if(!shown)shown={x:tmpV.x,z:tmpV.z,t};if(d<bd){bd=d;best={c,l,t};}}
-  pillar.visible=!!shown;if(shown){pillar.position.set(shown.x,20,shown.z);pillar.material.color.set(GEMS[shown.t].color);}
+  mythT-=dt;if(mythT>0)return;mythT=0.3;
+  let best=null,bd=1e9;const shown=[];
+  for(const q of lists.vein){const t=ctype[q];if(!UNDIG(t))continue;const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c])continue;
+    cellPos(q,tmpV);if(shown.length<PIL_N&&!shown.some(o=>Math.hypot(o.x-tmpV.x,o.z-tmpV.z)<2))shown.push({x:tmpV.x,z:tmpV.z,t});
+    if(!exposed(c,l))continue;const d=Math.hypot(tmpV.x-P.x,(tmpV.y-1.6)*0.55,tmpV.z-P.z);if(d<bd){bd=d;best={c,l,t};}}
+  if(O){oPend=oPend.filter(o=>UNDIG(o.t)&&H0[o.gc]-gN[o.gc]>0&&gN[o.gc]<=o.L);
+    for(const o of oPend){if(shown.length>=PIL_N)break;const gi=o.gc%GW,gk=(o.gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS;
+      if(!shown.some(v=>Math.hypot(v.x-x,v.z-z)<2))shown.push({x,z,t:o.t});}}
+  pillars.forEach((m,i)=>{const o=shown[i];m.visible=!!o;if(o){m.position.set(o.x,O?160:20,o.z);m.material.color.set(GEMS[o.t].color);}});
   mythHere=best&&bd<3.6?best:null;getBtn.hidden=!mythHere;if(mythHere){const s="assets/gem_"+GEMS[mythHere.t].key+"_rough.png";if($("getImg").dataset.s!==s){$("getImg").dataset.s=s;$("getImg").src=s;}}
 }
 getBtn.addEventListener("click",()=>{const m=mythHere;if(!m||m.l>=colH[m.c]||ctype[idx(m.c,m.l)]!==m.t)return;
