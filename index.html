@@ -1016,7 +1016,7 @@ function winCol(c){const gi=WI+c%NX,gk=WK+Math.floor(c/NX);if(gi<0||gk<0||gi>=GW
 // cells broken in window column c: the column loses them for good; cells above the window slide in from the top
 function outRemoved(c,k){const gc=gcOf(c),h=H0[gc]-gN[gc];oDug3+=u3Sum(gc,h-k,h);gN[gc]+=k;outDug+=k;meshDirty(gc);}
 // a window column whose top is above or below the window: dug like a far column, then the window copy is re-read
-const topIn=c=>{const gc=gcOf(c);return H0[gc]-gN[gc]-WY===colH[c]&&colH[c]>0;};
+const topIn=c=>{if(!O)return colH[c]>0;const gc=gcOf(c);return H0[gc]-gN[gc]-WY===colH[c]&&colH[c]>0;};
 function winColRedo(c){hideColumn(c);winCol(c);const i=c%NX,k=Math.floor(c/NX);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)rebuildColumn(ci(ii,kk));}}
 // the window moves up and down with you: layers are copied, only the new ones are generated
 function winShiftY(nwy){nwy=Math.max(0,nwy);const dy=nwy-WY;if(!dy)return;
@@ -1303,15 +1303,46 @@ function placeMyth(g,rnd){
     const q=idx(c,Math.floor(L*(0.3+rnd()*0.4)));ctype[q]=90+k;hp[q]=hpMax[q]=1e300;return;}
 }
 // a new, denser mountain rains down from the ceiling onto what is left
+// ひげ (2026-12-07): the next mountain comes out of a metal shutter in the ceiling right above the mountain, once this one is
+// dug out. It waits until you step off its spot (a ring on the floor shows where), so you're never shoved aside, and the stones
+// lying there are taken in first instead of being flung to the edge.
+const CHUTE={y:CAVE_H-0.05,r:2.6};let chute=null,chuteT=0,chuteSt=0;   // 0 idle, 1 waiting for you to step off, 2 open/pouring
+if(!O){const g=new THREE.Group();g.position.set(MT.x,CHUTE.y,MT.z);scene.add(g);
+  const steel=stdMat({color:0x8a9098,metalness:.6,roughness:.35}),dark=new THREE.MeshBasicMaterial({color:0x050404});
+  const frame=new THREE.Mesh(new THREE.TorusGeometry(CHUTE.r+0.25,0.28,10,40),steel);frame.rotation.x=Math.PI/2;g.add(frame);
+  const hole=new THREE.Mesh(new THREE.CircleGeometry(CHUTE.r,40),dark);hole.rotation.x=Math.PI/2;hole.position.y=0.02;g.add(hole);
+  const halves=[-1,1].map(sd=>{const m=new THREE.Mesh(new THREE.CircleGeometry(CHUTE.r,40,sd<0?Math.PI/2:-Math.PI/2,Math.PI),stdMat({color:0x7d8590,metalness:.7,roughness:.35}));
+    m.rotation.x=Math.PI/2;m.position.y=-0.04;g.add(m);return m;});
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,8),new THREE.MeshBasicMaterial({color:0x553311}));lamp.position.set(CHUTE.r+0.25,-0.2,0);g.add(lamp);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(1,1.18,64),new THREE.MeshBasicMaterial({color:0xffb040,transparent:true,opacity:0,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(MT.x,0.04,MT.z);scene.add(ring);
+  chute={g,halves,lamp,ring,open:0};}
+const nextR=()=>mtR(GEN+1)+1.2;
+function chuteUpd(dt){if(!chute)return;
+  if(chuteSt===0&&cellsNow<=TOTAL*0.01&&S.oreDug<GOAL2){chuteSt=1;chuteT=0;}
+  const off=Math.hypot(P.x-MT.x,P.z-MT.z)>nextR()&&P.y<0.6;
+  if(chuteSt===1){chuteT+=dt;const R=nextR();chute.ring.scale.set(R,R,1);chute.ring.material.opacity=0.35+0.25*Math.sin(chuteT*4);
+    chute.lamp.material.color.setHex(Math.sin(chuteT*6)>0?0xffa020:0x553311);
+    if(off&&chuteT>1){chuteSt=2;chuteT=0;}}
+  if(chuteSt===2){chuteT+=dt;chute.ring.material.opacity=Math.max(0,chute.ring.material.opacity-dt);chute.lamp.material.color.setHex(0xff4020);
+    chute.open=Math.min(1,chuteT/0.9);
+    if(chuteT>=0.9&&chuteT-dt<0.9){chuteSweep();refill();}
+    if(chuteT>0.6&&chuteT<3){const a=Math.random()*Math.PI*2,r=Math.random()*CHUTE.r*0.8;burst(MT.x+Math.cos(a)*r,CHUTE.y-0.6,MT.z+Math.sin(a)*r,3,0.6);}   // rock pouring out
+    if(chuteT>3.2)chute.open=Math.max(0,1-(chuteT-3.2)/0.9);
+    if(chuteT>4.2){chuteSt=0;chute.open=0;chute.lamp.material.color.setHex(0x553311);}}
+  chute.halves[0].position.x=-chute.open*CHUTE.r*1.05;chute.halves[1].position.x=chute.open*CHUTE.r*1.05;}
+function chuteSweep(){const R=nextR()+0.5;   // stones on the new mountain's spot are taken in now
+  for(const st of stones){if(!st.alive||Math.hypot(st.x-MT.x,st.z-MT.z)>R)continue;
+    if(S.col[st.t]===0){collect(st.t,1);if(--st.n<=0){st.alive=false;continue;}}
+    if(S.pmark&&S.pmark[st.t]){collect(st.t,st.n);st.alive=false;continue;}
+    sell(st);}}
 function refill(){
   GEN++;const rnd=seeded(GEN);
   for(let c=0;c<NC;c++){const a=fillColumn(c,GEN,rnd,true);if(a){cellsNow+=a;falling.add(c);}}
   placeMyth(GEN,rnd);
   for(let c=0;c<NC;c++)rebuildColumn(c);
-  TOTAL=cellsNow;S.mtnSize=TOTAL;shake=.8;
+  TOTAL=cellsNow;S.mtnSize=TOTAL;
   try{navigator.vibrate&&navigator.vibrate([60,40,120]);}catch(_){}
-  if(blockedForPlayer(P.x,P.z)){const a=Math.atan2(P.z,P.x);for(let r=Math.hypot(P.x,P.z);r<CAVE_R-2.2;r+=0.3){P.x=Math.cos(a)*r;P.z=Math.sin(a)*r;if(!blockedForPlayer(P.x,P.z))break;}}
-  for(const st of stones)if(st.alive)st.sleep=false;
   save();
 }
 // columns whose cells are still dropping into place
@@ -1898,9 +1929,9 @@ const tmpV=new THREE.Vector3();
 const O_ABOVE=3;   // outside you can carve rock up to this far above your feet
 function findTarget(reach){
   camera.getWorldDirection(fwd);
-  if(O){let best=null,bd=Math.cos(28*Math.PI/180);const ey=EYE();
+  {let best=null,bd=Math.cos(45*Math.PI/180);const ey=EYE();
     for(const L of [lists.rock,lists.vein])for(const q of L){const c=Math.floor(q/NY),l=q%NY;if(l!==colH[c]-1||!topIn(c))continue;
-      cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if(d>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
+      cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if((O?d:Math.hypot(x,0.55*y,z))>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
       const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d+(UNDIG(ctype[q])?-1:0);if(dot>bd){bd=dot;best={c,l,t:d};}}
     return best;}
   const h=raycastBlock(reach);if(h)return h;
@@ -1930,7 +1961,7 @@ function spawnGain(gain,at){
 function hitCells(list,dmg,gain,mult,force){
   const seen=new Set(),kill=new Map(),T=TOOLS[S.tool],fm=spAct()==="freeze"?spVal():1,now=clock();
   let cx=0,cy=0,cz=0,n=0,shown=0,stop=null;
-  if(O){list=oTopOnly(list);stop=new Set();}
+  list=oTopOnly(list);stop=new Set();   // cave too (ひげ 2026-12-07): rock only breaks from the top
   for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
     if(stop&&stop.has(c))continue;
     const q=idx(c,l);if(UNDIG(ctype[q]))continue;const g=grade[q];
@@ -2383,7 +2414,8 @@ function doorUpd(dt){
     requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,950);}
 }
 const O_STEP=0.8,O_CLIMB=2.2;
-const groundAt=(x,z)=>Math.max(gHt(x,z),gHt(x+0.25,z),gHt(x-0.25,z),gHt(x,z+0.25),gHt(x,z-0.25));
+const hAt=(x,z)=>O?gHt(x,z):colTop(x,z);
+const groundAt=(x,z)=>Math.max(hAt(x,z),hAt(x+0.25,z),hAt(x-0.25,z),hAt(x,z+0.25),hAt(x,z-0.25));
 function oMove(dx,dz,dt){
   const g0=groundAt(P.x,P.z),moving=Math.hypot(dx,dz)>1e-4;let climb=false;
   const tryAx=(nx,nz,d)=>{if(blockedForPlayer(nx,nz))return;const g=groundAt(nx,nz);
@@ -2402,7 +2434,6 @@ function blockedForPlayer(x,z){
   const rr=0.55;
   if(Math.hypot(x,z)>CAVE_R-2&&!(doorK>=1&&Math.hypot(x-DOOR.x,z-DOOR.z)<3))return true;
   if(O&&Math.hypot(x-CAVE_OUT.x,z-CAVE_OUT.z)<CAVE_OUT.r+0.6)return true;
-  if(!O)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const c=colAt(x+a*rr*.8,z+b*rr*.8);if(c>=0&&colH[c]>=2)return true;}
   const mx=x-M.x,mz=z-M.z;if(Math.hypot(mx,mz)<M.half*1.3+rr)return true;
   if(Math.hypot(x-FM.x,z-FM.z)<0.9+rr)return true;
   return false;
@@ -2512,14 +2543,12 @@ function step(dt){
   const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
   const v=speedOf(S.shoeLv),sy=Math.sin(P.yaw),cy=Math.cos(P.yaw);
   const nx=P.x+(mx*cy+mz*sy)*v*dt,nz=P.z+(-mx*sy+mz*cy)*v*dt;
-  if(O)oMove(nx-P.x,nz-P.z,dt);
-  else{if(!blockedForPlayer(nx,P.z))P.x=nx;
-  if(!blockedForPlayer(P.x,nz))P.z=nz;}
+  oMove(nx-P.x,nz-P.z,dt);   // cave and outside: you walk on the rock and climb it
   placeCamera(dt);doorUpd(dt);
 
   const T=TOOLS[S.tool];
   updateFalling(dt);
-  if(O)outFollow();else if(cellsNow<TOTAL*0.12&&S.oreDug<GOAL2)refill();
+  if(O)outFollow();else chuteUpd(dt);
   scanMyth(dt);updFx(dt);checkOugi();
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):spAct()==="jet"?raycastBlock(spVal()):spAct()==="laser"?raycastBlock(T.reach):findTarget(reachOf());
@@ -2584,7 +2613,7 @@ function step(dt){
         const pr=pickRadius();
         if(B.suck&&d<pr&&d>(O?2:1.2)){ // vacuum pull
           const k=Math.min(1,dt*6),sp2=14;s.sleep=false;
-          s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=(((O?P.y+0.35:1.2)-s.y)*6-s.vy)*k;
+          s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=(((O?P.y+0.35:P.y+1.2)-s.y)*6-s.vy)*k;
         }
         if(d<(B.suck?(O?2.1:1.3):pr)&&Math.abs(dy)<1.6){
           if(S.col[s.t]===0){collect(s.t,1);if(--s.n<=0){s.alive=false;continue;}} // a new kind of gem goes straight to the collection
