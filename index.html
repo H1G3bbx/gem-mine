@@ -122,6 +122,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #cols .gem small{opacity:.7;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cols .gem{min-width:0}
 #getBtn{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:110px;height:110px;border:3px solid #ffe9a8;background:radial-gradient(circle,rgba(255,240,190,.45),rgba(255,200,90,.15));box-shadow:0 0 34px rgba(255,220,140,.7);animation:pulse 1s ease-in-out infinite;z-index:6}
 #getBtn img{width:58%}
+#doorBtn{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 40px);width:104px;height:104px;border:3px solid #d8ecff;background:radial-gradient(circle,rgba(230,245,255,.4),rgba(160,210,255,.12));box-shadow:0 0 30px rgba(210,235,255,.6);z-index:6}
+#doorBtn span{font-size:17px}
 #reveal{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-start;justify-content:center;z-index:15;padding-top:13vh}
 #reveal .rv{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;animation:rvIn .45s cubic-bezier(.2,1.6,.4,1) both}
 #reveal img{width:min(34vw,170px);filter:drop-shadow(0 0 18px rgba(255,255,255,.55))}
@@ -316,6 +318,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <button id="polBtn" class="act" type="button" hidden><img src="assets/gem_diamond_cut.png" alt=""><span>磨く</span></button>
   <button id="getBtn" class="act" type="button" hidden><img id="getImg" src="" alt=""><span>入手</span></button>
   <div id="reveal" hidden><div class="rays"></div><div class="rv"><img id="rvImg" src="" alt=""><b id="rvName"></b><i id="rvStars"></i><em id="rvBonus"></em><button id="rvClose" type="button" hidden>閉じる</button></div></div>
+  <button id="doorBtn" class="act" type="button" hidden><span></span></button>
   <button id="throwBtn" class="act" type="button" hidden><img src="assets/icon_deposit.png" alt=""><span>投げる</span></button>
   <button id="digBtn" class="act" type="button"><img src="assets/icon_mine.png" alt=""><span>掘る</span></button>
   <div id="joy" hidden><div id="knob"></div></div>
@@ -1097,11 +1100,8 @@ function winShift(nwi,nwk){
 }
 // the cave you came out of, seen from outside: a hill right behind the start, tiny next to the outside mountain (ひげ: 絶望感)
 const CAVE_OUT={x:0,z:72,r:40,h:30,mz:30.4};
-let introT=-1,introLbl=null,mouthGo=false;
+let introT=-1,introLbl=null;
 function outFollow(){
-  if(!mouthGo&&Math.hypot(P.x-CAVE_OUT.x,P.z-CAVE_OUT.mz)<1.8){mouthGo=true;   // walk back into the cave mouth = go back inside
-    const w=document.createElement("div");w.style.cssText="position:fixed;inset:0;background:#000;opacity:0;transition:opacity .8s;z-index:99;pointer-events:none";document.body.appendChild(w);
-    requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,850);}
   const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
   if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
   {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10)winShiftY(want);}
@@ -1157,9 +1157,13 @@ function introCam(dt){
   introV.set(CAVE_OUT.x,CAVE_OUT.h+6,CAVE_OUT.z).project(camera);
   introLbl.style.left=((introV.x+1)/2*innerWidth)+"px";introLbl.style.top=((1-introV.y)/2*innerHeight)+"px";
   introLbl.style.opacity=introT>7.8&&introT<11.8?"1":"0";introLbl.textContent=introT>7.8?"↓ さっきまでいた洞窟":"";
-  if(introT>=IK[IK.length-1][0]){introT=-1;document.body.classList.remove("intro");scene.fog.near=140;scene.fog.far=1300;introLbl.remove();introLbl=null;S.out.intro=1;save();}
+  if(introT>=IK[IK.length-1][0]){introT=-1;introLine();document.body.classList.remove("intro");scene.fog.near=140;scene.fog.far=1300;introLbl.remove();introLbl=null;S.out.intro=1;save();}
 }
 addEventListener("pointerdown",()=>{if(introT>=0&&introT<11.5)introT=11.5;});
+// after the first look at the mountain: the one line that says what the game is now (design pack wording, provisional)
+function introLine(){const e=document.createElement("div");e.textContent="この山を、丸ごと削り切れ。";
+  e.style.cssText="position:fixed;left:50%;top:30%;transform:translateX(-50%);font:400 clamp(22px,6vw,34px) var(--display);color:#fff;text-shadow:0 2px 8px #000,0 0 20px rgba(0,0,0,.6);white-space:nowrap;pointer-events:none;z-index:15;opacity:0;transition:opacity 1s";
+  document.body.appendChild(e);requestAnimationFrame(()=>{e.style.opacity="1";});setTimeout(()=>{e.style.opacity="0";},3600);setTimeout(()=>e.remove(),4800);}
 // unlocked at 777億: go out (or back to the cave). Both mountains stay as they were.
 async function goOutside(){
   if(S.oreDug<GOAL1&&!O)return;
@@ -1371,7 +1375,12 @@ if(!O){const g=new THREE.Group();g.position.set(MT.x,CHUTE.y,MT.z);scene.add(g);
   chute={g,halves,lamp,ring,open:0};}
 const nextR=()=>mtR(GEN+1)+1.2;
 function chuteUpd(dt){if(!chute)return;
-  if(chuteSt===0&&cellsNow<=TOTAL*0.01&&S.oreDug<GOAL2){chuteSt=1;chuteT=0;}
+  if(chuteSt===0&&cellsNow<=TOTAL*0.01){if(S.oreDug<GOAL1||S.doorOpen){chuteSt=1;chuteT=0;}else if(doorAnim<0&&$("despair").hidden){chuteSt=3;chuteT=0;}}
+  // 777億 (design pack): the shutter opens as usual... and nothing falls. A silence, the light goes out, then the wall behind the machine opens
+  if(chuteSt===3){chuteT+=dt;chute.lamp.material.color.setHex(chuteT<1.6?(Math.sin(chuteT*6)>0?0xffa020:0x553311):chuteT<4.6?0xff4020:0x110806);
+    chute.open=Math.min(1,Math.max(0,(chuteT-1.6)/0.9));
+    if(chuteT>3&&chuteT<4.4&&Math.random()<dt*3)burst(MT.x+(Math.random()-.5)*CHUTE.r,CHUTE.y-0.6,MT.z+(Math.random()-.5)*CHUTE.r,1,0.3);   // a pebble or two, nothing more
+    if(chuteT>7.5){chuteSt=4;doorAnim=0;try{navigator.vibrate&&navigator.vibrate([300,120,300,120,600]);}catch(_){}}}
   const off=Math.hypot(P.x-MT.x,P.z-MT.z)>nextR()&&P.y<0.6;
   if(chuteSt===1){chuteT+=dt;const R=nextR();chute.ring.scale.set(R,R,1);chute.ring.material.opacity=0.35+0.25*Math.sin(chuteT*4);
     chute.lamp.material.color.setHex(Math.sin(chuteT*6)>0?0xffa020:0x553311);
@@ -1698,18 +1707,21 @@ function guide(){
     const dx=M.x-P.x,dz=M.z-P.z,a=Math.atan2(-dx,-dz);let d=a-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
     if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ マシーン":"マシーン ▶";}
   }
+  if(!O&&(doorK>=1||doorAnim>=0)&&!S.out){   // the wall just opened and you've never been out: point at the light
+    const dx=DOOR.x-P.x,dz=DOOR.z-P.z,a=Math.atan2(-dx,-dz);let d=a-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
+    if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ 光":"光 ▶";}}
   if(guideEl.textContent!==t){guideEl.textContent=t;guideEl.hidden=!t;}
   guideEl.className=side;
   if(cap!==Infinity&&bagTotal()>=cap&&S.sold===0&&!hintFullDone){const m="袋がいっぱい！光るマシーンの方を向いて「投げる」を押そう";if(hintEl.textContent!==m){hintEl.textContent=m;hintEl.classList.remove("off");hintFullShown=true;}}
 }
-// 777億 reached: a short silent moment, then the counter rolls up to the real number
+// 777億 reached (design pack): celebrate; the mountain you're on is the last one the shutter sends
 function despair(){
   if(S.goal2)return;S.goal2=true;save();
   const el=$("despair");el.hidden=false;
-  const a=$("dA"),b=$("dB");a.textContent="777億個 削り切った";b.textContent="";
-  setTimeout(()=>{b.textContent="ゴゴゴゴゴ……";shake=0.6;},2600);
+  const a=$("dA"),b=$("dB");a.textContent="777億個 削り切った";b.textContent="";b.style.color="var(--gem)";
+  setTimeout(()=>{b.textContent="この山で最後";},1800);
   try{navigator.vibrate&&navigator.vibrate([200,100,400]);}catch(_){}
-  el.onclick=()=>{el.hidden=true;};setTimeout(()=>{el.hidden=true;},9000);
+  el.onclick=()=>{el.hidden=true;};setTimeout(()=>{el.hidden=true;},6000);
 }
 $("outBtn").addEventListener("click",goOutside);
 // Shrink the money text if it would run into the top buttons or past the HUD column.
@@ -1740,7 +1752,7 @@ function hud(){
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
   if(O&&S.out)S.out.pct=pct;
-  setText(progEl.firstChild,O?`外の山 ${ps(pct)}% 削った`:`${GEN+1}つ目の山`);setText(goalTx,O?"":past?`外の山 ${ps(op)}% 削った`:`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
+  setText(progEl.firstChild,O?`外の山 ${ps(pct)}% 削った`:`${GEN+1}つ目の山`);setText(goalTx,O?"":past?(S.out?`外の山 ${ps(op)}% 削った`:"777億個 達成"):`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
   if(!O&&!S.goal2&&S.oreDug>=GOAL1)despair();
   colBtn.classList.toggle("ready",colNew);
   progEl.querySelector(".fill").style.width=pct+"%";
@@ -2455,16 +2467,19 @@ if(!O){
 }
 function doorUpd(dt){
   if(O)return;
-  if(!S.doorOpen&&doorAnim<0&&S.oreDug>=GOAL1&&$("despair").hidden){doorAnim=0;try{navigator.vibrate&&navigator.vibrate([300,120,300,120,600]);}catch(_){}}
   if(doorAnim>=0){doorAnim=Math.min(1,doorAnim+dt/5.5);const k=doorAnim;doorK=k*k*(3-2*k);
-    shake=Math.max(shake,0.22+0.2*Math.sin(doorAnim*40));doorDust-=dt;
+    doorDust-=dt;   // ひげ: no camera shake (motion sickness); dust and the phone's buzz carry it
     if(doorDust<=0){doorDust=0.12;burst(DOOR.x+(Math.random()-.5)*DOOR.w*0.9,0.3,DOOR.z,8,1.4);}
     if(doorAnim>=1){doorAnim=-1;S.doorOpen=1;save();}}
   doorSlab.position.y=DOOR.h/2-doorK*(DOOR.h+0.4);doorSlab.visible=doorK<0.999;doorLight.intensity=doorK*45;if(doorShaft)doorShaft.material.opacity=doorK*0.22;
-  if(doorK>=1&&!doorGo&&Math.hypot(P.x-DOOR.x,P.z-DOOR.z)<2.4){doorGo=true;
-    const w=document.createElement("div");w.style.cssText="position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .9s;z-index:99;pointer-events:none";document.body.appendChild(w);
-    requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,950);}
 }
+// ひげ: walking past a door must not throw you through it. Near an open door a button appears; pressing it goes through.
+const doorBtn=$("doorBtn");doorBtn.firstChild.textContent=O?"洞窟へ":"外へ";
+function doorNear(){const d=O?Math.hypot(P.x-CAVE_OUT.x,P.z-CAVE_OUT.mz):Math.hypot(P.x-DOOR.x,P.z-DOOR.z);return O?d<2.6:doorK>=1&&d<4.2;}
+function doorBtnUpd(){const on=!doorGo&&introT<0&&doorNear();if(doorBtn.hidden===on){doorBtn.hidden=!on;if(on)hintEl.classList.add("off");}}
+doorBtn.addEventListener("click",()=>{if(doorGo||!doorNear())return;doorGo=true;doorBtn.hidden=true;
+  const w=document.createElement("div");w.style.cssText=`position:fixed;inset:0;background:${O?"#000":"#fff"};opacity:0;transition:opacity .9s;z-index:99;pointer-events:none`;document.body.appendChild(w);
+  requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,950);});
 const O_STEP=0.8,O_CLIMB=2.2;
 const hAt=(x,z)=>O?gHt(x,z):colTop(x,z);
 const groundAt=(x,z)=>Math.max(hAt(x,z),hAt(x+0.25,z),hAt(x-0.25,z),hAt(x,z+0.25),hAt(x,z-0.25));
@@ -2596,7 +2611,7 @@ function step(dt){
   const v=speedOf(S.shoeLv),sy=Math.sin(P.yaw),cy=Math.cos(P.yaw);
   const nx=P.x+(mx*cy+mz*sy)*v*dt,nz=P.z+(-mx*sy+mz*cy)*v*dt;
   oMove(nx-P.x,nz-P.z,dt);   // cave and outside: you walk on the rock and climb it
-  placeCamera(dt);doorUpd(dt);
+  placeCamera(dt);doorUpd(dt);doorBtnUpd();
 
   const T=TOOLS[S.tool];
   updateFalling(dt);
