@@ -726,6 +726,11 @@ if(!S.v21){
 // 2026-12-06: the gem list grew from 100 to 200 (外の山の100種). Shorter lists are padded, never wiped.
 if(Array.isArray(S.col)&&S.col.length===100&&S.col.some(n=>n>0)){try{if(!localStorage.getItem("gem-mine-before-200"))localStorage.setItem("gem-mine-before-200",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(e){}}
 const padG=a=>{if(!Array.isArray(a))return GEMS.map(()=>0);while(a.length<GEMS.length)a.push(0);return a.length>GEMS.length?a.slice(0,GEMS.length):a;};
+// An old version of the game (a tab left open, or a cached page) resets a 200-long collection to 100 zeros. S.colBk is a
+// copy the old code doesn't know about and saves back untouched, so the collection can be put back here.
+if(Array.isArray(S.colBk)&&S.colBk.length===GEMS.length&&Array.isArray(S.col)&&S.col.length<GEMS.length){
+  const sum=a=>a.slice(0,100).reduce((x,y)=>x+(+y||0),0),bk=S.colBk;
+  S.col=sum(S.col)<sum(bk)*0.5?bk.map((n,t)=>n+(+S.col[t]||0)):padG(S.col).map((n,t)=>t>=100?bk[t]:n);}
 S.bag=padG(S.bag);S.col=padG(S.col);if(Array.isArray(S.found))S.found=padG(S.found);
 const MYTH=t=>t>=90&&t<100,OUTG=t=>t>=100,OTOP=t=>t>=170;   // cave mythic / outside-only / outside top 30
 // Collection bonus: every cut gem type on the shelf boosts one stat. Rarer gems boost far more (x1.3 per tier),
@@ -1115,7 +1120,8 @@ for(let c=0;c<NC;c++)cellsNow+=colH[c];
 if(O)TOTAL=1;else{TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;}
 function copyCell(a,b){ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
 function save(){
-  try{S.gen=GEN;if(O&&outDug!==outPacked){S.out.d=packOut();outPacked=outDug;}else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
+  S.colBk=S.col.slice();
+  try{S.gen=GEN;if(O){if(outDug!==outPacked){S.out.d=packOut();outPacked=outDug;}}else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
   cloudDirty=true;
 }
 let cloudDirty=false;
