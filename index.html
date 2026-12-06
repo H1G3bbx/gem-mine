@@ -154,6 +154,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 .cloud{font-size:13px;margin:4px 0 8px;color:var(--muted)}
 #welcome{z-index:25}#welcome .sheet{align-self:center;border-radius:18px;border:2px solid var(--gold)}#welcome input{font-size:16px}#wGo{font:700 15px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:10px;padding:10px}#wNew{font:700 14px var(--body);background:transparent;color:var(--muted);border:1px solid var(--bad);border-radius:10px;padding:10px}.cloud.on{color:#9ff3ff}
 .row2{display:flex;gap:8px;margin:0 0 10px}.row2 input{min-width:0;font-size:14px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#codeCopy{font:700 12px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:8px;padding:3px 10px;margin-left:6px;vertical-align:1px}#myCode{color:#fff;letter-spacing:1px;user-select:all}.row2>*{flex:1;font-size:13px}
+#codeGo,#expBtn{font:700 13px var(--body);border-radius:10px;padding:10px 6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#codeGo{background:var(--gold);color:#1a1210;border-color:var(--gold)}
 .btnlike{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;padding:10px 6px;background:var(--panel);color:var(--fg);cursor:pointer;text-align:center}
 .ougi{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
 .ougi span{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);position:relative;overflow:hidden}
@@ -262,7 +263,24 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   .sheet>h2{top:-8px;margin:-8px -16px 0;padding:8px 16px 6px;font-size:18px}.sheet h2 button{padding:4px 10px;font-size:13px}
   .tabs button{padding:6px 4px;font-size:13px}
   .tgrid{grid-template-columns:repeat(6,1fr)}.tcard{padding:6px 4px;font-size:12px}
+  /* ひげ (2026-12-07): landscape UI looked off-size and was hard to tap -> bigger tap targets, tighter sheets that use the width */
+  .top-right{gap:8px}.top-right button{font-size:14px;height:38px;padding:0 12px;border-radius:11px}.top-right img{width:20px;height:20px}
+  #prog{top:calc(env(safe-area-inset-top,0px) + 56px);width:min(30vw,220px)}
+  #tool{padding:4px 10px}#spTog{padding:4px 10px;min-height:26px}
+  #hint{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(44vw,380px);font-size:12px;padding:6px 10px}
+  .sheet{width:min(100% - 24px,860px);gap:8px}
+  .shead{top:-8px;margin:-8px -16px 0;padding:8px 16px 6px;gap:6px}.shead h2{font-size:18px}
+  .sheet h2 button{min-height:36px;padding:0 18px;font-size:14px}
+  .tcard{gap:2px}.tcard img{width:34px;height:34px}.tcard small{font-size:10px}
+  .up{padding:8px 10px}.up .ic{width:34px;height:34px}.up button{min-height:42px}
+  #settings .sheet{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  #settings .sheet>h2,#settings .set:last-child{grid-column:1/-1}
+  .set{padding:8px 12px;gap:4px}.set label{font-size:14px}.set p{font-size:11px}
+  .colnote{margin:0 0 2px}#cols .cgh{padding:7px 10px;margin-top:2px}#cols .colall button{padding:6px 14px}
+  #cols{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}.ggrid{grid-template-columns:repeat(10,1fr)}
+  #welcome .sheet{height:auto;max-width:560px}
 }
+@media (orientation:landscape) and (max-height:600px) and (max-width:759px){#ups{grid-template-columns:1fr}.tgrid{grid-template-columns:repeat(5,1fr)}#cols{grid-template-columns:repeat(8,minmax(0,1fr))}.ggrid{grid-template-columns:repeat(8,1fr)}}
 /* Narrow portrait: the top buttons fill the first row, so the money/HUD column starts under them (ひげ: money hid under 設定) */
 .mrow{display:flex;align-items:baseline;gap:8px}#fg #gain{font-size:15px;white-space:nowrap}.crow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.crow .chip{align-self:auto}
 /* ひげ: the HUD took the whole top half on a phone -> smaller top buttons, tighter HUD, money+gain and tool+special share rows */
