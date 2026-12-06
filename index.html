@@ -737,9 +737,19 @@ function outReset(){
   try{localStorage.setItem("gem-mine-before-out",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
   S.caveSt=sidePick();   // the cave's strength, given back when you go inside again
   Object.assign(S,{toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
-  S.out=S.out||{};S.out.ng=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
+  S.out=S.out||{};S.out.ng=1;S.out.v2=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
 }
 if(O&&!(S.out&&S.out.ng))outReset();   // saves that were already outside before this rule
+// ひげ (2026-12-06): the outside mountain starts over for saves that went out before the outside tools existed.
+// Only the outside goes back to the start (its carving and its own tools, levels, money). The cave, gems, 図鑑 and 奥義 stay.
+if(S.out&&!S.out.v2){
+  try{localStorage.setItem("gem-mine-before-out-redo",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
+  const shoe=O&&S.caveSt&&S.caveSt.shoeLv!=null?S.caveSt.shoeLv:S.shoeLv;
+  const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
+  if(O)Object.assign(S,fresh);else S.outSt=fresh;
+  S.out={ng:1,ot:1,v2:1,intro:S.out.intro,d:""};
+  S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
+}
 const CS=0.5, NX=88, NZ=88, NY=42;let X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
 const CAVE_R=O?700:36, CAVE_H=O?60:28, H=CAVE_H;
 const NC=NX*NZ, N=NC*NY;
@@ -903,7 +913,7 @@ async function goOutside(){
     outReset();}
   else if(!O){S.caveSt=sidePick();if(S.outSt)Object.assign(S,S.outSt);}   // in → out: keep the cave set, take the outside set
   else{S.outSt=sidePick();if(S.caveSt)Object.assign(S,S.caveSt);}       // out → in: the other way round
-  S.outside=!O;if(!S.out)S.out={d:""};if(!O)S.savedAt=Math.max(S.savedAt||0,Date.now());
+  S.outside=!O;if(!S.out)S.out={d:"",v2:1};if(!O)S.savedAt=Math.max(S.savedAt||0,Date.now());
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";if(fb)await Promise.race([cloudPush(true),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});location.reload();
 }
