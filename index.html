@@ -883,7 +883,7 @@ function outReset(){
   try{localStorage.setItem("gem-mine-before-out",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
   S.caveSt=sidePick();   // the cave's strength, given back when you go inside again
   Object.assign(S,{toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
-  S.out=S.out||{};S.out.ng=1;S.out.v2=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
+  S.out=S.out||{};S.out.ng=1;S.out.v2=1;S.out.v3=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
 }
 if(O&&!(S.out&&S.out.ng))outReset();   // saves that were already outside before this rule
 // ひげ (2026-12-06): the outside mountain starts over for saves that went out before the outside tools existed.
@@ -893,8 +893,18 @@ if(S.out&&!S.out.v2){
   const shoe=O&&S.caveSt&&S.caveSt.shoeLv!=null?S.caveSt.shoeLv:S.shoeLv;
   const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
   if(O)Object.assign(S,fresh);else S.outSt=fresh;
-  S.out={ng:1,ot:1,v2:1,intro:S.out.intro,d:""};
+  S.out={ng:1,ot:1,v2:1,v3:1,intro:S.out.intro,d:""};
   S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
+}
+// ひげ (2026-12-06, after the climb-and-dig-from-the-top update): everyone who has been outside starts the outside over once more.
+// Same as above: only the outside (its carving, tools, levels, money) goes back to the start. The cave, gems, 図鑑 and 奥義 stay.
+if(S.out&&S.out.ng&&!S.out.v3){
+  try{localStorage.setItem("gem-mine-before-out-redo3",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
+  const shoe=O&&S.caveSt&&S.caveSt.shoeLv!=null?S.caveSt.shoeLv:S.shoeLv;
+  const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
+  if(O)Object.assign(S,fresh);else S.outSt=fresh;
+  S.out={ng:1,ot:1,v2:1,v3:1,intro:S.out.intro,d:""};
+  S.resetAt=S.savedAt=Date.now();
 }
 const CS=0.5, NX=88, NZ=88, NY=O?64:42;let X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
 const CAVE_R=O?700:36, CAVE_H=O?420:28, H=CAVE_H;
