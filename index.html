@@ -725,7 +725,12 @@ Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8
 if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
   // first load with the outside tools: whatever tool state the outside had belonged to the cave list
   S.out=S.out||{};if(!S.out.ot){Object.assign(S,{tool:0,toolMax:0,tl:[],ex:[],spdLv:0,yldLv:0,spLv:0,spOff:[]});S.out.ot=1;}
-  S.toolMax=Math.min(S.toolMax|0,TOOLS.length-1);S.tool=Math.min(S.tool|0,S.toolMax);}
+  S.toolMax=Math.min(S.toolMax|0,TOOLS.length-1);S.tool=Math.min(S.tool|0,S.toolMax);
+  // ひげ (2026-12-06): the cave's 図鑑/レート bonuses made outside money absurd (50億 in a moment). The sale×yield×rate
+  // multiplier you bring out is recorded once (S.out.pm) and the outside tool prices are raised by it, so tool 1→3 stays quick
+  // and the rest stays a time sink for everyone. Gems collected after that still pay off.
+  if(!(S.out.pm>0))S.out.pm=Math.max(1,colMul.sale*colMul.yld*rateMult(S.rateLv|0)*Math.pow(2,Math.max(1,S.loop|0)-1));
+  for(const T of TOOLS){T.unlock*=S.out.pm;T.c=T.c.map(c=>c*S.out.pm);}}
 const O=!!S.outside;document.body.classList.toggle("out",O);if(O)SHOE_MAX=25;
 // ひげ: going outside starts the tools over. Kept (losing them would only hurt): collected gems, 図鑑, 奥義, shoes,
 // exchange rate, one-time buys, settings, the ore count. Reset (keeping them would kill the fun): dig tools and their
