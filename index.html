@@ -1805,7 +1805,7 @@ function renderCol(){
   // ひげ: by default a band you haven't completed stays open and a completed band folds away. Tapping a band overrides that.
   let h=`<div class="colall"><button type="button" data-cg="auto">未取得だけ</button><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
   for(const r of bands){const ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),own=ts.filter(t=>S.col[t]>0).length,shut=r in sh?!!sh[r]:own===ts.length;
-    h+=`<button type="button" class="cgh${shut?" shut":""}" data-cg="${r}"><span>${stars(ts[0])}</span><i>${own} / ${ts.length}</i><b>${shut?"▶":"▼"}</b></button>`;
+    h+=`<button type="button" class="cgh${shut?" shut":""}" data-cg="${r}"><span>${bandName(ts[0])}</span><i>${own} / ${ts.length}</i><b>${shut?"▶":"▼"}</b></button>`;
     if(shut)continue;
     h+=ts.map(t=>{const g=GEMS[t],n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
       return `<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");}
@@ -2354,7 +2354,7 @@ function renderPol(){
   const direct=bagDef().direct,mk=t=>S.pmark&&S.pmark[t],allOn=k=>{const g=polGroup(k);return g.length&&g.every(mk);};
   if(direct){let h=`<div class="pks">`+["yld","spd","dmg"].filter(k=>polGroup(k).length).map(k=>`<button type="button" class="pk${allOn(k)?" on":""}" data-pk="${k}">${EX_NAME[k]==="掘る速さ"?"速さ":EX_NAME[k]}</button>`).join("")+`</div>`;
     for(let r=0;r<14;r++){const g=polGroup("r"+r);if(!g.length)continue;
-      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${stars(r<10?r*10:[100,120,150,170][r-10])}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
+      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${bandName(r<10?r*10:[100,120,150,170][r-10])}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
     $("pols").innerHTML=h||`<p class="exnote">—</p>`;return;}
   $("pols").innerHTML=GEMS.map((g,t)=>{
     if(direct){if(!S.col[t]&&!(S.pmark&&S.pmark[t]))return "";const on=S.pmark&&S.pmark[t];
@@ -2374,7 +2374,10 @@ polBtn.addEventListener("click",()=>{if(polBtn.classList.contains("mini")){polOp
 const revealQ=[];let revealOn=false;
 const GRP=t=>t<100?Math.floor(t/10):t<120?10:t<150?11:t<170?12:13;   // 外の山: 原石 / 鉱石 / 宝石 / 最上位
 const GRP_N=["","","","","","","","","","","外・原石","外・鉱石","外・宝石","外・最上位"];
-const stars=t=>t<100?"★".repeat(Math.floor(t/10)+1):GRP_N[GRP(t)];
+// ひげ: outside gems had no rarity shown. 外 has its own ★1-10 (every 10 types, rarer as the index goes up: 原石★1-2 鉱石★3-5 宝石★6-7 最上位★8-10)
+const oStar=t=>Math.floor((t-100)/10)+1;
+const stars=t=>t<100?"★".repeat(Math.floor(t/10)+1):GRP_N[GRP(t)]+" "+"★".repeat(oStar(t));
+const bandName=t=>{if(t<100)return stars(t);const g=GRP(t),a=[100,120,150,170,200][g-10],b=[100,120,150,170,200][g-9]-1;return GRP_N[g]+" ★"+oStar(a)+"〜"+oStar(b);};
 // ひげ: when many new gems arrive at once, tapping through them showed the previous gem's picture for a moment.
 // The pictures of queued gems are loaded ahead, and the picture stays hidden until the right one is ready.
 const rvPre={};function rvLoad(src){if(!rvPre[src]){const im=new Image();im.src=src;rvPre[src]=im;}return rvPre[src];}
