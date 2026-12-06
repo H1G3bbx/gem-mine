@@ -172,6 +172,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #despair #dA{font-family:var(--display);font-size:clamp(30px,10vw,56px);color:var(--gold);transition:color 1s,opacity 1s}
 #despair #dA.strike{text-decoration:line-through;color:#6a5f70;opacity:.7}
 #despair #dB{font-family:var(--display);font-size:clamp(22px,7vw,40px);color:#ff4d5e;text-shadow:0 0 18px rgba(255,60,80,.6);min-height:1.2em}
+#polBtn{transition:transform .15s,opacity .15s}#polBtn.mini{transform:scale(.5);opacity:.8}#polBtn.mini span{display:none}#polBtn.mini img{width:70%}
+#bag[hidden]{display:none}
 #spTog{pointer-events:auto;font:700 12px var(--body);cursor:pointer}
 #spTog.off{opacity:.55;text-decoration:line-through}
 #polBtn{right:calc(env(safe-area-inset-right,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:84px;height:84px;border:3px solid #9ff3ff;background:rgba(159,243,255,.18);box-shadow:0 0 20px rgba(159,243,255,.25)}
@@ -258,7 +260,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 /* ひげ: the HUD took the whole top half on a phone -> smaller top buttons, tighter HUD, money+gain and tool+special share rows */
 @media (orientation:portrait) and (max-width:600px){
   .top-right{gap:6px}.top-right button{font-size:13px;padding:7px 10px;border-radius:10px}.top-right img{width:18px;height:18px}
-  .hud{top:calc(env(safe-area-inset-top,0px) + 48px);gap:3px;max-width:calc(100vw - 24px)}
+  .hud{gap:3px;max-width:calc(100vw - 24px)}
   .mrow{max-width:calc(100vw - min(38vw,200px) - 40px)}
   #prog{top:calc(env(safe-area-inset-top,0px) + 50px)}
   #money{font-size:24px}#fg{font-size:11px}#fg .bar{width:70px}
@@ -273,9 +275,9 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div id="hard" hidden></div>
   <div class="hud">
     <div class="mrow"><div id="money">0円</div><div id="gain"></div></div>
+    <div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>0回/秒</span></div>
+    <button id="spTog" type="button" class="chip" hidden></button>
     <div id="fg">フィーバー<div class="bar"><div class="fill"></div></div></div>
-    <div class="crow"><div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>素手</span></div>
-    <button id="spTog" type="button" class="chip" hidden></button></div>
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
   <div id="fever" hidden></div>
@@ -1599,15 +1601,17 @@ function hud(){
   guide();
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
   setText(bagTx,bagDef().direct?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
-  bagEl.classList.toggle("full",bagTotal()>=capacity());
+  bagEl.classList.toggle("full",bagTotal()>=capacity());bagEl.hidden=!!bagDef().direct;
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
   throwBtn.hidden=bagDef().direct||bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
+  // ひげ: 磨く stays folded into a small button unless you're at the polishing machine or just tapped it open
+  if(polOpen&&performance.now()-polOpen>5000)polOpen=0;polBtn.classList.toggle("mini",!nearFM()&&!polOpen);
   polBtn.classList.toggle("slot",!!bagDef().direct);polBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
-  setText(toolTx,`${TOOLS[S.tool].name} ${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
+  setText(toolTx,`${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
   if(O&&S.out)S.out.pct=pct;
@@ -2333,7 +2337,7 @@ function blockedForPlayer(x,z){
   return false;
 }
 let colT=0,flashT=0;
-const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
+let polOpen=0;const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
 // bag: tap a gem = polish every stone of it in the bag. no bag (direct collection): tap = toggle "polish instead of selling"
 const polOwn=()=>GEMS.map((_,t)=>t).filter(t=>S.col[t]||(S.pmark&&S.pmark[t]));
 const polGroup=k=>polOwn().filter(t=>k[0]==="r"?GRP(t)===+k.slice(1):EX_KIND(t)===k);
@@ -2356,7 +2360,7 @@ $("pols").addEventListener("click",e=>{
   if(bagDef().direct){S.pmark=S.pmark||[];S.pmark[t]=!S.pmark[t];}
   else if(S.bag[t]>0){const n=S.bag[t];S.bag[t]=0;collect(t,n);}
   save();renderPol();hud();});
-polBtn.addEventListener("click",()=>{renderPol();openModal("pol");});
+polBtn.addEventListener("click",()=>{if(polBtn.classList.contains("mini")){polOpen=performance.now();polBtn.classList.remove("mini");return;}polOpen=0;renderPol();openModal("pol");});
 // first time a gem type is found: it pops up with its look, rarity and what it boosts. Short for most; long only for the rarest.
 const revealQ=[];let revealOn=false;
 const GRP=t=>t<100?Math.floor(t/10):t<120?10:t<150?11:t<170?12:13;   // 外の山: 原石 / 鉱石 / 宝石 / 最上位
