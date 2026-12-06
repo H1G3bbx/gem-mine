@@ -715,7 +715,7 @@ const OTOOLS=(()=>{const CT=TOOLS.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
        ["暴走丸ノコ","o_saw","chainsaw","chainsaw"],["地すべりの杭","o_slide","quake","quake"],["巨大アリ地獄","o_pit","tornado","tornado"],["大地のアイロン","o_iron","giantfist","giantfist"]];
   return def.map((a,i)=>{const t=tiers[i],c=CT[Math.max(1,t)];
-    return {name:a[0],key:a[1],sp:a[1],arm:a[3],ico:a[2],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i<2?5:8,
+    return {name:a[0],key:a[1],sp:a[1],arm:a[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i<2?5:8,
       unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 const OVOL=(i,lv)=>Math.round(150*Math.pow(1.7,i)*(1+0.35*lv));
