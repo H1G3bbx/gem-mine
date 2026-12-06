@@ -1778,8 +1778,9 @@ function renderCol(){
   $("colSum").innerHTML=`今の恩恵：獲得量 <b>×${colMul.yld.toFixed(2)}</b>　掘る速さ <b>×${colMul.spd.toFixed(2)}</b>　売値 <b>×${colMul.sale.toFixed(2)}</b>`;
   // ひげ: rank bands fold open/closed (tap a band's title), plus open-all / close-all. Which bands are closed is kept in S.colShut.
   const sh=S.colShut||(S.colShut={}),bands=[...new Set(GEMS.map((_,t)=>GRP(t)))];
-  let h=`<div class="colall"><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
-  for(const r of bands){const ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),own=ts.filter(t=>S.col[t]>0).length,shut=!!sh[r];
+  // ひげ: by default a band you haven't completed stays open and a completed band folds away. Tapping a band overrides that.
+  let h=`<div class="colall"><button type="button" data-cg="auto">未取得だけ</button><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
+  for(const r of bands){const ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),own=ts.filter(t=>S.col[t]>0).length,shut=r in sh?!!sh[r]:own===ts.length;
     h+=`<button type="button" class="cgh${shut?" shut":""}" data-cg="${r}"><span>${stars(ts[0])}</span><i>${own} / ${ts.length}</i><b>${shut?"▶":"▼"}</b></button>`;
     if(shut)continue;
     h+=ts.map(t=>{const g=GEMS[t],n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
@@ -1787,8 +1788,9 @@ function renderCol(){
   $("cols").innerHTML=h;
 }
 $("cols").addEventListener("click",e=>{const b=e.target.closest("[data-cg]");if(!b)return;const v=b.dataset.cg,sh=S.colShut||(S.colShut={});
-  if(v==="open"||v==="shut")new Set(GEMS.map((_,t)=>GRP(t))).forEach(r=>{if(v==="shut")sh[r]=1;else delete sh[r];});
-  else if(sh[v])delete sh[v];else sh[v]=1;
+  if(v==="auto")S.colShut={};
+  else if(v==="open"||v==="shut")new Set(GEMS.map((_,t)=>GRP(t))).forEach(r=>{sh[r]=v==="shut"?1:0;});
+  else{const r=+v,ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),now=r in sh?!!sh[r]:ts.every(t=>S.col[t]>0);sh[r]=now?0:1;}
   renderCol();save();});
 colBtn.addEventListener("click",()=>{colNew=false;renderCol();openModal("col");});
 document.querySelectorAll(".modal").forEach(m=>{
