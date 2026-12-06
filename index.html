@@ -154,6 +154,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 .ougiv{font-size:12px;color:var(--muted);margin:0 0 8px}.ougiv b{color:#fff}
 .ougic{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin:0 0 8px}.ougic span{padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}.ougic .ok{color:#9ff3ff;border-color:rgba(159,243,255,.45)}#goalTx{font-size:11px;margin-top:3px;opacity:.85}
 #cols h4{grid-column:1/-1;margin:8px 0 0;font-size:12px;color:var(--gold);letter-spacing:2px}
+#cols .colall{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+#cols .colall button{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 12px;font-size:12px}
+#cols .cgh{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:6px;padding:8px 10px;background:rgba(255,255,255,.07);border:0;border-radius:10px;color:var(--gold);font-size:13px;letter-spacing:1px;text-align:left}
+#cols .cgh span{flex:1}#cols .cgh i{font-style:normal;color:#fff;opacity:.75;font-size:12px}#cols .cgh b{color:#fff;opacity:.7;font-size:11px}
+#cols .cgh.shut{opacity:.75}
 #despair{position:absolute;inset:0;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20}
 #despair #dA{font-family:var(--display);font-size:clamp(30px,10vw,56px);color:var(--gold);transition:color 1s,opacity 1s}
 #despair #dA.strike{text-decoration:line-through;color:#6a5f70;opacity:.7}
@@ -1617,7 +1622,7 @@ function row(o){
 }
 let shopTab="tool";
 const pcT=v=>"+"+(v*100<10?(v*100).toFixed(1):fmt(Math.round(v*100)))+"%";
-let shopView="list";
+let shopView="list",shopPage="";
 function toolCards(){
   return `<div class="tgrid">`+TOOLS.map((t,q)=>{
     if(q>S.toolMax+3)return "";
@@ -1673,6 +1678,7 @@ function renderShop(){
     h+=row({id:"rate",icon:"icon_rate",name:"換金レート",lv:S.rateLv,max:RATE_MAX,eff:S.rateLv<RATE_MAX?`原石の値段 <b>×${rateMult(S.rateLv).toFixed(1)}</b> → <b>×${rateMult(S.rateLv+1).toFixed(1)}</b>`:`原石の値段 <b>×${rateMult(S.rateLv).toFixed(1)}</b>`,price:S.rateLv<RATE_MAX?cost.rate():null});
   }
   morph(ups,h);
+  {const k=shopTab+"/"+shopView;if(k!==shopPage){shopPage=k;$("shop").querySelector(".sheet").scrollTop=0;}}   // a different tab or page starts at the top
 }
 // update the shop in place: only changed text/attributes are touched, so images never reload (no flicker)
 const morphTpl=document.createElement("template");
@@ -1740,7 +1746,7 @@ function holdTick(now){
     holdUp.next=now+110;renderShop();hud();if(!any)holdUp.rep=false;
   }
 }
-function openModal(id){$(id).hidden=false;throwHeld=digHeld=false;joy.id=look.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}
+function openModal(id){$(id).hidden=false;const sc=$(id).querySelector(".sheet");if(sc)sc.scrollTop=0;throwHeld=digHeld=false;joy.id=look.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}
 $("shopBtn").addEventListener("click",()=>{shopView="list";renderShop();openModal("shop");});
 $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("settings");});
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
@@ -1770,9 +1776,20 @@ function renderCol(){
   $("colHead").textContent=`${got} / ${GEMS.length} 種類`;
   const pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
   $("colSum").innerHTML=`今の恩恵：獲得量 <b>×${colMul.yld.toFixed(2)}</b>　掘る速さ <b>×${colMul.spd.toFixed(2)}</b>　売値 <b>×${colMul.sale.toFixed(2)}</b>`;
-  $("cols").innerHTML=GEMS.map((g,t)=>{const n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
-    return (t&&GRP(t)===GRP(t-1)?"":`<h4>${stars(t)}</h4>`)+`<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");
+  // ひげ: rank bands fold open/closed (tap a band's title), plus open-all / close-all. Which bands are closed is kept in S.colShut.
+  const sh=S.colShut||(S.colShut={}),bands=[...new Set(GEMS.map((_,t)=>GRP(t)))];
+  let h=`<div class="colall"><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
+  for(const r of bands){const ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),own=ts.filter(t=>S.col[t]>0).length,shut=!!sh[r];
+    h+=`<button type="button" class="cgh${shut?" shut":""}" data-cg="${r}"><span>${stars(ts[0])}</span><i>${own} / ${ts.length}</i><b>${shut?"▶":"▼"}</b></button>`;
+    if(shut)continue;
+    h+=ts.map(t=>{const g=GEMS[t],n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
+      return `<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");}
+  $("cols").innerHTML=h;
 }
+$("cols").addEventListener("click",e=>{const b=e.target.closest("[data-cg]");if(!b)return;const v=b.dataset.cg,sh=S.colShut||(S.colShut={});
+  if(v==="open"||v==="shut")new Set(GEMS.map((_,t)=>GRP(t))).forEach(r=>{if(v==="shut")sh[r]=1;else delete sh[r];});
+  else if(sh[v])delete sh[v];else sh[v]=1;
+  renderCol();save();});
 colBtn.addEventListener("click",()=>{colNew=false;renderCol();openModal("col");});
 document.querySelectorAll(".modal").forEach(m=>{
   m.addEventListener("pointerdown",e=>{if(e.target===m)m.hidden=true;});
