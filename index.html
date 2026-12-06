@@ -154,6 +154,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 .cloud{font-size:13px;margin:4px 0 8px;color:var(--muted)}
 #welcome{z-index:25}#welcome .sheet{align-self:center;border-radius:18px;border:2px solid var(--gold)}#welcome input{font-size:16px}#wGo{font:700 15px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:10px;padding:10px}#wNew{font:700 14px var(--body);background:transparent;color:var(--muted);border:1px solid var(--bad);border-radius:10px;padding:10px}.cloud.on{color:#9ff3ff}
 .row2{display:flex;gap:8px;margin:0 0 10px}.row2 input{min-width:0;font-size:14px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#codeCopy{font:700 12px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:8px;padding:3px 10px;margin-left:6px;vertical-align:1px}#myCode{color:#fff;letter-spacing:1px;user-select:all}.row2>*{flex:1;font-size:13px}
+#codeGo,#expBtn{font:700 13px var(--body);border-radius:10px;padding:10px 6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#codeGo{background:var(--gold);color:#1a1210;border-color:var(--gold)}
 .btnlike{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;padding:10px 6px;background:var(--panel);color:var(--fg);cursor:pointer;text-align:center}
 .ougi{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
 .ougi span{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);position:relative;overflow:hidden}
@@ -262,7 +263,24 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   .sheet>h2{top:-8px;margin:-8px -16px 0;padding:8px 16px 6px;font-size:18px}.sheet h2 button{padding:4px 10px;font-size:13px}
   .tabs button{padding:6px 4px;font-size:13px}
   .tgrid{grid-template-columns:repeat(6,1fr)}.tcard{padding:6px 4px;font-size:12px}
+  /* ひげ (2026-12-07): landscape UI looked off-size and was hard to tap -> bigger tap targets, tighter sheets that use the width */
+  .top-right{gap:8px}.top-right button{font-size:14px;height:38px;padding:0 12px;border-radius:11px}.top-right img{width:20px;height:20px}
+  #prog{top:calc(env(safe-area-inset-top,0px) + 56px);width:min(30vw,220px)}
+  #tool{padding:4px 10px}#spTog{padding:4px 10px;min-height:26px}
+  #hint{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(44vw,380px);font-size:12px;padding:6px 10px}
+  .sheet{width:min(100% - 24px,860px);gap:8px}
+  .shead{top:-8px;margin:-8px -16px 0;padding:8px 16px 6px;gap:6px}.shead h2{font-size:18px}
+  .sheet h2 button{min-height:36px;padding:0 18px;font-size:14px}
+  .tcard{gap:2px}.tcard img{width:34px;height:34px}.tcard small{font-size:10px}
+  .up{padding:8px 10px}.up .ic{width:34px;height:34px}.up button{min-height:42px}
+  #settings .sheet{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  #settings .sheet>h2,#settings .set:last-child{grid-column:1/-1}
+  .set{padding:8px 12px;gap:4px}.set label{font-size:14px}.set p{font-size:11px}
+  .colnote{margin:0 0 2px}#cols .cgh{padding:7px 10px;margin-top:2px}#cols .colall button{padding:6px 14px}
+  #cols{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}.ggrid{grid-template-columns:repeat(10,1fr)}
+  #welcome .sheet{height:auto;max-width:560px}
 }
+@media (orientation:landscape) and (max-height:600px) and (max-width:759px){#ups{grid-template-columns:1fr}.tgrid{grid-template-columns:repeat(5,1fr)}#cols{grid-template-columns:repeat(8,minmax(0,1fr))}.ggrid{grid-template-columns:repeat(8,1fr)}}
 /* Narrow portrait: the top buttons fill the first row, so the money/HUD column starts under them (ひげ: money hid under 設定) */
 .mrow{display:flex;align-items:baseline;gap:8px}#fg #gain{font-size:15px;white-space:nowrap}.crow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.crow .chip{align-self:auto}
 /* ひげ: the HUD took the whole top half on a phone -> smaller top buttons, tighter HUD, money+gain and tool+special share rows */
@@ -584,7 +602,7 @@ const GEMS=[
 // 発破 = big explosions far away, 巨大掘削機 = shaves a wide slab. Any tool can be bought any time; rock hardness
 // (grade 0..5, harder toward the mountain's core) is what pushes you on: a tool below the grade hits at 1/5 per grade short.
 const LV_MAX=10;
-const TOOLS=[
+const TOOLS50=[   // the old 50-tool list: kept for the stats of each slot and for old saves (ids by index)
   {name:"素手",key:"fist",arm:"fist",tier:0,dmg:1,hz:2.5,yld:1,reach:2.6,unlock:0,c:[8, 12]},
   {name:"ノミ",key:"chisel",arm:"chisel",tier:1,dmg:3.2,hz:3,yld:1.5,reach:3.2,unlock:3000,c:[120.0, 180.0, 240.0],sp:"crit"},
   {name:"石槌",key:"hammer",arm:"hammer",tier:2,dmg:5.1,hz:2,yld:2.2,reach:3.2,unlock:18000.0,c:[720.0, 1100.0, 1400.0],sp:"column"},
@@ -636,6 +654,13 @@ const TOOLS=[
   {name:"創造主の指",key:"creator",arm:"creator",tier:48,dmg:13000000000.0,hz:0.3,yld:280000000.0,reach:3.2,unlock:1.7e+28,c:[6.8e+26, 1e+27, 1.4e+27],sp:"snap"},
   {name:"宇宙の鍬",key:"cosmos",arm:"cosmos",tier:49,dmg:20000000000.0,hz:0.25,yld:430000000.0,reach:3.2,unlock:5.8e+28,c:[2.3e+27, 3.5e+27, 4.6e+27],sp:"cosmos"}
 ];
+// ひげ's design pack (2026-12-07): the cave has 20 tools (#1-20 of the 60). Order and identity from tools.json; each slot keeps
+// the strength and price of the old tool in that slot, so the cave economy (777億 around tool 20) stays the same shape.
+// Ability, reach and speed stay with the tool itself; damage and yield per hit are scaled so the slot's per-second power holds.
+const OLD_IDS=TOOLS50.map(t=>t.key);
+const CAVE_IDS=["fist","chisel","hammer","pickaxe","shovel","twinpick","boomerang","drill","jackhammer","chainsaw","waterjet","magnet","dynamite","blaster","chainblast","sonic","freeze","lightning","vacuum","laser"];
+const TOOLS=CAVE_IDS.map((k,j)=>{const own=TOOLS50.find(t=>t.key===k),slot=TOOLS50[j],f=slot.hz/own.hz;
+  return Object.assign({},own,{tier:slot.tier,dmg:slot.dmg*f,yld:slot.yld*f,unlock:slot.unlock,c:slot.c.slice()});});
 const STAGE_GEN=[0.0, 0.6, 1.2, 1.8, 2.58, 4.01, 4.61, 5.22, 6.48, 8.19, 9.54, 10.14, 10.74, 11.44, 12.15, 13.3, 15.05, 16.61, 18.43, 19.16, 21.49, 24.61, 27.73, 31.23, 34.74, 39.93, 41.65, 48.66, 50.74, 55.41, 58.53, 63.72, 87.09, 92.29, 101.63, 108.0, 120.98, 136.56, 147.47, 163.05, 177.07, 191.1, 202.52, 233.69, 251.87, 272.64, 301.21, 328.47, 364.83, 407.68, 466.11];   // mountain count at which tool i's rock becomes the surface
 const WORTH={g1:21.49,b1:1.894022,b2:1.058586};
 const R_=v=>`半径 <b>${v.toFixed(1)}m</b>`,M_=v=>`<b>${v.toFixed(0)}m</b>`,N_=(v,u)=>`<b>${v}</b>${u||""}`;
@@ -851,7 +876,7 @@ function FIST(){return !S.outside&&S.tool===0;}
 const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,2122];
 const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
       OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
-const OTOOLS=(()=>{const CT=TOOLS.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[1.4,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
+const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[1.4,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
        ["暴走丸ノコ","o_saw","chainsaw","chainsaw"],["地すべりの杭","o_slide","quake","quake"],["巨大アリ地獄","o_pit","tornado","tornado"],["大地のアイロン","o_iron","giantfist","giantfist"]];
@@ -867,6 +892,25 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)/3)),o_stamp:lv=>Math.m
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.2*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/2/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>OVOL(0,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff});
+// Saves keep which tool each index meant (S.tids cave, S.otids outside). When the list changes, everything owned is moved by
+// tool id, never by position. Tools that left a list keep their data in S.legacyTools (by id) and come back if the id returns.
+function remapSide(st,oldIds,newIds){if(!st)return;S.legacyTools=S.legacyTools||{};const legacy=S.legacyTools;
+  const tl=(st.tl||[]).slice(),ex=st.ex||[],off=st.spOff||[],cur=oldIds[st.tool|0];tl[st.tool|0]=[st.spdLv|0,st.yldLv|0,st.spLv|0];
+  const ntl=[],nex=[],noff=[];let nmax=0;
+  oldIds.forEach((k,i)=>{const own=i<=(st.toolMax|0),j=newIds.indexOf(k);
+    if(j<0){if(own||tl[i]||ex[i])legacy[k]={own,tl:tl[i]||null,ex:ex[i]||null,off:!!off[i]};return;}
+    if(tl[i])ntl[j]=tl[i];if(ex[i])nex[j]=ex[i];if(off[i])noff[j]=true;if(own)nmax=Math.max(nmax,j);});
+  for(const k in legacy){const j=newIds.indexOf(k);if(j<0)continue;const g=legacy[k];
+    if(g.tl&&!ntl[j])ntl[j]=g.tl;if(g.ex&&!nex[j])nex[j]=g.ex;if(g.off)noff[j]=true;if(g.own)nmax=Math.max(nmax,j);delete legacy[k];}
+  let nt=newIds.indexOf(cur);if(nt<0||nt>nmax)nt=nmax;const L=ntl[nt]||[0,0,0];
+  Object.assign(st,{tl:ntl,ex:nex,spOff:noff,toolMax:nmax,tool:nt,spdLv:L[0]|0,yldLv:L[1]|0,spLv:L[2]|0});}
+{const OIDS=OTOOLS.map(t=>t.key),cOld=S.tids||OLD_IDS,oOld=S.otids||OIDS,same=(a,b)=>a.length===b.length&&a.every((k,i)=>k===b[i]);
+  const cs=S.outside?S.caveSt:S,os=S.outside?S:S.outSt;
+  if(!same(cOld,CAVE_IDS)||(os&&!same(oOld,OIDS))){
+    try{if(!localStorage.getItem("gem-mine-before-tools60"))localStorage.setItem("gem-mine-before-tools60",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
+    if(cs&&!same(cOld,CAVE_IDS))remapSide(cs,cOld,CAVE_IDS);
+    if(os&&!same(oOld,OIDS))remapSide(os,oOld,OIDS);}
+  S.tids=CAVE_IDS.slice();S.otids=OIDS.slice();}
 if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
   // first load with the outside tools: whatever tool state the outside had belonged to the cave list
   S.out=S.out||{};if(!S.out.ot){Object.assign(S,{tool:0,toolMax:0,tl:[],ex:[],spdLv:0,yldLv:0,spLv:0,spOff:[]});S.out.ot=1;}
