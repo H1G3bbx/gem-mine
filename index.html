@@ -256,7 +256,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   #fever{top:18%}
 }
 /* Narrow portrait: the top buttons fill the first row, so the money/HUD column starts under them (ひげ: money hid under 設定) */
-.mrow{display:flex;align-items:baseline;gap:8px}.mrow #gain{font-size:15px}.crow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.crow .chip{align-self:auto}
+.mrow{display:flex;align-items:baseline;gap:8px}#fg #gain{font-size:15px;white-space:nowrap}.crow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.crow .chip{align-self:auto}
 /* ひげ: the HUD took the whole top half on a phone -> smaller top buttons, tighter HUD, money+gain and tool+special share rows */
 @media (orientation:portrait) and (max-width:600px){
   .top-right{gap:6px}.top-right button{font-size:13px;padding:7px 10px;border-radius:10px}.top-right img{width:18px;height:18px}
@@ -274,10 +274,10 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div id="cross"></div>
   <div id="hard" hidden></div>
   <div class="hud">
-    <div class="mrow"><div id="money">0円</div><div id="gain"></div></div>
+    <div class="mrow"><div id="money">0円</div></div>
     <div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>0回/秒</span></div>
     <button id="spTog" type="button" class="chip" hidden></button>
-    <div id="fg">フィーバー<div class="bar"><div class="fill"></div></div></div>
+    <div id="fg">フィーバー<div class="bar"><div class="fill"></div></div><div id="gain"></div></div>
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
   <div id="fever" hidden></div>
@@ -1531,11 +1531,15 @@ const app=$("app"),joyEl=$("joy"),knob=$("knob");
 const modalOpen=()=>!$("welcome").hidden||!$("shop").hidden||!$("settings").hidden||!$("pol").hidden||!$("col").hidden;
 app.addEventListener("pointerdown",e=>{
   if(e.target.closest("button,input,.modal,#tool"))return;
-  if(e.pointerType!=="mouse"&&e.clientX<innerWidth*0.45&&joy.id===null){
+  if(e.pointerType!=="mouse"&&e.clientX<innerWidth*0.45){
     joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.dx=joy.dy=0;
     joyEl.style.left=e.clientX+"px";joyEl.style.top=e.clientY+"px";joyEl.hidden=false;knob.style.transform="";
-  }else if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;}
+  }else{look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;}
 });
+// ひげ: the view sometimes stopped turning. iOS can drop pointerup/cancel, leaving a finger "held" forever;
+// a new finger now always takes over, and lifting every finger clears both.
+addEventListener("touchend",e=>{if(e.touches.length===0){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;look.id=null;}},true);
+addEventListener("touchcancel",e=>{if(e.touches.length===0){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;look.id=null;}},true);
 app.addEventListener("pointermove",e=>{
   if(e.pointerId===joy.id){
     let dx=e.clientX-joy.ox,dy=e.clientY-joy.oy;const l=Math.hypot(dx,dy),m=50;
