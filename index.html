@@ -1811,7 +1811,7 @@ function oSinkNow(g,d,mu,opt,all){
     if(c>=0){const L=colH[c];for(let l=Math.max(0,L-n);l<L;l++)list.push({c,l});}
     else if(farSink(x,z,n,gain,mu)){far++;fx+=x;fz+=z;}}
   const at=list.length?hitCells(list,d,gain,mu,false):null;
-  if(!opt.keep){let p=opt.at||at;if(!p&&far){const fwx=fx/far-P.x,fwz=fz/far-P.z,l=Math.hypot(fwx,fwz)||1;p={x:P.x+fwx/l*3,y:1.2,z:P.z+fwz/l*3};}
+  if(!opt.keep){let p=opt.at||at;if(!p&&far){const x=fx/far,z=fz/far;p={x,y:colTop(x,z)+0.5,z};}   // ひげ: stones appear where the rock broke, even far up the slope
     if(p)oGain(gain,p);}
   if(at&&at.n>20)vib(Math.min(40,at.n/10));
   if((at&&at.n)||far)progPop();
@@ -1820,8 +1820,6 @@ function oSinkNow(g,d,mu,opt,all){
 // ひげ: stones falling out of the rock and getting sucked in is half the fun, so outside tools still drop real stones.
 // They pop out where the rock broke (a few piles per gem, spread a little) instead of being thrown at your face.
 function oGain(gain,p){
-  // rock broken far up the slope: its stones tumble down and land within reach of the pump
-  {const dx=p.x-P.x,dz=p.z-P.z,d=Math.hypot(dx,dz),R=Math.max(3,pickRadius()-1.5);if(d>R){const k=R/d,x=P.x+dx*k,z=P.z+dz*k;p={x,y:Math.max(p.y,colTop(x,z))+2,z};}}
   for(const k in gain){const t=+k,n=gain[k];if(n<=0)continue;const m=Math.min(3,n);
     for(let j=0;j<m;j++){const a=Math.random()*Math.PI*2,r=Math.random()*1.2;
       spawnStone(t,Math.floor(n/m)+(j<n%m?1:0),p.x+Math.cos(a)*r,Math.max(0.5,p.y)+0.3,p.z+Math.sin(a)*r,Math.cos(a)*1.5,3+Math.random()*2,Math.sin(a)*1.5,0.25);}}}
