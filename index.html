@@ -142,6 +142,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 @keyframes rvOut{to{transform:scale(.6);opacity:0}}
 @keyframes rvFade{from{opacity:0}}
 @keyframes rvFloat{50%{transform:translateY(-10px) scale(1.04)}}
+#rvClose{margin-top:18px;padding:10px 34px;font:700 16px var(--body);color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.45);border-radius:999px;animation:rvFade .5s both}
+/* ひげ: the rough stone of an ultra-rare gem holds on longer before it turns into the cut gem — the wait is part of the thrill */
+#reveal img.charge{animation:rvCharge 4.6s ease-in both}
+@keyframes rvCharge{0%{transform:scale(1);filter:drop-shadow(0 0 10px rgba(255,255,255,.4)) brightness(1)}
+ 40%{transform:scale(1.04) rotate(-1deg);filter:drop-shadow(0 0 22px rgba(255,255,255,.6)) brightness(1.15)}
+ 60%{transform:scale(1.07) rotate(1.5deg)}70%{transform:scale(1.08) rotate(-2deg)}80%{transform:scale(1.11) rotate(2.5deg)}
+ 88%{transform:scale(1.14) rotate(-3deg)}94%{transform:scale(1.17) rotate(3deg)}
+ 100%{transform:scale(1.22);filter:drop-shadow(0 0 60px #fff) brightness(1.9)}}
 @keyframes rvWhite{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 .cloud{font-size:13px;margin:4px 0 8px;color:var(--muted)}
 #welcome{z-index:25}#welcome .sheet{align-self:center;border-radius:18px;border:2px solid var(--gold)}#welcome input{font-size:16px}#wGo{font:700 15px var(--body);background:var(--gold);color:#1a1210;border:0;border-radius:10px;padding:10px}#wNew{font:700 14px var(--body);background:transparent;color:var(--muted);border:1px solid var(--bad);border-radius:10px;padding:10px}.cloud.on{color:#9ff3ff}
@@ -164,6 +172,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #despair #dA{font-family:var(--display);font-size:clamp(30px,10vw,56px);color:var(--gold);transition:color 1s,opacity 1s}
 #despair #dA.strike{text-decoration:line-through;color:#6a5f70;opacity:.7}
 #despair #dB{font-family:var(--display);font-size:clamp(22px,7vw,40px);color:#ff4d5e;text-shadow:0 0 18px rgba(255,60,80,.6);min-height:1.2em}
+#polBtn{transition:transform .15s,opacity .15s}#polBtn.mini{transform:scale(.5);opacity:.8}#polBtn.mini span{display:none}#polBtn.mini img{width:70%}
+#bag[hidden]{display:none}
 #spTog{pointer-events:auto;font:700 12px var(--body);cursor:pointer}
 #spTog.off{opacity:.55;text-decoration:line-through}
 #polBtn{right:calc(env(safe-area-inset-right,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:84px;height:84px;border:3px solid #9ff3ff;background:rgba(159,243,255,.18);box-shadow:0 0 20px rgba(159,243,255,.25)}
@@ -250,7 +260,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 /* ひげ: the HUD took the whole top half on a phone -> smaller top buttons, tighter HUD, money+gain and tool+special share rows */
 @media (orientation:portrait) and (max-width:600px){
   .top-right{gap:6px}.top-right button{font-size:13px;padding:7px 10px;border-radius:10px}.top-right img{width:18px;height:18px}
-  .hud{top:calc(env(safe-area-inset-top,0px) + 48px);gap:3px;max-width:calc(100vw - 24px)}
+  .hud{gap:3px;max-width:calc(100vw - 24px)}
   .mrow{max-width:calc(100vw - min(38vw,200px) - 40px)}
   #prog{top:calc(env(safe-area-inset-top,0px) + 50px)}
   #money{font-size:24px}#fg{font-size:11px}#fg .bar{width:70px}
@@ -265,9 +275,9 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div id="hard" hidden></div>
   <div class="hud">
     <div class="mrow"><div id="money">0円</div><div id="gain"></div></div>
+    <div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>0回/秒</span></div>
+    <button id="spTog" type="button" class="chip" hidden></button>
     <div id="fg">フィーバー<div class="bar"><div class="fill"></div></div></div>
-    <div class="crow"><div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>素手</span></div>
-    <button id="spTog" type="button" class="chip" hidden></button></div>
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
   <div id="fever" hidden></div>
@@ -279,7 +289,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   </div>
   <button id="polBtn" class="act" type="button" hidden><img src="assets/gem_diamond_cut.png" alt=""><span>磨く</span></button>
   <button id="getBtn" class="act" type="button" hidden><img id="getImg" src="" alt=""><span>入手</span></button>
-  <div id="reveal" hidden><div class="rays"></div><div class="rv"><img id="rvImg" src="" alt=""><b id="rvName"></b><i id="rvStars"></i><em id="rvBonus"></em></div></div>
+  <div id="reveal" hidden><div class="rays"></div><div class="rv"><img id="rvImg" src="" alt=""><b id="rvName"></b><i id="rvStars"></i><em id="rvBonus"></em><button id="rvClose" type="button" hidden>閉じる</button></div></div>
   <button id="throwBtn" class="act" type="button" hidden><img src="assets/icon_deposit.png" alt=""><span>投げる</span></button>
   <button id="digBtn" class="act" type="button"><img src="assets/icon_mine.png" alt=""><span>掘る</span></button>
   <div id="joy" hidden><div id="knob"></div></div>
@@ -738,7 +748,9 @@ if(Array.isArray(S.colBk)&&S.colBk.length===GEMS.length&&Array.isArray(S.col)&&S
   const sum=a=>a.slice(0,100).reduce((x,y)=>x+(+y||0),0),bk=S.colBk;
   S.col=sum(S.col)<sum(bk)*0.5?bk.map((n,t)=>n+(+S.col[t]||0)):padG(S.col).map((n,t)=>t>=100?bk[t]:n);}
 S.bag=padG(S.bag);S.col=padG(S.col);if(Array.isArray(S.found))S.found=padG(S.found);
-const MYTH=t=>t>=90&&t<100,OUTG=t=>t>=100,OTOP=t=>t>=170;   // cave mythic / outside-only / outside top 30
+const MYTH=t=>t>=90&&t<100,OUTG=t=>t>=100,OTOP=t=>t>=170;
+// ひげ: the outside gems are not shown at all until you have been outside
+const outOpen=()=>!!S.outside||!!(S.out&&S.out.ng),gemSeen=t=>t<100||outOpen();   // cave mythic / outside-only / outside top 30
 // Collection bonus: every cut gem type on the shelf boosts one stat. Rarer gems boost far more (x1.3 per tier),
 // and more copies of the same gem add a little more (+25% of its bonus per doubling).
 const COL_KIND=t=>MYTH(t)||OTOP(t)?"all":["yld","spd","sale"][t%3];
@@ -1589,15 +1601,17 @@ function hud(){
   guide();
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
   setText(bagTx,bagDef().direct?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
-  bagEl.classList.toggle("full",bagTotal()>=capacity());
+  bagEl.classList.toggle("full",bagTotal()>=capacity());bagEl.hidden=!!bagDef().direct;
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
   throwBtn.hidden=bagDef().direct||bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
+  // ひげ: 磨く stays folded into a small button unless you're at the polishing machine or just tapped it open
+  if(polOpen&&performance.now()-polOpen>5000)polOpen=0;polBtn.classList.toggle("mini",!nearFM()&&!polOpen);
   polBtn.classList.toggle("slot",!!bagDef().direct);polBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
-  setText(toolTx,`${TOOLS[S.tool].name} ${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
+  setText(toolTx,`${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
   if(O&&S.out)S.out.pct=pct;
@@ -1659,7 +1673,7 @@ function renderShop(){
       if(!S.col[t])return;
       const lv=exLv(S.tool,t),c=exCost(t,lv),have=S.col[t]-1,full=exFull(t);
       h+=`<button type="button" class="gtile" data-up="ex${t}" ${have<c||full?"disabled":""}><img src="assets/gem_${g.key}_cut.png" alt=""><i>${k}${pcT(exPer(t))}</i>${lv?`<u>Lv${lv}</u>`:""}<em>${full?"MAX":fmt(have)+"/"+fmt(c)}</em></button>`;});
-    {const un=GEMS.length-S.col.filter(n=>n>0).length;if(un)h+=`<div class="gtile no"><img src="assets/gem_quartz_cut.png" alt=""><i>？×${un}</i></div>`;}
+    {const un=GEMS.filter((_,t)=>gemSeen(t)&&!S.col[t]).length;if(un)h+=`<div class="gtile no"><img src="assets/gem_quartz_cut.png" alt=""><i>？×${un}</i></div>`;}
     h+=`</div>`;
   }
   if(shopTab==="etc"){
@@ -1774,11 +1788,11 @@ $("ngBtn").addEventListener("click",async e=>{
 const colBtn=$("colBtn");
 function renderCol(){
   const got=S.col.filter(n=>n>0).length;
-  $("colHead").textContent=`${got} / ${GEMS.length} 種類`;
+  $("colHead").textContent=`${got} / ${GEMS.filter((_,t)=>gemSeen(t)).length} 種類`;
   const pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
   $("colSum").innerHTML=`今の恩恵：獲得量 <b>×${colMul.yld.toFixed(2)}</b>　掘る速さ <b>×${colMul.spd.toFixed(2)}</b>　売値 <b>×${colMul.sale.toFixed(2)}</b>`;
   // ひげ: rank bands fold open/closed (tap a band's title), plus open-all / close-all. Which bands are closed is kept in S.colShut.
-  const sh=S.colShut||(S.colShut={}),bands=[...new Set(GEMS.map((_,t)=>GRP(t)))];
+  const sh=S.colShut||(S.colShut={}),bands=[...new Set(GEMS.map((_,t)=>GRP(t)))].filter(r=>r<10||outOpen());
   // ひげ: by default a band you haven't completed stays open and a completed band folds away. Tapping a band overrides that.
   let h=`<div class="colall"><button type="button" data-cg="auto">未取得だけ</button><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
   for(const r of bands){const ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),own=ts.filter(t=>S.col[t]>0).length,shut=r in sh?!!sh[r]:own===ts.length;
@@ -2323,7 +2337,7 @@ function blockedForPlayer(x,z){
   return false;
 }
 let colT=0,flashT=0;
-const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
+let polOpen=0;const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
 // bag: tap a gem = polish every stone of it in the bag. no bag (direct collection): tap = toggle "polish instead of selling"
 const polOwn=()=>GEMS.map((_,t)=>t).filter(t=>S.col[t]||(S.pmark&&S.pmark[t]));
 const polGroup=k=>polOwn().filter(t=>k[0]==="r"?GRP(t)===+k.slice(1):EX_KIND(t)===k);
@@ -2346,7 +2360,7 @@ $("pols").addEventListener("click",e=>{
   if(bagDef().direct){S.pmark=S.pmark||[];S.pmark[t]=!S.pmark[t];}
   else if(S.bag[t]>0){const n=S.bag[t];S.bag[t]=0;collect(t,n);}
   save();renderPol();hud();});
-polBtn.addEventListener("click",()=>{renderPol();openModal("pol");});
+polBtn.addEventListener("click",()=>{if(polBtn.classList.contains("mini")){polOpen=performance.now();polBtn.classList.remove("mini");return;}polOpen=0;renderPol();openModal("pol");});
 // first time a gem type is found: it pops up with its look, rarity and what it boosts. Short for most; long only for the rarest.
 const revealQ=[];let revealOn=false;
 const GRP=t=>t<100?Math.floor(t/10):t<120?10:t<150?11:t<170?12:13;   // 外の山: 原石 / 鉱石 / 宝石 / 最上位
@@ -2372,11 +2386,17 @@ function nextReveal(){
   rvShow("assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png");$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
   $("rvBonus").textContent=`${COL_NAME[k]} ${pc(colPowAt(t,1))}`+(ek!==k?`　強化：${EX_NAME[ek]}`:"");
   const rv=el.querySelector(".rv");rv.style.animation="none";void rv.offsetWidth;rv.style.animation="";
-  let dur=2300;
-  if(big){dur=myth?8000:4200;try{navigator.vibrate&&navigator.vibrate(myth?[80,60,80,60,300]:[40,40,120]);}catch(_){}}
-  if(myth){el._m=setTimeout(()=>{el._m=0;const w=document.createElement("div");w.className="whiteout";el.appendChild(w);rvShow("assets/gem_"+g.key+"_cut.png");shake=1;},1500);}
+  let dur=2300;const img=$("rvImg"),cb=$("rvClose");img.classList.remove("charge");cb.hidden=true;
+  if(big){try{navigator.vibrate&&navigator.vibrate(myth?[80,60,80,60,300]:[40,40,120]);}catch(_){}}
+  // ひげ: big gem reveals close only with the 閉じる button (no auto close, no tap-anywhere)
+  const CHARGE=4600;
+  if(myth){void img.offsetWidth;img.classList.add("charge");
+    el._m=setTimeout(()=>{el._m=0;img.classList.remove("charge");const w=document.createElement("div");w.className="whiteout";el.appendChild(w);rvShow("assets/gem_"+g.key+"_cut.png");shake=1;
+      try{navigator.vibrate&&navigator.vibrate([200,80,400]);}catch(_){}
+      el._m=setTimeout(()=>{el._m=0;cb.hidden=false;},1200);},CHARGE);}
+  else if(big||stay)el._m=setTimeout(()=>{el._m=0;cb.hidden=false;},600);
   const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}if(el._m){clearTimeout(el._m);el._m=0;}el.onclick=null;if(revealQ.length){nextReveal();return;}el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
-  if(!stay)el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>500)close();}:null;const t0=performance.now();
+  if(!big&&!stay)el._t=setTimeout(close,dur);el.onclick=null;cb.onclick=e=>{e.stopPropagation();cb.hidden=true;img.classList.remove("charge");close();};
 }
 function collect(t,n){
   if(t>=100&&!oOwn[t-100]){oOwn[t-100]=1;oCn=0;if(O){for(let q=0;q<N;q++)if(ctype[q]===t)hpMax[q]=hp[q]=cellHp(t,grade[q]);oPend=oPend.filter(o=>o.t!==t);}}
