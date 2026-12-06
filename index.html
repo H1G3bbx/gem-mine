@@ -164,6 +164,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #polBtn.slot{right:calc(env(safe-area-inset-right,0px) + 132px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);width:88px;height:88px}
 #polBtn.slot.solo{right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:96px;height:96px}
 .gtile.mk{border:2px solid #9ff3ff}
+body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.intro #cross,body.intro .act{visibility:hidden}
+.pks{grid-column:1/-1;display:flex;gap:6px}
+.pk{flex:1;font:700 13px var(--body);color:var(--fg);background:#211a29;border:1px solid #2f2639;border-radius:10px;padding:8px 4px}
+.pk.on{border:2px solid #9ff3ff;color:#9ff3ff}
+.pk.pr{grid-column:1/-1;text-align:left;padding:5px 10px;color:var(--gold);margin-top:4px}
+.pk.pr.on{color:#9ff3ff}
 .gtile.mk::after{content:"✓";position:absolute;top:2px;right:6px;color:#9ff3ff;font-size:14px}
 .shead{position:sticky;top:-16px;z-index:3;background:#17121d;margin:-16px -16px 0;padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px;border-radius:18px 18px 0 0}
 .sheet>h2{position:sticky;top:-16px;z-index:3;background:#17121d;margin:-16px -16px 0;padding:16px 16px 8px;border-radius:18px 18px 0 0}
@@ -577,7 +583,7 @@ const BAGS=[
 ];
 const bagDef=()=>BAGS[S.bagT];
 const pickRadius=()=>bagDef().r*(bagDef().direct?1+0.1*S.bagLv:1);
-const SHOE_MAX=10;
+let SHOE_MAX=10;   // outside: 25 (ひげ: faster outside, but never so fast it can't be steered)
 const MPOL_COST=2e4;   // portable facet machine: polish from anywhere
 // ひげ: スリーポイントシュート, one-time buy. Aim above the top of the rock between you and the machine while throwing
 // from afar and the load flies in a high arc that clears it. No passing through rock: it still bounces if it hits.
@@ -665,7 +671,7 @@ const capOf=(t,lv)=>BAGS[t].c===Infinity?Infinity:Math.floor(BAGS[t].c*(1+0.2*lv
 const capacity=()=>capOf(S.bagT,S.bagLv);
 const RATE_MAX=20;
 const rateMult=lv=>1+0.1*lv;                 // max x3 (ひげ: the old uncapped rate was too strong)
-const speedOf=lv=>4.5+0.3*lv;                // max 7.5 m/s
+const speedOf=lv=>lv<=10?4.5+0.3*lv:7.5+0.5*(lv-10);   // cave max 7.5 m/s; outside up to Lv25 = 15 m/s
 const lvCost=(c0,lv)=>Math.floor(c0*Math.pow(1.45,lv));
 const cost={
   spd:()=>lvCost(TOOLS[S.tool].c[0],S.spdLv),
@@ -695,7 +701,20 @@ function fmt(n){
 // 外の山 (ひげ, after 777億): an open-air mountain 1000x the cave one's volume (10x each way: ~410m wide, 200m tall).
 // Only a window of 88x88 columns around the player is real cells (the same engine as the cave); the rest is a
 // height map drawn as one terrain mesh. The save keeps only how many cells each column has lost.
-const O=!!S.outside;document.body.classList.toggle("out",O);
+const O=!!S.outside;document.body.classList.toggle("out",O);if(O)SHOE_MAX=25;
+// ひげ: going outside starts the tools over. Kept (losing them would only hurt): collected gems, 図鑑, 奥義, shoes,
+// exchange rate, one-time buys, settings, the ore count. Reset (keeping them would kill the fun): dig tools and their
+// levels and gem extras, money, the bag (everyone gets ポンプ直結 from the start).
+// ひげ: the cave and the outside each keep their own strength. Going through the door swaps these sets.
+const SIDE_KEYS=["toolMax","tl","ex","tool","spdLv","yldLv","spLv","money","bag","bagT","bagLv","shoeLv","feverG","spOff"];
+const sidePick=()=>JSON.parse(JSON.stringify(SIDE_KEYS.reduce((o,k)=>(o[k]=S[k],o),{})));
+function outReset(){
+  try{localStorage.setItem("gem-mine-before-out",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
+  S.caveSt=sidePick();   // the cave's strength, given back when you go inside again
+  Object.assign(S,{toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
+  S.out=S.out||{};S.out.ng=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
+}
+if(O&&!(S.out&&S.out.ng))outReset();   // saves that were already outside before this rule
 const CS=0.5, NX=88, NZ=88, NY=42;let X0=-22, Z0=-22;      // grid covers x,z -22..22 and y 0..21 (v19.9: was 48x48x22)
 const CAVE_R=O?700:36, CAVE_H=O?60:28, H=CAVE_H;
 const NC=NX*NZ, N=NC*NY;
@@ -711,7 +730,7 @@ function stageOf(g){let i=0;while(i<49&&STAGE_GEN[i+1]<=g)i++;const a=STAGE_GEN[
 // ceiling. Each new mountain (generation g) is denser: one cell counts as 1.6^g ore (and drops that many times more
 // stones), is a bit harder, and holds rarer gems. ~33 mountains in all.
 const GOAL1=77700000000,GOAL2=8.88e22;   // 777億 ... then the despair: 888垓
-let GOAL=S.oreDug>=GOAL1&&S.goal2?GOAL2:GOAL1;
+let GOAL=GOAL1;
 const cgen=new Uint16Array(N);
 const genWorth=g=>g<WORTH.g1?Math.pow(WORTH.b1,g):Math.pow(WORTH.b1,WORTH.g1)*Math.pow(WORTH.b2,g-WORTH.g1);   // ore one cell counts for
 let GEN=S.gen||0,TOTAL=0,cellsNow=0;
@@ -737,7 +756,7 @@ function outShape(x,z){   // original height (m) of the outside mountain
 function outInit(){
   H0=new Uint16Array(GW*GW);gN=new Uint16Array(GW*GW);
   for(let k=0;k<GW;k++)for(let i=0;i<GW;i++){const h=Math.round(outShape(GX0+(i+.5)*CS,GZ0+(k+.5)*CS)/CS);H0[i+GW*k]=h;outTot+=h;}
-  S.out=S.out||{};OG0=S.out.g0=Math.max(21,S.out.g0||GEN);   // 777億 is reached around the 21st mountain
+  S.out=S.out||{};
   if(typeof S.out.d==="string"&&S.out.d){try{const b=atob(S.out.d);let g=0;
     for(let p=0;p+3<b.length&&g<GW*GW;p+=4){const v=b.charCodeAt(p)|(b.charCodeAt(p+1)<<8),n=b.charCodeAt(p+2)|(b.charCodeAt(p+3)<<8);
       for(let j=0;j<n&&g<GW*GW;j++,g++)if(v!==0xFFFF){gN[g]=Math.max(0,H0[g]-v);outDug+=gN[g];}}}catch(e){gN.fill(0);outDug=0;}}
@@ -752,7 +771,7 @@ function packOut(){const a=[];let v=-1,n=0;
 // a cell of the outside mountain, from its column and original layer. Deeper inside = later rock: harder, richer, rarer gems.
 function setCellO(q,gc,L){
   const gi=gc%GW,gk=(gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS,dm=Math.max(0,(H0[gc]-L)*CS),dIn=Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z));
-  const d=Math.min(dIn,dm),g=Math.min(466,Math.floor(OG0+(466-OG0)*Math.pow(Math.min(1,d/170),1.5))),st=stageOf(g);
+  const d=Math.min(dIn,dm),g=Math.min(466,Math.floor(466*Math.pow(Math.min(1,d/180),2))),st=stageOf(g);
   let r=(Math.imul(gc+1,0x9E3779B1)^Math.imul(L+11,0x85EBCA77))>>>0;
   const rnd=()=>{r=(r+0x6D2B79F5)>>>0;let t=Math.imul(r^(r>>>15),1|r);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
   const gr=Math.min(49,Math.floor(st)+(dm>3?1:0));
@@ -783,7 +802,13 @@ function winShift(nwi,nwk){
   dropY.fill(0);
   for(let c=0;c<NC;c++)showColumn(c);
 }
+// the cave you came out of, seen from outside: a hill right behind the start, tiny next to the outside mountain (ひげ: 絶望感)
+const CAVE_OUT={x:0,z:72,r:40,h:30,mz:30.4};
+let introT=-1,introLbl=null,mouthGo=false;
 function outFollow(){
+  if(!mouthGo&&Math.hypot(P.x-CAVE_OUT.x,P.z-CAVE_OUT.mz)<1.8){mouthGo=true;   // walk back into the cave mouth = go back inside
+    const w=document.createElement("div");w.style.cssText="position:fixed;inset:0;background:#000;opacity:0;transition:opacity .8s;z-index:99;pointer-events:none";document.body.appendChild(w);
+    requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,850);}
   const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
   if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
   meshFlush();
@@ -810,13 +835,49 @@ function outScene(){
   tGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);tGeo.computeVertexNormals();
   const tm=new THREE.Mesh(tGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)}));tm.frustumCulled=false;scene.add(tm);
   const sun=new THREE.DirectionalLight(0xfff2dc,2.2);sun.position.set(-120,260,160);scene.add(sun);
+  // the cave hill with its mouth facing the mountain
+  const C=CAVE_OUT,rock=new THREE.MeshStandardMaterial({color:0x8e7a6a,roughness:1,map:tex("tex_rock_brown.jpg",8,4)});
+  const hg=new THREE.SphereGeometry(C.r,72,20,0,Math.PI*2,0,Math.PI/2);
+  {const q=hg.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i),f=y>1?1+0.03*Math.sin(x*0.3+z*0.2)+0.02*Math.cos(z*0.5-x*0.4)+0.015*Math.sin(y*0.8):1;q.setXYZ(i,x*f,y*C.h/C.r*f,z*f);}hg.computeVertexNormals();}
+  const hill=new THREE.Mesh(hg,rock);hill.position.set(C.x,0,C.z);scene.add(hill);
+  const wood=new THREE.MeshStandardMaterial({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)}),W=5.6,Hh=7;
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(C.x+x,y,z);scene.add(m);return m;};
+  add(new THREE.PlaneGeometry(W,Hh),new THREE.MeshBasicMaterial({color:0x140e0c}),0,Hh/2,C.mz+0.3).rotation.y=Math.PI;
+  add(new THREE.BoxGeometry(.4,Hh,.4),wood,-W/2-.1,Hh/2,C.mz);add(new THREE.BoxGeometry(.4,Hh,.4),wood,W/2+.1,Hh/2,C.mz);add(new THREE.BoxGeometry(W+.8,.4,.4),wood,0,Hh+.1,C.mz);
+  add(new THREE.BoxGeometry(2.4,Hh+2,3),rock,-(W/2+1.3),(Hh+2)/2,C.mz+1.2);add(new THREE.BoxGeometry(2.4,Hh+2,3),rock,W/2+1.3,(Hh+2)/2,C.mz+1.2);add(new THREE.BoxGeometry(W+5,2.4,3),rock,0,Hh+1.2,C.mz+1.2);
+  const lg=new THREE.IcosahedronGeometry(1.2,0);for(let q=0;q<16;q++){const side=q%2?1:-1,a=Math.sin(q*12.9898)*43758.5453,h=a-Math.floor(a);
+    const m=add(lg,rock,q<10?side*(W/2+1+h*1.6):(q-12.5)*2.2,q<10?h*(Hh+1):Hh+1.8+h,C.mz+0.6+h*0.6);m.rotation.set(h*6,q,h*3);const f=0.7+h*0.8;m.scale.set(f,f,f);}
+  if(!S.out||!S.out.intro)introT=0;
 }
+// first time out: look up at the mountain, then the camera flies out to show the cave hill next to it, then back
+const IK=[[0,[0,1.6,27.5],[0,140,-178]],[2.8,[0,1.6,27.5],[0,140,-178]],[8.5,[450,72,-140],[0,60,-140]],[11.5,[450,72,-140],[0,60,-140]],[13.3,[0,1.6,27.5],[0,2,17.5]]];
+const introA=new THREE.Vector3(),introB=new THREE.Vector3(),introV=new THREE.Vector3();
+function introCam(dt){
+  introT+=Math.max(0,Math.min(0.1,dt));document.body.classList.add("intro");scene.fog.near=900;scene.fog.far=2600;let i=0;while(i<IK.length-2&&introT>IK[i+1][0])i++;
+  const a=IK[i],b=IK[i+1],k0=Math.min(1,Math.max(0,(introT-a[0])/(b[0]-a[0]))),k=k0*k0*(3-2*k0);
+  introA.fromArray(a[1]).lerp(introB.fromArray(b[1]),k);camera.position.copy(introA);
+  introA.fromArray(a[2]).lerp(introB.fromArray(b[2]),k);camera.lookAt(introA);
+  if(!introLbl){introLbl=document.createElement("div");introLbl.textContent="さっきまでいた洞窟";
+    introLbl.style.cssText="position:fixed;transform:translate(-50%,-100%);font:700 15px var(--body);color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:15;white-space:nowrap;transition:opacity .4s;opacity:0";
+    document.body.appendChild(introLbl);}
+  introV.set(CAVE_OUT.x,CAVE_OUT.h+6,CAVE_OUT.z).project(camera);
+  introLbl.style.left=((introV.x+1)/2*innerWidth)+"px";introLbl.style.top=((1-introV.y)/2*innerHeight)+"px";
+  introLbl.style.opacity=introT>7.8&&introT<11.8?"1":"0";introLbl.textContent=introT>7.8?"↓ さっきまでいた洞窟":"";
+  if(introT>=IK[IK.length-1][0]){introT=-1;document.body.classList.remove("intro");scene.fog.near=140;scene.fog.far=1300;introLbl.remove();introLbl=null;S.out.intro=1;save();}
+}
+addEventListener("pointerdown",()=>{if(introT>=0&&introT<11.5)introT=11.5;});
 // unlocked at 777億: go out (or back to the cave). Both mountains stay as they were.
-function goOutside(){
+async function goOutside(){
   if(S.oreDug<GOAL1&&!O)return;
-  save();S.outside=!O;if(!S.out)S.out={g0:GEN,d:""};S.savedAt=Date.now();
+  save();
+  if(!O&&!(S.out&&S.out.ng)){   // first time out: keep the whole run before it, also in the cloud under its own code
+    if(fb){const code=newCode();try{await Promise.race([fbStore(code.replace(/-/g,"")).put(localStorage.getItem(SAVE_KEY)||JSON.stringify(S)),new Promise((_,j)=>setTimeout(j,6000))]);S.outBak={code,at:Date.now()};}catch(_){}}
+    outReset();}
+  else if(!O){S.caveSt=sidePick();if(S.outSt)Object.assign(S,S.outSt);}   // in → out: keep the cave set, take the outside set
+  else{S.outSt=sidePick();if(S.caveSt)Object.assign(S,S.caveSt);}       // out → in: the other way round
+  S.outside=!O;if(!S.out)S.out={d:""};if(!O)S.savedAt=Math.max(S.savedAt||0,Date.now());
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
-  resetArmed="done";location.reload();
+  resetArmed="done";if(fb)await Promise.race([cloudPush(true),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});location.reload();
 }
 function setCell(q,l,hs,rr,g,rnd){
   const y=(l+.5)*CS,dm=Math.max(0,Math.min(hs-y,(1-rr)*mtR(g)*0.6)),st=stageOf(g);   // metres below the surface (roughly)
@@ -1311,11 +1372,10 @@ function guide(){
 }
 // 777億 reached: a short silent moment, then the counter rolls up to the real number
 function despair(){
-  if(S.goal2)return;S.goal2=true;GOAL=GOAL2;save();
+  if(S.goal2)return;S.goal2=true;save();
   const el=$("despair");el.hidden=false;
-  const a=$("dA"),b=$("dB");a.textContent="777億個";b.textContent="";
-  setTimeout(()=>{a.classList.add("strike");},1400);
-  setTimeout(()=>{const t0=performance.now();(function roll(){const k=Math.min(1,(performance.now()-t0)/2200);b.textContent="残り "+fmt(k<1?Math.pow(10,10.9+k*12):GOAL2-S.oreDug)+"個";if(k<1)requestAnimationFrame(roll);})();},2400);
+  const a=$("dA"),b=$("dB");a.textContent="777億個 削り切った";b.textContent="";
+  setTimeout(()=>{b.textContent="ゴゴゴゴゴ……";shake=0.6;},2600);
   try{navigator.vibrate&&navigator.vibrate([200,100,400]);}catch(_){}
   el.onclick=()=>{el.hidden=true;};setTimeout(()=>{el.hidden=true;},9000);
 }
@@ -1338,10 +1398,11 @@ function hud(){
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
   setText(toolTx,`${TOOLS[S.tool].name} ${hzF(toolHz())}回/秒 ×${fmt(toolYld())}`+(S.tool===0&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));
-  const done=S.oreDug>=GOAL,pct=done?100:O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100);
+  const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
-  setText(progEl.firstChild,done?"888垓個 削り切った……":O?`外の山 ${pct===0?"0":pct<0.01?pct.toPrecision(2):pct<10?pct.toFixed(2):pct.toFixed(1)}% 削った`:`${GEN+1}つ目の山`);setText(goalTx,done?"":`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
-  if(GOAL===GOAL1&&S.oreDug>=GOAL1)despair();
+  if(O&&S.out)S.out.pct=pct;
+  setText(progEl.firstChild,O?`外の山 ${ps(pct)}% 削った`:`${GEN+1}つ目の山`);setText(goalTx,O?"":past?`外の山 ${ps(op)}% 削った`:`ゴールまで あと${fmt(GOAL-S.oreDug)}個`);
+  if(!O&&!S.goal2&&S.oreDug>=GOAL1)despair();
   colBtn.classList.toggle("ready",colNew);
   progEl.querySelector(".fill").style.width=pct+"%";
   shopBtn.classList.toggle("ready",anyAffordable());
@@ -1491,9 +1552,9 @@ $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("set
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
 // The run before is kept whole: in localStorage (gem-mine-before-ng) and, when cloud save is on, under a new 引き継ぎコード.
 let ngArmed=false;
-function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=!ok;
+function syncNG(){const ok=S.oreDug>=GOAL1;$("ngBox").hidden=!ok&&S.loop<=1&&!O;$("outBtn").hidden=!O;$("outBtn").textContent=O?"洞窟の山へ戻る":"外の山へ出る";$("ngBtn").hidden=true;
   $("ngInfo").textContent=S.loop>1?`いま ${S.loop}周目（売値×${fmt(loopMul())}）`:"";
-  const b=(S.ngBak||[]).slice(-1)[0];$("ngBak").textContent=b?`${b.loop}周目のセーブ：コード ${b.code}（引き継ぐに入れると戻れる）`:"";}
+  const b=(S.ngBak||[]).slice(-1)[0];$("ngBak").textContent=(b?`${b.loop}周目のセーブ：コード ${b.code}（引き継ぐに入れると戻れる）`:"")+(S.outBak?`${b?"\n":""}外に出る前のセーブ：コード ${S.outBak.code}`:"");}
 $("ngBtn").addEventListener("click",async e=>{
   if(S.oreDug<GOAL1)return;
   if(!ngArmed){ngArmed=true;e.target.textContent=`もう一度押すと ${S.loop+1}周目へ（売値×${fmt(loopMul()*2)}）`;setTimeout(()=>{ngArmed=false;e.target.textContent="強くてニューゲーム（2回押す）";},4000);return;}
@@ -1881,6 +1942,7 @@ function doorUpd(dt){
 function blockedForPlayer(x,z){
   const rr=0.55;
   if(Math.hypot(x,z)>CAVE_R-2&&!(doorK>=1&&Math.hypot(x-DOOR.x,z-DOOR.z)<3))return true;
+  if(O&&Math.hypot(x-CAVE_OUT.x,z-CAVE_OUT.z)<CAVE_OUT.r+0.6)return true;
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const c=colAt(x+a*rr*.8,z+b*rr*.8);if(c>=0&&colH[c]>=2)return true;}
   const mx=x-M.x,mz=z-M.z;if(Math.hypot(mx,mz)<M.half*1.3+rr)return true;
   if(Math.hypot(x-FM.x,z-FM.z)<0.9+rr)return true;
@@ -1889,8 +1951,14 @@ function blockedForPlayer(x,z){
 let colT=0,flashT=0;
 const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
 // bag: tap a gem = polish every stone of it in the bag. no bag (direct collection): tap = toggle "polish instead of selling"
+const polOwn=()=>GEMS.map((_,t)=>t).filter(t=>S.col[t]||(S.pmark&&S.pmark[t]));
+const polGroup=k=>polOwn().filter(t=>k[0]==="r"?Math.floor(t/10)===+k.slice(1):EX_KIND(t)===k);
 function renderPol(){
-  const direct=bagDef().direct;
+  const direct=bagDef().direct,mk=t=>S.pmark&&S.pmark[t],allOn=k=>{const g=polGroup(k);return g.length&&g.every(mk);};
+  if(direct){let h=`<div class="pks">`+["yld","spd","dmg"].filter(k=>polGroup(k).length).map(k=>`<button type="button" class="pk${allOn(k)?" on":""}" data-pk="${k}">${EX_NAME[k]==="掘る速さ"?"速さ":EX_NAME[k]}</button>`).join("")+`</div>`;
+    for(let r=0;r<10;r++){const g=polGroup("r"+r);if(!g.length)continue;
+      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${stars(r*10)}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
+    $("pols").innerHTML=h||`<p class="exnote">—</p>`;return;}
   $("pols").innerHTML=GEMS.map((g,t)=>{
     if(direct){if(!S.col[t]&&!(S.pmark&&S.pmark[t]))return "";const on=S.pmark&&S.pmark[t];
       return `<button type="button" class="gtile${on?" mk":""}" data-pol="${t}"><img src="assets/gem_${g.key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`;}
@@ -1898,7 +1966,9 @@ function renderPol(){
     return `<button type="button" class="gtile" data-pol="${t}"><img src="assets/gem_${g.key}_rough.png" alt=""><em>${fmt(n)}</em></button>`;
   }).join("")||`<p class="exnote">—</p>`;
 }
-$("pols").addEventListener("click",e=>{const b=e.target.closest("[data-pol]");if(!b)return;const t=+b.dataset.pol;
+$("pols").addEventListener("click",e=>{
+  const k=e.target.closest("[data-pk]");if(k){const g=polGroup(k.dataset.pk),on=!g.every(t=>S.pmark&&S.pmark[t]);S.pmark=S.pmark||[];g.forEach(t=>{S.pmark[t]=on;});save();renderPol();return;}
+  const b=e.target.closest("[data-pol]");if(!b)return;const t=+b.dataset.pol;
   if(bagDef().direct){S.pmark=S.pmark||[];S.pmark[t]=!S.pmark[t];}
   else if(S.bag[t]>0){const n=S.bag[t];S.bag[t]=0;collect(t,n);}
   save();renderPol();hud();});
@@ -1950,6 +2020,7 @@ getBtn.addEventListener("click",()=>{const m=mythHere;if(!m||m.l>=colH[m.c]||cty
   cellPos(idx(m.c,m.l),tmpV);burst(tmpV.x,tmpV.y,tmpV.z,80,3);flash(tmpV.x,tmpV.y,tmpV.z,4,GEMS[m.t].color,1.2);
   removeBatch(new Map([[m.c,[m.l]]]));collect(m.t,1);mythHere=null;getBtn.hidden=true;mythT=0;save();});
 function step(dt){
+  if(introT>=0){introCam(dt);return;}
   let mx=joy.dx,mz=joy.dy;
   if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;
   if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
