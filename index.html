@@ -452,7 +452,108 @@ const GEMS=[
   {name:"世界樹の琥珀",key:"worldamber",color:0xf2a607,value:0,art:true,fx:3},
   {name:"原初の光",key:"primordial",color:0xb2a5be,value:0,art:true,fx:3,shift:"rainbow"},
   {name:"永遠石",key:"eternity",color:0xec9c06,value:0,art:true,fx:3},
-  {name:"宇宙の卵",key:"cosmicegg",color:0x5d40bd,value:0,art:true,fx:3,shift:"rainbow"}
+  {name:"宇宙の卵",key:"cosmicegg",color:0x5d40bd,value:0,art:true,fx:3,shift:"rainbow"},
+  // 外の山だけで出る100種 (ひげ, 2026-12-06): 実在の高価な鉱物。o:1 = ふつう70種 (原石20・鉱石30・宝石20), o:2 = 最上位30種 (最後がチャウトゥアイト)
+  {name:"ラリマー",key:"larimar",color:0x52b5d6,value:0,art:true,fx:1,o:1},
+  {name:"スギライト",key:"sugilite",color:0x73138d,value:0,art:true,fx:1,o:1},
+  {name:"チャロアイト",key:"charoite",color:0x8c5dbc,value:0,art:true,fx:1,o:1},
+  {name:"モーシシ",key:"mawsitsit",color:0x18821c,value:0,art:true,fx:1,o:1},
+  {name:"セラフィナイト",key:"seraphinite",color:0x466950,value:0,art:true,fx:1,o:1},
+  {name:"ユーディアライト",key:"eudialyte",color:0x93285b,value:0,art:true,fx:1,o:1},
+  {name:"アストロフィライト",key:"astrophyllite",color:0x865222,value:0,art:true,fx:1,o:1},
+  {name:"ピーターサイト",key:"pietersite",color:0x665e4b,value:0,art:true,fx:1,o:1},
+  {name:"ガスペイト",key:"gaspeite",color:0x76ba11,value:0,art:true,fx:1,o:1},
+  {name:"スティヒタイト",key:"stichtite",color:0xaa3b85,value:0,art:true,fx:1,o:1},
+  {name:"ティファニーストーン",key:"tiffanystone",color:0x8e6c86,value:0,art:true,fx:1,o:1},
+  {name:"フルグライト",key:"fulgurite",color:0x867468,value:0,art:true,fx:1,o:1},
+  {name:"テクタイト",key:"tektite",color:0x343336,value:0,art:true,fx:1,o:1},
+  {name:"リビアングラス",key:"libyanglass",color:0xc9ae6b,value:0,art:true,fx:1,o:1},
+  {name:"モルダバイト",key:"moldavite",color:0x4a620d,value:0,art:true,fx:1,o:1},
+  {name:"ギベオン隕石",key:"gibeon",color:0xa9a2a3,value:0,art:true,fx:1,o:1},
+  {name:"アンモライト化石",key:"ammonite",color:0x8d5426,value:0,art:true,fx:1,o:1},
+  {name:"赤銅鉱",key:"cuprite",color:0x791e32,value:0,art:true,fx:1,o:1},
+  {name:"菱亜鉛鉱",key:"smithsonite",color:0x63b8b2,value:0,art:true,fx:1,o:1},
+  {name:"異極鉱",key:"hemimorphite",color:0x58b6e6,value:0,art:true,fx:1,o:1},
+  {name:"緑鉛鉱",key:"pyromorphite",color:0x589a0c,value:0,art:true,fx:1,o:1},
+  {name:"藍銅鉱",key:"azurite",color:0x0c4284,value:0,art:true,fx:1,o:1},
+  {name:"褐鉛鉱",key:"vanadinite",color:0xb92a1b,value:0,art:true,fx:1,o:1},
+  {name:"モリブデン鉛鉱",key:"wulfenite",color:0xda5e09,value:0,art:true,fx:1,o:1},
+  {name:"紅鉛鉱",key:"crocoite",color:0xd33417,value:0,art:true,fx:1,o:1},
+  {name:"コバルト華",key:"erythrite",color:0xaf3575,value:0,art:true,fx:1,o:1},
+  {name:"輝水鉛鉱",key:"molybdenite",color:0x7e8aaa,value:0,art:true,fx:1,o:1},
+  {name:"輝安鉱",key:"stibnite",color:0x84848f,value:0,art:true,fx:1,o:1},
+  {name:"方鉛鉱",key:"galena",color:0x8b8895,value:0,art:true,fx:1,o:1},
+  {name:"斑銅鉱",key:"bornite",color:0x624b89,value:0,art:true,fx:1,o:1},
+  {name:"輝コバルト鉱",key:"cobaltite",color:0x956070,value:0,art:true,fx:1,o:1},
+  {name:"錫石",key:"cassiterite",color:0x834c21,value:0,art:true,fx:1,o:1},
+  {name:"灰重石",key:"scheelite",color:0xc66a18,value:0,art:true,fx:1,o:1},
+  {name:"鉄マンガン重石",key:"wolframite",color:0x514a4b,value:0,art:true,fx:1,o:1},
+  {name:"自然ビスマス",key:"bismuth",color:0x866456,value:0,art:true,fx:1,o:1},
+  {name:"自然銅",key:"nativecopper",color:0xb76140,value:0,art:true,fx:1,o:1},
+  {name:"辰砂",key:"cinnabar",color:0xa21517,value:0,art:true,fx:1,o:1},
+  {name:"紅銀鉱",key:"proustite",color:0x9f1225,value:0,art:true,fx:1,o:1},
+  {name:"濃紅銀鉱",key:"pyrargyrite",color:0x6f182f,value:0,art:true,fx:1,o:1},
+  {name:"自然銀",key:"nativesilver",color:0x9a9391,value:0,art:true,fx:1,o:1},
+  {name:"シルバニア鉱",key:"sylvanite",color:0xa88f63,value:0,art:true,fx:1,o:1},
+  {name:"カラベラス鉱",key:"calaverite",color:0xba9750,value:0,art:true,fx:1,o:1},
+  {name:"ダンブライト",key:"danburite",color:0xb1acb4,value:0,art:true,fx:1,o:1},
+  {name:"ペタライト",key:"petalite",color:0xadaab2,value:0,art:true,fx:1,o:1},
+  {name:"アンダルサイト",key:"andalusite",color:0x8a4b1e,value:0,art:true,fx:1,o:1},
+  {name:"エンスタタイト",key:"enstatite",color:0x675117,value:0,art:true,fx:1,o:1},
+  {name:"アキシナイト",key:"axinite",color:0x713c26,value:0,art:true,fx:1,o:1},
+  {name:"ベスビアナイト",key:"vesuvianite",color:0x6b700f,value:0,art:true,fx:1,o:1},
+  {name:"デュモルチェライト",key:"dumortierite",color:0x234194,value:0,art:true,fx:1,o:1},
+  {name:"ラズライト",key:"lazulite",color:0x0d589a,value:0,art:true,fx:1,o:1},
+  {name:"ヘソナイト",key:"hessonite",color:0xa23c0d,value:0,art:true,fx:1,o:1},
+  {name:"ロードライト",key:"rhodolite",color:0x8e2245,value:0,art:true,fx:1,o:1},
+  {name:"ブラジリアナイト",key:"brazilianite",color:0x9ba024,value:0,art:true,fx:1,o:1},
+  {name:"ハンバーガイト",key:"hambergite",color:0xadacae,value:0,art:true,fx:1,o:1},
+  {name:"ガーナイト",key:"gahnite",color:0x0c5c5c,value:0,art:true,fx:1,o:1},
+  {name:"シンハライト",key:"sinhalite",color:0x916225,value:0,art:true,fx:1,o:1},
+  {name:"翠銅鉱",key:"dioptase",color:0x088f5e,value:0,art:true,fx:1,o:1},
+  {name:"レグランダイト",key:"legrandite",color:0xceaf11,value:0,art:true,fx:1,o:1},
+  {name:"ハックマナイト",key:"hackmanite",color:0xad58d3,value:0,art:true,fx:1,o:1},
+  {name:"フェナカイト",key:"phenakite",color:0xa0a3b1,value:0,art:true,fx:1,o:1},
+  {name:"クリノヒューマイト",key:"clinohumite",color:0xd04f06,value:0,art:true,fx:1,o:1},
+  {name:"スファレライト",key:"sphalerite",color:0xc26c16,value:0,art:true,fx:1,o:1},
+  {name:"マンダリンガーネット",key:"mandaringarnet",color:0xbf3704,value:0,art:true,fx:1,o:1},
+  {name:"ルベライト",key:"rubellite",color:0x9e0f44,value:0,art:true,fx:1,o:1},
+  {name:"クロムトルマリン",key:"chrometourmaline",color:0x2e7f05,value:0,art:true,fx:1,o:1},
+  {name:"ヒデナイト",key:"hiddenite",color:0x6eaa76,value:0,art:true,fx:1,o:1},
+  {name:"マシーシェベリル",key:"maxixe",color:0x06519d,value:0,art:true,fx:1,o:1},
+  {name:"ポルサイト",key:"pollucite",color:0x9ea2bd,value:0,art:true,fx:1,o:1},
+  {name:"スキャポライト",key:"scapolite",color:0x8c65ad,value:0,art:true,fx:1,o:1},
+  {name:"ベリロナイト",key:"beryllonite",color:0xa3aac4,value:0,art:true,fx:1,o:1},
+  {name:"月の隕石",key:"lunarmeteorite",color:0xbaa183,value:0,art:true,fx:2,o:2},
+  {name:"火星の隕石",key:"marsmeteorite",color:0x9b6e52,value:0,art:true,fx:2,o:2},
+  {name:"パラサイト隕石",key:"pallasite",color:0xa98c25,value:0,art:true,fx:2,o:2},
+  {name:"イリドスミン",key:"osmiridium",color:0x688fb5,value:0,art:true,fx:2,o:2},
+  {name:"砒白金鉱",key:"sperrylite",color:0xbcafc4,value:0,art:true,fx:2,o:2},
+  {name:"自然パラジウム",key:"palladium",color:0xb2a6a9,value:0,art:true,fx:2,o:2},
+  {name:"自然金",key:"gold",color:0xd69726,value:0,art:true,fx:2,o:2},
+  {name:"自然白金",key:"platinum",color:0xa5b1ca,value:0,art:true,fx:2,o:2},
+  {name:"ツグツパイト",key:"tugtupite",color:0xdd336f,value:0,art:true,fx:2,o:2},
+  {name:"サフィリン",key:"sapphirine",color:0x5858c5,value:0,art:true,fx:2,o:2},
+  {name:"ユークレース",key:"euclase",color:0x6cb5c6,value:0,art:true,fx:2,o:2},
+  {name:"ダイアスポア",key:"diaspore",color:0xb89559,value:0,art:true,fx:2,o:2},
+  {name:"コーネルピン",key:"kornerupine",color:0x8b7832,value:0,art:true,fx:2,o:2},
+  {name:"アウイン",key:"hauyne",color:0x1b6ce0,value:0,art:true,fx:2,o:2},
+  {name:"エカナイト",key:"ekanite",color:0x7e9d3d,value:0,art:true,fx:2,o:2},
+  {name:"ヒボナイト",key:"hibonite",color:0xbc652f,value:0,art:true,fx:2,o:2},
+  {name:"バイリネナイト",key:"vayrynenite",color:0xe7695c,value:0,art:true,fx:2,o:2},
+  {name:"ペツォッタイト",key:"pezzottaite",color:0xd82964,value:0,art:true,fx:2,o:2},
+  {name:"ブルーガーネット",key:"bluegarnet",color:0x6a63af,value:0,art:true,fx:2,o:2},
+  {name:"ロウカン翡翠",key:"jadeiteimperial",color:0x3bb437,value:0,art:true,fx:2,o:2},
+  {name:"イエローダイヤ",key:"yellowdiamond",color:0xdcb428,value:0,art:true,fx:2,o:2},
+  {name:"カメレオンダイヤ",key:"chameleondiamond",color:0xb1a12e,value:0,art:true,fx:2,o:2},
+  {name:"オレンジダイヤ",key:"orangediamond",color:0xe36d1a,value:0,art:true,fx:2,o:2},
+  {name:"バイオレットダイヤ",key:"violetdiamond",color:0xbd5ecf,value:0,art:true,fx:2,o:2},
+  {name:"パープルダイヤ",key:"purplediamond",color:0x8d2ba9,value:0,art:true,fx:2,o:2},
+  {name:"ポードレッタイト",key:"poudretteite",color:0xe392ce,value:0,art:true,fx:2,o:2},
+  {name:"セレンディバイト",key:"serendibite",color:0x0c3c86,value:0,art:true,fx:2,o:2},
+  {name:"マスグラバイト",key:"musgravite",color:0x876b96,value:0,art:true,fx:2,o:2},
+  {name:"レッドダイヤモンド",key:"reddiamond",color:0xb81d42,value:0,art:true,fx:2,o:2},
+  {name:"チャウトゥアイト",key:"kyawthuite",color:0xd34a19,value:0,art:true,fx:2,o:2}
 ];
 // Tools. Each has 速さ / 獲得量 tracks and (from ノミ on) one special track that gives it its own kind of fun:
 // ノミ = critical hits, つるはし = hits an area, ドリル = raw speed, ウォータージェット = very long reach that pierces,
@@ -622,13 +723,16 @@ if(!S.v21){
     if(bk&&Array.isArray(bk.col)&&bk.col.length===16&&!(S.col||[]).some(n=>n>0)){const c=GEMS.map(()=>0);bk.col.forEach((n,i)=>{c[OG[i]]+=+n||0;});S.col=c;}}catch(e){}
   S.v21=1;
 }
-if(!Array.isArray(S.bag)||S.bag.length!==GEMS.length)S.bag=GEMS.map(()=>0);
-if(!Array.isArray(S.col)||S.col.length!==GEMS.length)S.col=GEMS.map(()=>0);
+// 2026-12-06: the gem list grew from 100 to 200 (外の山の100種). Shorter lists are padded, never wiped.
+if(Array.isArray(S.col)&&S.col.length===100&&S.col.some(n=>n>0)){try{if(!localStorage.getItem("gem-mine-before-200"))localStorage.setItem("gem-mine-before-200",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(e){}}
+const padG=a=>{if(!Array.isArray(a))return GEMS.map(()=>0);while(a.length<GEMS.length)a.push(0);return a.length>GEMS.length?a.slice(0,GEMS.length):a;};
+S.bag=padG(S.bag);S.col=padG(S.col);if(Array.isArray(S.found))S.found=padG(S.found);
+const MYTH=t=>t>=90&&t<100,OUTG=t=>t>=100,OTOP=t=>t>=170;   // cave mythic / outside-only / outside top 30
 // Collection bonus: every cut gem type on the shelf boosts one stat. Rarer gems boost far more (x1.3 per tier),
 // and more copies of the same gem add a little more (+25% of its bonus per doubling).
-const COL_KIND=t=>t>=90?"all":["yld","spd","sale"][t%3];
+const COL_KIND=t=>MYTH(t)||OTOP(t)?"all":["yld","spd","sale"][t%3];
 const COL_NAME={yld:"獲得量",spd:"掘る速さ",sale:"売値",all:"獲得量・速さ・売値"};
-const colBase=t=>0.02*Math.pow(1.035,t)*(t>=90?20:1);   // ★ rarer = stronger; the 10 mythic gems are huge
+const colBase=t=>OTOP(t)?0.3*Math.pow(1.06,t-170):OUTG(t)?0.08*Math.pow(1.013,t-100):0.02*Math.pow(1.035,t)*(t>=90?20:1);   // ★ rarer = stronger; the 10 mythic gems are huge
 const colPow=t=>S.col[t]?colBase(t)*(1+0.25*Math.log2(S.col[t])):0;
 const colPowAt=(t,n)=>colBase(t)*(1+0.25*Math.log2(Math.max(1,n)));
 let colMul={yld:1,spd:1,sale:1};
@@ -640,14 +744,14 @@ if(!Array.isArray(S.tl))S.tl=[];
 if(!Array.isArray(S.ex))S.ex=[];
 // Extra (エクストラ): pay cut gems from the collection to power up the tool you hold. No cap.
 // Each gem type raises one thing (by turns: 獲得量 / 掘る速さ / 威力; 陽輝石 = all three); rarer gems raise far more per level.
-const EX_KIND=t=>t>=90?"all":["yld","spd","dmg"][t%3];
+const EX_KIND=t=>MYTH(t)||OTOP(t)?"all":["yld","spd","dmg"][t%3];
 const EX_NAME={yld:"獲得量",spd:"掘る速さ",dmg:"威力",all:"獲得量・速さ・威力"};
 // Gem extras. Every tool but 素手 tops out at ×EX_CAP per stat, so no amount of polishing replaces the next tool.
 // 素手 has no cap at all, and its levels compound (×(1+p)^Lv), so a fist raised far enough shreds even the hardest rock.
 const EX_CAP=3;
 const exToolP=i=>i===0?4:Math.max(0.1,3*Math.pow(0.92,i));
 const exToolC=i=>Math.max(1,Math.round(Math.pow(1.12,i)));
-const exPer=t=>0.01*Math.pow(1.047,t)*(t>=90?10:1)*exToolP(S.tool);
+const exPer=t=>0.01*Math.pow(1.047,Math.min(t,89))*(MYTH(t)?10:OTOP(t)?3:1)*exToolP(S.tool);
 // ひげ (2026-12-05): the fist's gem power ran away to absurd numbers. Its levels now also cost ×1.1 more each level,
 // and its power is soft-capped: full up to ×1000, then the digits grow only logarithmically (never stops, never explodes).
 const exCost=(t,lv)=>Math.ceil((1+Math.floor(lv*lv/5))*(FIST()?Math.pow(1.1,lv):1))*exToolC(S.tool);
@@ -761,10 +865,11 @@ const NC=NX*NZ, N=NC*NY;
 const MT={x:0,z:0,R:11,H:10};
 const mtR=g=>Math.min(20.5,11+g*0.75),mtH=g=>Math.min(20,10+g*0.8);   // each new mountain is bigger, up to ~4x the first one's radius² 
 const colH=new Uint8Array(NC);
-const ctype=new Int8Array(N),hp=new Float32Array(N),hpMax=new Float32Array(N),grade=new Uint8Array(N),orig=new Uint8Array(N),dropY=new Float32Array(N);
+const ctype=new Int16Array(N),hp=new Float32Array(N),hpMax=new Float32Array(N),grade=new Uint8Array(N),orig=new Uint8Array(N),dropY=new Float32Array(N);
 const ci=(i,k)=>i+NX*k, idx=(c,l)=>c*NY+l;
 // 50 hardness grades, one per tool. A cell's hp is 1.6^grade (x1.5 for gem veins); a tool below the grade hits at 1/5 per grade short (素手 ignores this).
-const cellHp=(t,gr)=>t>=90?1e300:Math.pow(1.6,gr)*(t>0?1.5:1);
+const UNDIG=t=>!O&&MYTH(t);   // cave mythic gems are taken with the 入手 button; outside everything can be dug
+const cellHp=(t,gr)=>UNDIG(t)?1e300:Math.pow(1.6,gr)*(t>0?1.5:1);
 function stageOf(g){let i=0;while(i<49&&STAGE_GEN[i+1]<=g)i++;const a=STAGE_GEN[i],b=STAGE_GEN[i+1];return i+(b>a?Math.min(1,(g-a)/(b-a)):0);}
 // The goal: carve 777億 ore in total. A mountain is ~9000 cells; when it is almost gone a new one rains down from the
 // ceiling. Each new mountain (generation g) is denser: one cell counts as 1.6^g ore (and drops that many times more
@@ -801,6 +906,7 @@ function outInit(){
     for(let p=0;p+3<b.length&&g<GW*GW;p+=4){const v=b.charCodeAt(p)|(b.charCodeAt(p+1)<<8),n=b.charCodeAt(p+2)|(b.charCodeAt(p+3)<<8);
       for(let j=0;j<n&&g<GW*GW;j++,g++)if(v!==0xFFFF){gN[g]=Math.max(0,H0[g]-v);outDug+=gN[g];}}}catch(e){gN.fill(0);outDug=0;}}
   WI=Math.round((P0.x-GX0)/CS)-NX/2;WK=Math.round((P0.z-GZ0)/CS)-NZ/2;X0=GX0+WI*CS;Z0=GZ0+WK*CS;
+  oInit();
   for(let c=0;c<NC;c++)winCol(c);
 }
 // save: per column the height left (0xFFFF = never touched), run-length coded
@@ -817,16 +923,48 @@ function cellO(gc,L){
   const rnd=()=>{r=(r+0x6D2B79F5)>>>0;let t=Math.imul(r^(r>>>15),1|r);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
   const gr=Math.min(49,Math.floor(st)+(dm>3?1:0));
   const top=Math.max(1,Math.min(89,Math.floor(1+1.8*st+Math.min(dm,8)/2.6)));
-  let t=-1;
-  if(rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));else t=Math.max(1,top-Math.floor(-Math.log(1-rnd())/0.45));}
+  let t=oRoll(d,rnd());
+  if(t<0&&rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));else t=Math.max(1,top-Math.floor(-Math.log(1-rnd())/0.45));}
   cT=t;cGr=gr;cG=g;
+}
+// ---- 外の山の新しい石 (ひげ, 2026-12-06) ----
+// Every cell rolls once for the 100 outside-only gems, the cave's ★10 and the cave's 10 mythic gems.
+// A gem can come from anywhere; deeper rock is more likely (weight w = 1 + a·u³, u = depth/180m).
+// ふつう70種: "まあ出ます". 最上位30種: absurd odds. Pity: until you own one, a gem's chance per cell never drops below
+// w ÷ (the weight of all rock still left), so carving the whole mountain always gives at least one of each, and
+// that pity hit can land anywhere along the way (not all at the end — ひげ disliked the 図鑑 filling up at the very end).
+const O_N=100,oA=new Float64Array(O_N),oB=new Float64Array(O_N),oOwn=new Uint8Array(O_N);
+let oS3=0,oDug3=0;
+for(let i=0;i<O_N;i++){
+  if(i<70){oA[i]=1+9*i/69;oB[i]=20000*Math.pow(300/20000,i/69);}                 // expected finds over the mountain: 20000 → 300
+  else{const j=i-70;oA[i]=30*Math.pow(100,j/29);oB[i]=3*Math.pow(0.003/3,j/29);}     // 3 → 0.003 (kyawthuite: pity almost always)
+}
+const C3=n=>{n=Math.max(0,n);const s=n*(n+1)/2;return s*s;};
+// Σu³ over the original layers [a,b) of column gc (layer L has k=H0-L half-metres of rock above-and-including it)
+function u3Sum(gc,a,b){if(b<=a)return 0;const gi=gc%GW,gk=(gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS,h=H0[gc];
+  const D=Math.min(180,Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z))),K=Math.floor(D/CS),k1=h-b+1,k2=h-a;   // k in [k1,k2]
+  const lo=Math.min(k2,K);let v=lo>=k1?0.125*(C3(lo)-C3(k1-1)):0;v+=Math.max(0,k2-Math.max(K,k1-1))*D*D*D;return v/5832000;}
+function oInit(){oS3=0;oDug3=0;for(let g=0;g<GW*GW;g++)if(H0[g]){oS3+=u3Sum(g,0,H0[g]);if(gN[g])oDug3+=u3Sum(g,0,gN[g]);}
+  for(let i=0;i<O_N;i++)oB[i]/=(outTot+oA[i]*oS3);oOwnSync();}
+function oOwnSync(){oCn=0;for(let i=0;i<O_N;i++)oOwn[i]=(S.col[100+i]>0||S.found[100+i])?1:0;}
+const O_X10=1/3000,O_MY=1/40000;   // cave ★10 "ちょくちょく" (~19000 in all), cave mythic (~1450 in all, the later ones rarer)
+let oC0=0,oC1=0,oCn=0;
+function oBound(){oCn=2000;const left=Math.max(1,outTot-outDug),left3=Math.max(0,oS3-oDug3);oC0=0;oC1=0;   // an upper bound of Σp, so most cells skip the loop
+  for(let i=0;i<O_N;i++){const b=oB[i]+(oOwn[i]?0:1/(left+oA[i]*left3));oC0+=b;oC1+=b*oA[i];}oC0*=1.01;oC1*=1.01;}
+function oRoll(d,x){
+  if(x<O_X10)return 80+Math.floor(x/O_X10*10);x-=O_X10;
+  if(x<O_MY){const f=x/O_MY;return 90+Math.min(9,Math.floor(-Math.log(1-f*0.9999)/0.4));}x-=O_MY;
+  const u=Math.min(1,d/180),u3=u*u*u;if(--oCn<=0)oBound();if(x>=oC0+oC1*u3)return -1;
+  const left=Math.max(1,outTot-outDug),left3=Math.max(0,oS3-oDug3);
+  for(let i=0;i<O_N;i++){const w=1+oA[i]*u3;let p=oB[i]*w;if(!oOwn[i])p=Math.max(p,w/(left+oA[i]*left3));if(x<p)return 100+i;x-=p;}
+  return -1;
 }
 function setCellO(q,gc,L){cellO(gc,L);ctype[q]=cT;grade[q]=cGr;cgen[q]=cG;orig[q]=L&255;dropY[q]=0;hpMax[q]=hp[q]=cellHp(cT,cGr);}
 
 function winCol(c){const gi=WI+c%NX,gk=WK+Math.floor(c/NX);if(gi<0||gk<0||gi>=GW||gk>=GW){colH[c]=0;return;}
   const gc=gi+GW*gk,n=gN[gc],L=Math.max(0,Math.min(NY,H0[gc]-n));colH[c]=L;for(let l=0;l<L;l++)setCellO(idx(c,l),gc,n+l);}
 // cells broken in window column c: the column loses them for good; cells above the window slide in from the top
-function outRemoved(c,k){const gc=gcOf(c);gN[gc]+=k;outDug+=k;
+function outRemoved(c,k){const gc=gcOf(c);oDug3+=u3Sum(gc,gN[gc],gN[gc]+k);gN[gc]+=k;outDug+=k;
   const L=Math.max(0,Math.min(NY,H0[gc]-gN[gc]));
   for(let l=colH[c];l<L;l++){const q=idx(c,l);setCellO(q,gc,gN[gc]+l);dropY[q]=k*CS;}
   if(L>colH[c]){colH[c]=L;falling.add(c);}
@@ -1212,7 +1350,7 @@ const shelfImgs=[];function shelfImg(t){let im=shelfImgs[t];if(!im){im=shelfImgs
 }
 function updateShelf(){
   const x=shelfCv.getContext("2d"),Z=102;x.clearRect(0,0,1024,1024);
-  GEMS.forEach((g,t)=>{const cx=(t%10)*Z+51,cy=Math.floor(t/10)*Z+51;
+  GEMS.forEach((g,t)=>{if(t>=100)return;const cx=(t%10)*Z+51,cy=Math.floor(t/10)*Z+51;
     if(S.col[t]>0||S.found[t]){const im=shelfImg(t);if(im.complete&&im.naturalWidth)x.drawImage(im,cx-44,cy-44,88,88);}
     else{x.fillStyle="rgba(0,0,0,.35)";x.beginPath();x.arc(cx,cy+30,26,0,Math.PI*2);x.fill();}});
   shelfTex.needsUpdate=true;
@@ -1620,7 +1758,7 @@ function renderCol(){
   const pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
   $("colSum").innerHTML=`今の恩恵：獲得量 <b>×${colMul.yld.toFixed(2)}</b>　掘る速さ <b>×${colMul.spd.toFixed(2)}</b>　売値 <b>×${colMul.sale.toFixed(2)}</b>`;
   $("cols").innerHTML=GEMS.map((g,t)=>{const n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
-    return (t%10?"":`<h4>${stars(t)}</h4>`)+`<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");
+    return (t&&GRP(t)===GRP(t-1)?"":`<h4>${stars(t)}</h4>`)+`<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");
 }
 colBtn.addEventListener("click",()=>{colNew=false;renderCol();openModal("col");});
 document.querySelectorAll(".modal").forEach(m=>{
@@ -1698,7 +1836,7 @@ function hitCells(list,dmg,gain,mult,force){
   const seen=new Set(),kill=new Map(),T=TOOLS[S.tool],fm=spAct()==="freeze"?spVal():1,now=clock();
   let cx=0,cy=0,cz=0,n=0,shown=0;
   for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
-    const q=idx(c,l);if(ctype[q]>=90)continue;const g=grade[q];
+    const q=idx(c,l);if(UNDIG(ctype[q]))continue;const g=grade[q];
     if(force){if(g>T.tier+GRACE)continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
     if(force||hp[q]<=0){cellPos(q,tmpV);dropFrom(q,gain,mult);cx+=tmpV.x;cy+=tmpV.y;cz+=tmpV.z;n++;let a=kill.get(c);if(!a)kill.set(c,a=[]);a.push(l);}
     else{refreshCell(q);if(shown++<6){cellPos(q,tmpV);burst(tmpV.x+(P.x-tmpV.x)*0.3,tmpV.y,tmpV.z+(P.z-tmpV.z)*0.3,2,0.6);}}
@@ -1842,9 +1980,9 @@ function oGain(gain,p){
 let popT=0;function progPop(){const t=performance.now();if(t-popT<350)return;popT=t;progEl.classList.remove("pop");void progEl.offsetWidth;progEl.classList.add("pop");}
 function farSink(x,z,n,gain,mu){const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;
   const gc=i+GW*k,left=H0[gc]-gN[gc],T=TOOLS[S.tool];let m=0;
-  for(;m<Math.min(n,left);m++){cellO(gc,gN[gc]+m);if(cT>=90||cGr>T.tier+GRACE)break;
+  for(;m<Math.min(n,left);m++){cellO(gc,gN[gc]+m);if(UNDIG(cT)||cGr>T.tier+GRACE)break;
     const tt=oreGem(cT);gain[tt]=(gain[tt]||0)+Math.max(1,Math.round(ORE(cT)*toolYld()*fevYld()*(mu||1)));S.oreDug+=genWorth(cG);}
-  if(m){gN[gc]+=m;outDug+=m;meshDirty(gc);}return m;}
+  if(m){oDug3+=u3Sum(gc,gN[gc],gN[gc]+m);gN[gc]+=m;outDug+=m;meshDirty(gc);}return m;}
 // local frame of the aim: u = to the right, w = forward (into the mountain)
 const oLocal=(x,z,ox,oz,fx,fz)=>{const dx=x-ox,dz=z-oz;return [dx*-fz+dz*fx,dx*fx+dz*fz];};
 const ROCK=0x8a7a68,rockTx={t:null},rockMat=()=>new THREE.MeshStandardMaterial({map:rockTx.t||(rockTx.t=tex("tex_rock_brown.jpg",1,1)),color:0x9a7a62,roughness:1,transparent:true});
@@ -2076,11 +2214,18 @@ function endBatch(){
   batchN=0;
 }
 const batchRef=()=>capacity()===Infinity?Math.max(20,toolYld()*40):capacity();
+// Outside, the special stones are priced against the best ordinary stone you have sold out here so far (S.out.mx),
+// so a lucky ★10 or a 外の石 early on is a big jackpot without skipping the whole tool ladder.
+// ★10: ×20 of that (never more than its own price), mythic: ×100, ふつう70種: ×30 → ×470, 最上位30種: ×1000 → ×100万.
+function gemVal(t){if(!O||t<80)return GEMS[t].value;const ref=GEMS[Math.max(1,(S.out&&S.out.mx)|0)].value;
+  if(t<90)return Math.min(GEMS[t].value,ref*20);if(t<100)return ref*100;if(t<170)return ref*30*Math.pow(1.041,t-100);
+  return t===199?ref*1e6:ref*1000*Math.pow(1.22,t-170);}
 function sell(s){
   batchN+=s.n;batchT=0;
   const frac=Math.min(1,batchN/batchRef());batchBonus=1+0.5*frac*frac;
   if(frac>=1)endBatch();
-  const v=GEMS[s.t].value*s.n*rateMult(S.rateLv)*colMul.sale*batchBonus*fevSale()*loopMul();
+  if(O&&s.t<80&&S.out&&s.t>(S.out.mx|0))S.out.mx=s.t;
+  const v=gemVal(s.t)*s.n*rateMult(S.rateLv)*colMul.sale*batchBonus*fevSale()*loopMul();
   S.money+=v;S.sold+=s.n;gainSum+=v;gainT=0.9;
   burst(s.x,Math.max(s.y,1),s.z,6);s.alive=false;hintEl.classList.add("off");
 }
@@ -2148,12 +2293,12 @@ let colT=0,flashT=0;
 const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
 // bag: tap a gem = polish every stone of it in the bag. no bag (direct collection): tap = toggle "polish instead of selling"
 const polOwn=()=>GEMS.map((_,t)=>t).filter(t=>S.col[t]||(S.pmark&&S.pmark[t]));
-const polGroup=k=>polOwn().filter(t=>k[0]==="r"?Math.floor(t/10)===+k.slice(1):EX_KIND(t)===k);
+const polGroup=k=>polOwn().filter(t=>k[0]==="r"?GRP(t)===+k.slice(1):EX_KIND(t)===k);
 function renderPol(){
   const direct=bagDef().direct,mk=t=>S.pmark&&S.pmark[t],allOn=k=>{const g=polGroup(k);return g.length&&g.every(mk);};
   if(direct){let h=`<div class="pks">`+["yld","spd","dmg"].filter(k=>polGroup(k).length).map(k=>`<button type="button" class="pk${allOn(k)?" on":""}" data-pk="${k}">${EX_NAME[k]==="掘る速さ"?"速さ":EX_NAME[k]}</button>`).join("")+`</div>`;
-    for(let r=0;r<10;r++){const g=polGroup("r"+r);if(!g.length)continue;
-      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${stars(r*10)}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
+    for(let r=0;r<14;r++){const g=polGroup("r"+r);if(!g.length)continue;
+      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${stars(r<10?r*10:[100,120,150,170][r-10])}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
     $("pols").innerHTML=h||`<p class="exnote">—</p>`;return;}
   $("pols").innerHTML=GEMS.map((g,t)=>{
     if(direct){if(!S.col[t]&&!(S.pmark&&S.pmark[t]))return "";const on=S.pmark&&S.pmark[t];
@@ -2171,7 +2316,9 @@ $("pols").addEventListener("click",e=>{
 polBtn.addEventListener("click",()=>{renderPol();openModal("pol");});
 // first time a gem type is found: it pops up with its look, rarity and what it boosts. Short for most; long only for the rarest.
 const revealQ=[];let revealOn=false;
-const stars=t=>"★".repeat(Math.floor(t/10)+1);
+const GRP=t=>t<100?Math.floor(t/10):t<120?10:t<150?11:t<170?12:13;   // 外の山: 原石 / 鉱石 / 宝石 / 最上位
+const GRP_N=["","","","","","","","","","","外・原石","外・鉱石","外・宝石","外・最上位"];
+const stars=t=>t<100?"★".repeat(Math.floor(t/10)+1):GRP_N[GRP(t)];
 function reveal(t){revealQ.push(t);if(!revealOn)nextReveal();}
 function nextReveal(){
   const t=revealQ.shift(),el=$("reveal");if(t===undefined){revealOn=false;el.hidden=true;return;}
@@ -2182,7 +2329,7 @@ function nextReveal(){
     const w=document.createElement("div");w.className="whiteout";el.appendChild(w);shake=1;try{navigator.vibrate&&navigator.vibrate([60,40,60,40,200]);}catch(_){}
     const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}el.onclick=null;el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
     const t0=performance.now();el._t=setTimeout(close,5000);el.onclick=()=>{if(performance.now()-t0>900)close();};return;}
-  const g=GEMS[t],myth=t>=90,big=t>=70;
+  const g=GEMS[t],myth=MYTH(t)||OTOP(t),big=(t>=70&&t<100)||OTOP(t);
   el.className=myth?"big myth":big?"big":"";el.hidden=false;el.querySelectorAll(".whiteout").forEach(w=>w.remove());
   const k=COL_KIND(t),ek=EX_KIND(t),pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
   $("rvImg").src="assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png";$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
@@ -2195,6 +2342,7 @@ function nextReveal(){
   el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>900)close();}:null;const t0=performance.now();
 }
 function collect(t,n){
+  if(t>=100){oOwn[t-100]=1;oCn=0;}
   const first=S.col[t]===0;if(first&&!S.found[t])reveal(t);if(!S.found[t])S.found[t]=S.loop;S.col[t]+=n||1;computeColMul();updateShelf();flashT=0.4;
   burst(FM.x,1.6,FM.z,first?40:10,first?2.2:1);
   if(first){try{navigator.vibrate&&navigator.vibrate([30,30,60]);}catch(_){} colNew=true;}
@@ -2205,7 +2353,7 @@ pillar.visible=false;scene.add(pillar);
 const getBtn=$("getBtn");let mythT=0,mythHere=null;
 const exposed=(c,l)=>{if(l>=colH[c]-1)return true;const i=c%NX,k=Math.floor(c/NX);return nbH(i+1,k)<=l||nbH(i-1,k)<=l||nbH(i,k+1)<=l||nbH(i,k-1)<=l;};
 function scanMyth(dt){
-  mythT-=dt;if(mythT>0)return;mythT=0.3;
+  if(O)return;mythT-=dt;if(mythT>0)return;mythT=0.3;
   let best=null,bd=1e9,shown=null;
   for(const q of lists.vein){const t=ctype[q];if(t<90)continue;const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c]||!exposed(c,l))continue;
     cellPos(q,tmpV);const d=Math.hypot(tmpV.x-P.x,(tmpV.y-1.6)*0.55,tmpV.z-P.z);if(!shown)shown={x:tmpV.x,z:tmpV.z,t};if(d<bd){bd=d;best={c,l,t};}}
