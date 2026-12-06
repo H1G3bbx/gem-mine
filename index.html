@@ -836,6 +836,9 @@ if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
   if(!(S.out.pm>0))S.out.pm=Math.max(1,colMul.sale*colMul.yld*rateMult(S.rateLv|0)*Math.pow(2,Math.max(1,S.loop|0)-1));
   for(const T of TOOLS){T.unlock*=S.out.pm;T.c=T.c.map(c=>c*S.out.pm);}}
 const O=!!S.outside;document.body.classList.toggle("out",O);if(O)SHOE_MAX=25;
+// 軽量化 (ひげ, 2026-12-06: phone got too hot outside). Outside, the big terrain uses the cheaper Lambert shading
+// (no shiny highlights to compute per pixel); it looks almost the same on matte rock.
+const stdMat=p=>{if(O){delete p.roughness;delete p.metalness;return new THREE.MeshLambertMaterial(p);}return new THREE.MeshStandardMaterial(p);};
 // ひげ: going outside starts the tools over. Kept (losing them would only hurt): collected gems, 図鑑, 奥義, shoes,
 // exchange rate, one-time buys, settings, the ore count. Reset (keeping them would kill the fun): dig tools and their
 // levels and gem extras, money, the bag (everyone gets ポンプ直結 from the start).
@@ -868,9 +871,10 @@ const colH=new Uint8Array(NC);
 const ctype=new Int16Array(N),hp=new Float32Array(N),hpMax=new Float32Array(N),grade=new Uint8Array(N),orig=new Uint8Array(N),dropY=new Float32Array(N);
 const ci=(i,k)=>i+NX*k, idx=(c,l)=>c*NY+l;
 // 50 hardness grades, one per tool. A cell's hp is 1.6^grade (x1.5 for gem veins); a tool below the grade hits at 1/5 per grade short (素手 ignores this).
-// cave mythic gems are taken with the 入手 button. Outside (ひげ, 2026-12-06): a new 外の石 can't be dug until you have
+// cave mythic gems are taken with the 入手 button. Outside (ひげ, 2026-12-06): a new top-30 外の石 can't be dug until you have
 // walked up to it and pressed 入手 once (a light pillar marks it); after that first one, that kind digs like any rock.
-const UNDIG=t=>O?t>=100&&!oOwn[t-100]:MYTH(t);
+// The other 70 dig normally; their first find pops up in the middle of the screen and stays until tapped.
+const UNDIG=t=>O?OTOP(t)&&!oOwn[t-100]:MYTH(t);
 const cellHp=(t,gr)=>UNDIG(t)?1e300:Math.pow(1.6,gr)*(t>0?1.5:1);
 function stageOf(g){let i=0;while(i<49&&STAGE_GEN[i+1]<=g)i++;const a=STAGE_GEN[i],b=STAGE_GEN[i+1];return i+(b>a?Math.min(1,(g-a)/(b-a)):0);}
 // The goal: carve 777億 ore in total. A mountain is ~9000 cells; when it is almost gone a new one rains down from the
@@ -890,7 +894,7 @@ const loopMul=()=>Math.pow(2,S.loop-1);   // sale bonus: ×2 per run
 // ---------- 外の山: global height map + a window of real cells that follows the player ----------
 const P0={x:0,z:27.5};
 const GW=848,GX0=-212,GZ0=-402,OMT={x:0,z:-178,R:205,H:200};   // 424m square grid; mountain foot ~10m in front of the machines
-let H0=null,gN=null,WI=0,WK=0,outTot=1,outDug=0,OG0=0;
+let H0=null,gN=null,WI=0,WK=0,outTot=1,outDug=0,OG0=0,outPacked=-1;
 const gcOf=c=>(WI+c%NX)+GW*(WK+Math.floor(c/NX));
 const gHt=(x,z)=>{const i=Math.floor((x-GX0)/CS),k=Math.floor((z-GZ0)/CS);if(i<0||k<0||i>=GW||k>=GW)return 0;const g=i+GW*k;return(H0[g]-gN[g])*CS;};
 function outShape(x,z){   // original height (m) of the outside mountain
@@ -1008,7 +1012,7 @@ function meshFlush(){
 }
 function outScene(){
   const g=new THREE.PlaneGeometry(4000,4000);g.rotateX(-Math.PI/2);
-  const gm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x9a9a72,roughness:1,map:tex("tex_floor_dirt.jpg",400,400)}));gm.position.y=-0.02;scene.add(gm);
+  const gm=new THREE.Mesh(g,stdMat({color:0x9a9a72,roughness:1,map:tex("tex_floor_dirt.jpg",400,400)}));gm.position.y=-0.02;scene.add(gm);
   const pos=new Float32Array(VW*VW*3),uv=new Float32Array(VW*VW*2),col=new Float32Array(VW*VW*3),ix=[],cA=new THREE.Color(0xa07a5c),cB=new THREE.Color(0x9a948c),cC=new THREE.Color(0xe8e4de),cT=new THREE.Color();
   for(let k=0;k<VW;k++)for(let i=0;i<VW;i++){const v=i+VW*k,x=GX0+i*VS*CS,z=GZ0+k*VS*CS;pos[v*3]=x;pos[v*3+1]=vtxY(i,k);pos[v*3+2]=z;uv[v*2]=(x-pos[v*3+1]*0.5)/9;uv[v*2+1]=(z+pos[v*3+1]*0.8)/9;
     const h=Math.max(0,pos[v*3+1])/OMT.H,w=0.08*Math.sin(x*0.13+z*0.07)+0.06*Math.cos(z*0.21-x*0.11);   // brown foot, grey rock, pale summit
@@ -1016,14 +1020,14 @@ function outScene(){
   for(let k=0;k<VW-1;k++)for(let i=0;i<VW-1;i++){const a=i+VW*k,b=a+1,c=a+VW,d=c+1;ix.push(a,c,b,b,c,d);}
   tGeo=new THREE.BufferGeometry();tGeo.setAttribute("position",new THREE.BufferAttribute(pos,3));tGeo.setAttribute("uv",new THREE.BufferAttribute(uv,2));tGeo.setAttribute("color",new THREE.BufferAttribute(col,3));tGeo.setIndex(ix);
   tGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);tGeo.computeVertexNormals();
-  const tm=new THREE.Mesh(tGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)}));tm.frustumCulled=false;scene.add(tm);
+  const tm=new THREE.Mesh(tGeo,stdMat({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)}));tm.frustumCulled=false;scene.add(tm);
   const sun=new THREE.DirectionalLight(0xfff2dc,2.2);sun.position.set(-120,260,160);scene.add(sun);
   // the cave hill with its mouth facing the mountain
-  const C=CAVE_OUT,rock=new THREE.MeshStandardMaterial({color:0x8e7a6a,roughness:1,map:tex("tex_rock_brown.jpg",8,4)});
+  const C=CAVE_OUT,rock=stdMat({color:0x8e7a6a,roughness:1,map:tex("tex_rock_brown.jpg",8,4)});
   const hg=new THREE.SphereGeometry(C.r,72,20,0,Math.PI*2,0,Math.PI/2);
   {const q=hg.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i),f=y>1?1+0.03*Math.sin(x*0.3+z*0.2)+0.02*Math.cos(z*0.5-x*0.4)+0.015*Math.sin(y*0.8):1;q.setXYZ(i,x*f,y*C.h/C.r*f,z*f);}hg.computeVertexNormals();}
   const hill=new THREE.Mesh(hg,rock);hill.position.set(C.x,0,C.z);scene.add(hill);
-  const wood=new THREE.MeshStandardMaterial({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)}),W=5.6,Hh=7;
+  const wood=stdMat({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)}),W=5.6,Hh=7;
   const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(C.x+x,y,z);scene.add(m);return m;};
   add(new THREE.PlaneGeometry(W,Hh),new THREE.MeshBasicMaterial({color:0x140e0c}),0,Hh/2,C.mz+0.3).rotation.y=Math.PI;
   add(new THREE.BoxGeometry(.4,Hh,.4),wood,-W/2-.1,Hh/2,C.mz);add(new THREE.BoxGeometry(.4,Hh,.4),wood,W/2+.1,Hh/2,C.mz);add(new THREE.BoxGeometry(W+.8,.4,.4),wood,0,Hh+.1,C.mz);
@@ -1111,7 +1115,7 @@ for(let c=0;c<NC;c++)cellsNow+=colH[c];
 if(O)TOTAL=1;else{TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;}
 function copyCell(a,b){ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
 function save(){
-  try{S.gen=GEN;if(O)S.out.d=packOut();else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
+  try{S.gen=GEN;if(O&&outDug!==outPacked){S.out.d=packOut();outPacked=outDug;}else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
   cloudDirty=true;
 }
 let cloudDirty=false;
@@ -1124,8 +1128,9 @@ const colTop=(x,z)=>{if(O)return gHt(x,z);const c=colAt(x,z);return c<0?0:colH[c
 
 // ================= three setup =================
 const canvas=document.getElementById("c");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
-let pixelRatio=Math.min(window.devicePixelRatio||1,1.5);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!S.panini,powerPreference:"high-performance"});
+const PR_MAX=O?1.25:1.5;   // outside draws far more ground: a little fewer pixels
+let pixelRatio=Math.min(window.devicePixelRatio||1,PR_MAX);
 renderer.setPixelRatio(pixelRatio);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(O?0xa9cdea:0x2e2636);
@@ -1141,15 +1146,15 @@ const texLoader=new THREE.TextureLoader();
 function tex(name,rx,ry){const t=texLoader.load("assets/"+name);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=4;return t;}
 // cavern: round floor, rock wall all around, dark ceiling
 if(O)outScene();else{
-  const floorMat=new THREE.MeshStandardMaterial({color:0x8a7a6c,roughness:1,map:tex("tex_floor_dirt.jpg",14,14)});
+  const floorMat=stdMat({color:0x8a7a6c,roughness:1,map:tex("tex_floor_dirt.jpg",14,14)});
   const fl=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1,64),floorMat);fl.rotation.x=-Math.PI/2;scene.add(fl);
-  const wallMat=new THREE.MeshStandardMaterial({color:0x8a7668,roughness:1,side:THREE.BackSide,map:tex("tex_rock_brown.jpg",16,3)});
+  const wallMat=stdMat({color:0x8a7668,roughness:1,side:THREE.BackSide,map:tex("tex_rock_brown.jpg",16,3)});
   const wg=new THREE.CylinderGeometry(CAVE_R+1,CAVE_R+1,CAVE_H,64,6,true);
   {const p=wg.attributes.position;for(let q=0;q<p.count;q++){const x=p.getX(q),z=p.getZ(q),y=p.getY(q),f=1+0.04*Math.sin(Math.atan2(z,x)*9+y*0.7)+0.03*Math.cos(Math.atan2(z,x)*23);p.setX(q,x*f);p.setZ(q,z*f);}wg.computeVertexNormals();}
   const w=new THREE.Mesh(wg,wallMat);w.position.y=CAVE_H/2;scene.add(w);
-  const ce=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1.5,64),new THREE.MeshStandardMaterial({color:0x4a3e3a,roughness:1,map:tex("tex_rock_deep.jpg",10,10)}));
+  const ce=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1.5,64),stdMat({color:0x4a3e3a,roughness:1,map:tex("tex_rock_deep.jpg",10,10)}));
   ce.rotation.x=Math.PI/2;ce.position.y=CAVE_H;scene.add(ce);
-  const wood=new THREE.MeshStandardMaterial({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
+  const wood=stdMat({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
   [[-24,22],[24,22],[-30,-8],[30,-8],[0,-33]].forEach(([x,z])=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.4,CAVE_H,.4),wood);p.position.set(x,CAVE_H/2,z);scene.add(p);});
 }
 if(!O)[[-17,16,17],[17,16,17],[0,24,-6],[-24,14,-14],[24,14,-14]].forEach(([x,y,z])=>{
@@ -1165,9 +1170,9 @@ const hash=O?(c,s)=>{let h=Math.imul(c+1,0x9E3779B1)^Math.imul(s+7,0x85EBCA77);h
   :(c,s)=>(((c+1)*2654435761+s*40503)>>>0)%10000/10000;
 const cid=(c,q)=>O?(gcOf(c)*397+orig[q])|0:c*NY+orig[q];
 const RCAP=40000,VCAP=10000;
-const rockMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),new THREE.MeshStandardMaterial({roughness:.95,flatShading:true,map:tex("tex_rock_brown.jpg",1,1)}),RCAP);
+const rockMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),stdMat({roughness:.95,flatShading:true,map:tex("tex_rock_brown.jpg",1,1)}),RCAP);
 const veinTex=tex("tex_rock_vein.jpg",1,1);
-const veinMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,1),new THREE.MeshStandardMaterial({roughness:.35,metalness:.1,flatShading:true,map:veinTex,emissive:0xffffff,emissiveMap:veinTex,emissiveIntensity:.35}),VCAP);
+const veinMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,1),stdMat({roughness:.35,metalness:.1,flatShading:true,map:veinTex,emissive:0xffffff,emissiveMap:veinTex,emissiveIntensity:.35}),VCAP);
 [rockMesh,veinMesh].forEach(m=>{m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;scene.add(m);});
 const slotOf=new Int32Array(N).fill(-1);
 const lists={rock:[],vein:[]};
@@ -1265,9 +1270,9 @@ function updateFalling(dt){
 const M={x:-3.6,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
 {
   const G=new THREE.Group();G.position.set(M.x,0,M.z);G.rotation.y=-1.0;scene.add(G);
-  const brass=new THREE.MeshStandardMaterial({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
-  const bodyM=new THREE.MeshStandardMaterial({map:tex("tex_brass_panel.jpg",1,1),color:0x8c4c48,metalness:.2,roughness:.6});
-  const darkM=new THREE.MeshStandardMaterial({color:0x2a2026,metalness:.4,roughness:.6});
+  const brass=stdMat({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
+  const bodyM=stdMat({map:tex("tex_brass_panel.jpg",1,1),color:0x8c4c48,metalness:.2,roughness:.6});
+  const darkM=stdMat({color:0x2a2026,metalness:.4,roughness:.6});
   const add=(geo,mat,x,y,z,rx,ry,rz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.rotation.set(rx||0,ry||0,rz||0);G.add(m);return m;};
   const BX=1.6,BZ=1.9,Y0=0.28,BH=1.62,Y1=Y0+BH;   // body box (x = depth, z = width); front faces +x
   // plinth + feet
@@ -1284,7 +1289,7 @@ const M={x:-3.6,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
   const bolt=new THREE.SphereGeometry(.045,8,6);
   for(const y of [Y0+.22,Y1-.22])for(const z of [-BZ/2+.22,BZ/2-.22])add(bolt,brass,BX/2+.02,y,z);
   // hex gem window (painted decal) + a glass gem sticking out
-  const win=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.02),new THREE.MeshStandardMaterial({map:tex("machine_window.png"),alphaTest:.5,roughness:.4,metalness:.3,emissive:0x1a3a30}));
+  const win=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.02),stdMat({map:tex("machine_window.png"),alphaTest:.5,roughness:.4,metalness:.3,emissive:0x1a3a30}));
   win.position.set(BX/2+.012,Y0+BH*.48,0);win.rotation.y=Math.PI/2;G.add(win);
   // gauges: brass ring + painted dial face + needle
   const dial=(()=>{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
@@ -1294,7 +1299,7 @@ const M={x:-3.6,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
     const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;return tx;})();
   const gauge=(x,y,z,ry,r)=>{
     add(new THREE.CylinderGeometry(r,r,.1,20),brass,x,y,z,Math.abs(Math.cos(ry))>.5?Math.PI/2:0,0,Math.abs(Math.cos(ry))>.5?0:Math.PI/2);
-    const f=new THREE.Mesh(new THREE.CircleGeometry(r*.8,20),new THREE.MeshStandardMaterial({map:dial,roughness:.5}));
+    const f=new THREE.Mesh(new THREE.CircleGeometry(r*.8,20),stdMat({map:dial,roughness:.5}));
     f.position.set(x,y,z);f.rotation.y=ry;f.translateZ(.052);G.add(f);};
   gauge(BX/2+.06,Y1-.3,BZ/2-.08,Math.PI/2,.26);
   gauge(BX/2+.06,Y0+.45,-BZ/2+.2,Math.PI/2,.18);
@@ -1309,7 +1314,7 @@ const M={x:-3.6,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
   // hopper: flared open funnel, brass, glowing inside
   const H0=Y1,HH=.7,bT=[BX*.6/2,BZ*.6/2],tT=[BX*.95/2,BZ*.9/2];
   const cyl=new THREE.CylinderGeometry(Math.SQRT2,Math.SQRT2*.62,HH,4,1,true);cyl.rotateY(Math.PI/4);
-  const hop=new THREE.Mesh(cyl,new THREE.MeshStandardMaterial({map:tex("tex_brass_panel.jpg",2,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.38,side:THREE.DoubleSide,flatShading:true}));
+  const hop=new THREE.Mesh(cyl,stdMat({map:tex("tex_brass_panel.jpg",2,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.38,side:THREE.DoubleSide,flatShading:true}));
   hop.scale.set(tT[0],1,tT[1]);hop.position.y=H0+HH/2;G.add(hop);
   const lipY=H0+HH;
   [[0,tT[1],tT[0]*2+.12,.1],[0,-tT[1],tT[0]*2+.12,.1],[tT[0],0,.1,tT[1]*2+.12],[-tT[0],0,.1,tT[1]*2+.12]].forEach(([x,z,sx,sz])=>add(new THREE.BoxGeometry(sx,.1,sz),brass,x,lipY,z));
@@ -1333,17 +1338,17 @@ const shelfSlots=[];
 const shelfCv=document.createElement("canvas");shelfCv.width=shelfCv.height=1024;const shelfTex=new THREE.CanvasTexture(shelfCv);shelfTex.colorSpace=THREE.SRGBColorSpace;
 const shelfImgs=[];function shelfImg(t){let im=shelfImgs[t];if(!im){im=shelfImgs[t]=new Image();im.onload=()=>updateShelf();im.src="assets/gem_"+GEMS[t].key+"_cut.png";}return im;}
 {
-  const brass=new THREE.MeshStandardMaterial({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
-  const dark=new THREE.MeshStandardMaterial({color:0x3a2630,roughness:.6,metalness:.2});
+  const brass=stdMat({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
+  const dark=stdMat({color:0x3a2630,roughness:.6,metalness:.2});
   const G=new THREE.Group();G.position.set(FM.x,0,FM.z);scene.add(G);
   const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);G.add(m);return m;};
   add(new THREE.CylinderGeometry(.75,.9,.25,20),brass,0,.12,0);
   add(new THREE.CylinderGeometry(.55,.65,1.0,16),dark,0,.75,0);
   add(new THREE.TorusGeometry(.6,.06,8,24),brass,0,1.25,0).rotation.x=Math.PI/2;
-  const dome=add(new THREE.SphereGeometry(.55,20,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xbff7ff,transparent:true,opacity:.35,roughness:.05,metalness:.1,emissive:0x2a6a70}),0,1.25,0);
-  FM.spin=add(new THREE.OctahedronGeometry(.18,0),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x66e0ff,emissiveIntensity:.6,roughness:.1,metalness:.3,flatShading:true}),0,1.55,0);
+  const dome=add(new THREE.SphereGeometry(.55,20,14,0,Math.PI*2,0,Math.PI/2),stdMat({color:0xbff7ff,transparent:true,opacity:.35,roughness:.05,metalness:.1,emissive:0x2a6a70}),0,1.25,0);
+  FM.spin=add(new THREE.OctahedronGeometry(.18,0),stdMat({color:0xffffff,emissive:0x66e0ff,emissiveIntensity:.6,roughness:.1,metalness:.3,flatShading:true}),0,1.55,0);
   // display shelf: a dark wooden case with 100 slots (10 x 10) drawn on one texture; it faces the mountain, where you come from
-  const wood=new THREE.MeshStandardMaterial({color:0x6a4a34,roughness:.8,map:tex("tex_wood_beam.jpg",2,2)});
+  const wood=stdMat({color:0x6a4a34,roughness:.8,map:tex("tex_wood_beam.jpg",2,2)});
   const S2=new THREE.Group();S2.position.set(7.6,0,26.6);S2.rotation.y=Math.atan2(MT.x-7.6,MT.z-26.6);scene.add(S2);
   const back=new THREE.Mesh(new THREE.BoxGeometry(3.4,3.6,.2),wood);back.position.set(0,2.2,-.15);S2.add(back);
   for(let r=0;r<=10;r++){const b=new THREE.Mesh(new THREE.BoxGeometry(3.4,.04,.3),wood);b.position.set(0,0.6+r*0.32,.02);S2.add(b);}
@@ -1483,7 +1488,7 @@ function applyFov(){
   camera.fov=2*Math.atan(ty)*180/Math.PI;camera.aspect=tx/ty;camera.updateProjectionMatrix();
   postMat.uniforms.ext.value.set(ex,ey);postMat.uniforms.rtTan.value.set(tx,ty);postMat.uniforms.vert.value=vert?1:0;
   // render texture: enough pixels that the middle of the screen stays sharp, capped for speed
-  const pr=renderer.getPixelRatio(),k=Math.min(1.9,ty/ey);
+  const pr=renderer.getPixelRatio(),k=Math.min(O?1.5:1.9,ty/ey);
   rt.setSize(Math.max(4,Math.round(w*pr*k*tx/ty/(ex/ey))),Math.max(4,Math.round(h*pr*k)));
 }
 function renderView(){
@@ -1939,7 +1944,7 @@ function smashAt(list,dmg,mult){const gain={},at=hitCells(list,dmg,gain,mult,fal
 const OANIM=[];
 function oAnim(dur,fn,end){OANIM.push({t:0,dur,fn,end});}
 function updOAnim(dt){for(let i=OANIM.length-1;i>=0;i--){const a=OANIM[i];a.t+=dt;const k=Math.min(1,a.t/a.dur);a.fn(k,dt);if(k>=1){OANIM.splice(i,1);if(a.end)a.end();}}}
-const oMat=(c,e,ei)=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.35,emissive:e||0,emissiveIntensity:ei||1,transparent:true});
+const oMat=(c,e,ei)=>stdMat({color:c,roughness:.55,metalness:.35,emissive:e||0,emissiveIntensity:ei||1,transparent:true});
 function oAdd(m){scene.add(m);return m;}
 function oDrop(m){scene.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose();});}
 function oFade(m,a){m.traverse(o=>{if(o.material)o.material.opacity=a;});}
@@ -1987,7 +1992,7 @@ function farSink(x,z,n,gain,mu){const i=Math.floor((x-GX0)/CS),k=Math.floor((z-G
   if(m){oDug3+=u3Sum(gc,gN[gc],gN[gc]+m);gN[gc]+=m;outDug+=m;meshDirty(gc);}return m;}
 // local frame of the aim: u = to the right, w = forward (into the mountain)
 const oLocal=(x,z,ox,oz,fx,fz)=>{const dx=x-ox,dz=z-oz;return [dx*-fz+dz*fx,dx*fx+dz*fz];};
-const ROCK=0x8a7a68,rockTx={t:null},rockMat=()=>new THREE.MeshStandardMaterial({map:rockTx.t||(rockTx.t=tex("tex_rock_brown.jpg",1,1)),color:0x9a7a62,roughness:1,transparent:true});
+const ROCK=0x8a7a68,rockTx={t:null},rockMat=()=>stdMat({map:rockTx.t||(rockTx.t=tex("tex_rock_brown.jpg",1,1)),color:0x9a7a62,roughness:1,transparent:true});
 function oStampShape(kind,R){const s=new THREE.Shape();
   if(kind===0){for(let j=0;j<10;j++){const a=Math.PI/2+j*Math.PI/5,r=j%2?R*0.45:R;j?s.lineTo(Math.cos(a)*r,Math.sin(a)*r):s.moveTo(Math.cos(a)*r,Math.sin(a)*r);}}
   else if(kind===1){const k=R/16;s.moveTo(0,-14*k);s.bezierCurveTo(-4*k,-9*k,-16*k,-3*k,-16*k,5*k);s.bezierCurveTo(-16*k,14*k,-4*k,15*k,0,8*k);s.bezierCurveTo(4*k,15*k,16*k,14*k,16*k,5*k);s.bezierCurveTo(16*k,-3*k,4*k,-9*k,0,-14*k);}
@@ -2248,11 +2253,11 @@ function placeCamera(dt){
 // ---- 777億 (ひげ): the rock wall behind the sell machine rumbles open, and walking through it leads outside ----
 const DOOR=(()=>{const a=Math.atan2(M.z,M.x),r=CAVE_R-2.2;return {a,x:Math.cos(a)*r,z:Math.sin(a)*r,w:5.6,h:7};})();
 let doorShaft=null,doorK=S.doorOpen?1:0,doorAnim=-1,doorGo=false,doorDust=0;
-const doorSlab=new THREE.Mesh(new THREE.BoxGeometry(DOOR.w+0.3,DOOR.h+0.3,0.7),new THREE.MeshStandardMaterial({color:0x9a8270,roughness:1,map:tex("tex_rock_brown.jpg",2,2)}));
+const doorSlab=new THREE.Mesh(new THREE.BoxGeometry(DOOR.w+0.3,DOOR.h+0.3,0.7),stdMat({color:0x9a8270,roughness:1,map:tex("tex_rock_brown.jpg",2,2)}));
 const doorLight=new THREE.PointLight(0xd8ecff,0,26,1.2);
 if(!O){
   const G=new THREE.Group(),a=DOOR.a;G.position.set(DOOR.x,0,DOOR.z);G.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a));scene.add(G);
-  const rock=new THREE.MeshStandardMaterial({color:0x8a7668,roughness:1,map:tex("tex_rock_brown.jpg",2,3)}),wood=new THREE.MeshStandardMaterial({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
+  const rock=stdMat({color:0x8a7668,roughness:1,map:tex("tex_rock_brown.jpg",2,3)}),wood=stdMat({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
   const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);G.add(m);return m;};
   const W=DOOR.w,Hh=DOOR.h;
   add(new THREE.BoxGeometry(2.2,Hh+2.4,1.6),rock,-(W/2+1.1),(Hh+2.4)/2,-0.6);add(new THREE.BoxGeometry(2.2,Hh+2.4,1.6),rock,W/2+1.1,(Hh+2.4)/2,-0.6);
@@ -2331,7 +2336,7 @@ function nextReveal(){
     const w=document.createElement("div");w.className="whiteout";el.appendChild(w);shake=1;try{navigator.vibrate&&navigator.vibrate([60,40,60,40,200]);}catch(_){}
     const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}el.onclick=null;el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
     const t0=performance.now();el._t=setTimeout(close,5000);el.onclick=()=>{if(performance.now()-t0>900)close();};return;}
-  const g=GEMS[t],myth=MYTH(t)||OTOP(t),big=(t>=70&&t<100)||OTOP(t);
+  const g=GEMS[t],myth=MYTH(t)||OTOP(t),big=t>=70,stay=t>=100;   // ひげ: a new 外の石 stays in the middle of the screen until you tap it
   el.className=myth?"big myth":big?"big":"";el.hidden=false;el.querySelectorAll(".whiteout").forEach(w=>w.remove());
   const k=COL_KIND(t),ek=EX_KIND(t),pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
   $("rvImg").src="assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png";$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
@@ -2341,7 +2346,7 @@ function nextReveal(){
   if(big){dur=myth?8000:4200;try{navigator.vibrate&&navigator.vibrate(myth?[80,60,80,60,300]:[40,40,120]);}catch(_){}}
   if(myth){setTimeout(()=>{const w=document.createElement("div");w.className="whiteout";el.appendChild(w);$("rvImg").src="assets/gem_"+g.key+"_cut.png";shake=1;},1500);}
   const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}el.onclick=null;el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
-  el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>900)close();}:null;const t0=performance.now();
+  if(!stay)el._t=setTimeout(close,dur);el.onclick=big?()=>{if(performance.now()-t0>900)close();}:null;const t0=performance.now();
 }
 function collect(t,n){
   if(t>=100&&!oOwn[t-100]){oOwn[t-100]=1;oCn=0;if(O){for(let q=0;q<N;q++)if(ctype[q]===t)hpMax[q]=hp[q]=cellHp(t,grade[q]);oPend=oPend.filter(o=>o.t!==t);}}
@@ -2495,6 +2500,7 @@ function draw(){
 }
 let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now();
 function frame(now){
+  if(now-last<1000/64){requestAnimationFrame(frame);return;}   // never more than 60 frames a second (120Hz phones ran hot)
   const dt=Math.min(0.05,(now-last)/1000);last=now;
   if(!modalOpen())step(dt);
   draw();
@@ -2515,7 +2521,7 @@ function frame(now){
   if(fpsT>2){const fps=fpsN/fpsT;fpsT=0;fpsN=0;
     // Safari (low power mode / embedded frames) caps the frame rate at 30, which is not slowness: only drop quality when really slow,
     // never below 1x, and go back up when it is smooth again
-    runT+=2;const maxPR=Math.min(window.devicePixelRatio||1,1.5);
+    runT+=2;const maxPR=Math.min(window.devicePixelRatio||1,PR_MAX);
     if(runT>6&&fps<24&&pixelRatio>1){pixelRatio=Math.max(1,pixelRatio-0.25);renderer.setPixelRatio(pixelRatio);resize();}
     else if(fps>50&&pixelRatio<maxPR){pixelRatio=Math.min(maxPR,pixelRatio+0.25);renderer.setPixelRatio(pixelRatio);resize();}}
   requestAnimationFrame(frame);
