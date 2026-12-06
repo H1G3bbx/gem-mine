@@ -1852,14 +1852,12 @@ function oStampShape(kind,R){const s=new THREE.Shape();
 function inPoly(px,py,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>py)!==(b.y>py)&&px<(b.x-a.x)*(py-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
 let oStampN=0;
 const OSP={
-  // 割りくさび: a crack runs up the face, then a wide slab peels off and tips away from you
+  // 割りくさび: a crack runs up the face and the rock behind it crumbles (no prop in front of the player)
   o_wedge(o){const lv=S.spLv,w=o.s,h=4+0.3*lv,n=Math.round(h/CS),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
     const pts=[];for(let s=0;s<=h*1.6;s+=0.5){const x=ox+o.fx*s,z=oz+o.fz*s;pts.push([x,Math.min(o.hy+s*0.9,colTop(x,z)+0.15),z]);}
     zap(jag(pts[0],pts[pts.length-1],10),0xfff0c0,0.5);flash(o.hx,o.hy,o.hz,0.5,0xfff0c0,0.2);vib(15);
-    const g=oAdd(new THREE.Group()),slab=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.7),rockMat());slab.position.y=h/2;slab.position.z=-0.35;g.add(slab);
-    g.position.set(ox,0,oz);g.rotation.y=P.yaw;g.visible=false;
     oSink(ox+o.fx*0.9,oz+o.fz*0.9,Math.max(w,2),(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=-0.2&&f<=1.6?[n,0.3]:null;},o.d,o.mu,
-      {V:o.v,each:()=>{g.visible=true;oAnim(0.7,k=>{g.rotation.x=-k*k*1.4;oFade(g,1-k*k);},()=>{oDrop(g);burst(ox+o.fx*2,1,oz+o.fz*2,30,2);});}});},
+      {V:o.v,each:()=>{burst(ox+o.fx*2,o.hy+1,oz+o.fz*2,30,2);}});},
   // 型抜きプレス: a shadow, then a ★/♥/◆/● stamp drops from the sky and punches its shape into the slope
   o_stamp(o){const R=o.s,n=Math.round((2+0.25*S.spLv)/CS),kind=(oStampN++)%4,sh=oStampShape(kind,R),poly=sh.getPoints(24);
     const cx=o.hx+o.fx*(R+1),cz=o.hz+o.fz*(R+1),y0=colTop(cx,cz);
