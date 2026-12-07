@@ -366,6 +366,10 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
         <label for="auto">自動で掘る <input id="auto" type="checkbox" checked style="width:auto"></label>
         <p>オンだと、近くの岩盤に向くだけで掘る。オフだと「掘る」ボタンを押している間だけ掘る</p>
       </div>
+      <div class="set" id="handSet">
+        <label for="autoSell">自動で納品 <input id="autoSell" type="checkbox" checked style="width:auto"></label>
+        <p>オフだと吸った原石は貯まるだけ。マシーンに投げ込んで換金</p>
+      </div>
       <div class="set">
         <label for="reset">データ</label>
         <p id="cloudSt" class="cloud">☁ 確認中…</p>
@@ -736,6 +740,12 @@ const BAGS=[
   {name:"全自動回収機",c:Infinity,r:99,suck:true,direct:true,all:true,unlock:2e12,cost:4e10,desc:"鉱山に転がる原石を全部自動で回収して換金"},
 ];
 const bagDef=()=>BAGS[S.bagT];
+// ひげ: some players love throwing stones into the machine by hand. 自動で納品 OFF (S.manual) turns ポンプ直結 /
+// 全自動回収機 into a huge bag: stones are still sucked in, but they wait in the bag until you throw them in.
+// Its size follows how fast you dig (S.mr: stones a second, cave and outside apart) so it fills about every 5 / 10
+// minutes of full-speed digging at any stage, with a fixed floor so it is never small.
+const handIn=()=>!!(S.manual&&BAGS[S.bagT].direct);
+const mRate=()=>(S.mr&&S.mr[S.outside?"o":"c"])||0;
 const pickRadius=()=>bagDef().r*(bagDef().direct?1+0.1*S.bagLv:1);
 let SHOE_MAX=10;   // outside: 25 (ひげ: faster outside, but never so fast it can't be steered)
 const MPOL_COST=2e4;   // portable facet machine: polish from anywhere
@@ -833,7 +843,11 @@ const spdC=()=>S.outside&&S.out&&S.out.ps>0?colMul.spd/S.out.ps:colMul.spd;   //
 const toolHz=()=>TOOLS[S.tool].hz*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd;
 const toolYld=()=>TOOLS[S.tool].yld*(1+0.2*S.yldLv)*colMul.yld*exM.yld;
 const capOf=(t,lv)=>BAGS[t].c===Infinity?Infinity:Math.floor(BAGS[t].c*(1+0.2*lv));
-const capacity=()=>capOf(S.bagT,S.bagLv);
+const handCap=()=>{const a=BAGS[S.bagT].all;return Math.floor(Math.max(a?1e6:1e5,mRate()*(a?600:300))*(1+0.2*S.bagLv));};
+const capacity=()=>handIn()?handCap():capOf(S.bagT,S.bagLv);
+let mrW=0,mrT=0;   // stones dug in the current 10 s window (by bag weight)
+const feedRate=gain=>{for(const t in gain)mrW+=gain[t]*gemW(+t);};
+function tickRate(dt){mrT+=dt;if(mrT<10)return;const k=O?"o":"c";S.mr=S.mr||{};S.mr[k]=Math.max(mrW/mrT,(S.mr[k]||0)*0.99);mrW=mrT=0;}
 const RATE_MAX=20;
 const rateMult=lv=>1+0.1*lv;                 // max x3 (ひげ: the old uncapped rate was too strong)
 const speedOf=lv=>lv<=10?4.5+0.3*lv:7.5+0.5*(lv-10);   // cave max 7.5 m/s; outside up to Lv25 = 15 m/s
@@ -1737,14 +1751,14 @@ addEventListener("resize",()=>setTimeout(()=>{fitMoney();toolEl.dataset.fit="";f
 function hud(){
   guide();
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
-  setText(bagTx,bagDef().direct?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
-  bagEl.classList.toggle("full",bagTotal()>=capacity());bagEl.hidden=!!bagDef().direct;
+  setText(bagTx,bagDef().direct&&!handIn()?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
+  bagEl.classList.toggle("full",bagTotal()>=capacity());bagEl.hidden=bagDef().direct&&!handIn()&&bagCount()===0;
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
-  throwBtn.hidden=bagDef().direct||bagCount()===0;if(throwBtn.hidden)throwBtn.release();
+  throwBtn.hidden=bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
   // ひげ: 磨く stays folded into a small button unless you're at the polishing machine or just tapped it open
   if(polOpen&&performance.now()-polOpen>5000)polOpen=0;polBtn.classList.toggle("mini",!nearFM()&&!polOpen);
-  polBtn.classList.toggle("slot",!!bagDef().direct);polBtn.classList.toggle("solo",!!S.autoDig);
+  polBtn.classList.toggle("slot",bagDef().direct&&!handIn()&&bagCount()===0);polBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
@@ -1816,7 +1830,7 @@ function renderShop(){
   if(shopTab==="etc"){
     h+=`<h3>回収：${B.name}</h3>`;
     if(B.direct){const rN=B.r*(1+0.1*(S.bagLv+1));
-      h+=row({id:"bag",icon:bi,name:"吸い込み範囲",lv:S.bagLv,max:LV_MAX,pips:pips(S.bagLv),eff:S.bagLv<LV_MAX?`範囲 <b>${pickRadius().toFixed(1)}m</b> → <b>${rN.toFixed(1)}m</b>`:`範囲 <b>${pickRadius().toFixed(1)}m</b>`,price:S.bagLv<LV_MAX?cost.bag():null});
+      h+=row({id:"bag",icon:bi,name:"吸い込み範囲",lv:S.bagLv,max:LV_MAX,pips:pips(S.bagLv),eff:(S.bagLv<LV_MAX?`範囲 <b>${pickRadius().toFixed(1)}m</b> → <b>${rN.toFixed(1)}m</b>`:`範囲 <b>${pickRadius().toFixed(1)}m</b>`)+(handIn()?`<br>運べる量 <b>${fmt(capacity())}</b>`:""),price:S.bagLv<LV_MAX?cost.bag():null});
     }else h+=row({id:"bag",icon:bi,name:"拡張",lv:S.bagLv,max:LV_MAX,pips:pips(S.bagLv),eff:S.bagLv<LV_MAX?`運べる量 <b>${fmt(capacity())}</b> → <b>${fmt(capOf(S.bagT,S.bagLv+1))}</b>`:`運べる量 <b>${fmt(capacity())}</b>`,price:S.bagLv<LV_MAX?cost.bag():null});
     if(nb)h+=row({id:"bagT",icon:"icon_bag_"+BAG_ICON[S.bagT+1],name:"次："+nb.name,eff:nb.desc+(nb.c!==Infinity?`（<b>${fmt(nb.c)}個</b>から）`:""),note:nextBagOpen()?"":"今の回収道具をMAXにすると解放",price:nb.unlock,locked:!nextBagOpen(),cls:nextBagOpen()?"next":"locked"});
     {const c=S.compLv||0,ic=g=>`<img src="assets/gem_${GEMS[g].key}_rough.png" style="width:18px;vertical-align:middle">`,
@@ -1949,7 +1963,8 @@ document.querySelectorAll(".modal").forEach(m=>{
   m.addEventListener("pointerdown",e=>{if(e.target===m)m.hidden=true;});
   m.querySelector(".close").addEventListener("click",()=>{m.hidden=true;});
 });
-function syncSettings(){$("sens").value=S.sens;$("sensOut").textContent=(+S.sens).toFixed(2);$("fov").value=S.hfov;$("fovOut").textContent=S.hfov+"°";$("pan").checked=!!S.panini;$("auto").checked=!!S.autoDig;}
+function syncSettings(){$("sens").value=S.sens;$("sensOut").textContent=(+S.sens).toFixed(2);$("fov").value=S.hfov;$("fovOut").textContent=S.hfov+"°";$("pan").checked=!!S.panini;$("auto").checked=!!S.autoDig;$("autoSell").checked=!S.manual;$("handSet").hidden=!bagDef().direct;}
+$("autoSell").addEventListener("change",e=>{S.manual=!e.target.checked;save();hud();});
 $("auto").addEventListener("change",e=>{S.autoDig=e.target.checked;digBtn.hidden=S.autoDig;save();});
 $("sens").addEventListener("input",e=>{S.sens=+e.target.value;$("sensOut").textContent=S.sens.toFixed(2);save();});
 $("fov").addEventListener("input",e=>{S.hfov=+e.target.value;$("fovOut").textContent=S.hfov+"°";applyFov();save();});
@@ -2013,6 +2028,7 @@ function dropFrom(q,gain,mult){
   gain[t]=(gain[t]||0)+n;
 }
 function spawnGain(gain,at){
+  feedRate(gain);
   let top=-1;for(const t in gain)if(+t>top)top=+t;
   if(top>=0&&GEMS[top].fx>=2){burst(at.x,at.y,at.z,50,2);try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}}
   const dx=P.x-at.x,dz=P.z-at.z,l=Math.hypot(dx,dz)||1;
@@ -2170,6 +2186,7 @@ function oSinkNow(g,d,mu,opt,all){
 // ひげ: stones falling out of the rock and getting sucked in is half the fun, so outside tools still drop real stones.
 // They pop out where the rock broke (a few piles per gem, spread a little) instead of being thrown at your face.
 function oGain(gain,p){
+  feedRate(gain);
   for(const k in gain){const t=+k,n=gain[k];if(n<=0)continue;const m=Math.min(3,n);
     for(let j=0;j<m;j++){const a=Math.random()*Math.PI*2,r=Math.random()*1.2;
       spawnStone(t,Math.floor(n/m)+(j<n%m?1:0),p.x+Math.cos(a)*r,Math.max(0.5,p.y)+0.3,p.z+Math.sin(a)*r,Math.cos(a)*1.5,3+Math.random()*2,Math.sin(a)*1.5,0.25);}}}
@@ -2410,7 +2427,7 @@ function endBatch(){
     if(S.feverG>=FEVER_NEED){S.feverG=0;fever=FEVER_T;superF=Math.random()<SUPER_P;feverStart();}}
   batchN=0;
 }
-const batchRef=()=>capacity()===Infinity?Math.max(20,toolYld()*40):capacity();
+const batchRef=()=>bagDef().direct?Math.max(20,toolYld()*40):capacity();
 // Outside, the special stones are priced against the best ordinary stone you have sold out here so far (S.out.mx),
 // so a lucky ★10 or a 外の石 early on is a big jackpot without skipping the whole tool ladder.
 // ★10: ×20 of that (never more than its own price), mythic: ×100, ふつう70種: ×30 → ×470, 最上位30種: ×1000 → ×100万.
@@ -2629,11 +2646,11 @@ function step(dt){
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
   batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0)batchN=0;}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
-  throwT-=dt;
+  throwT-=dt;tickRate(dt);
   const md=Math.hypot(P.x-M.x,P.z-M.z);
   if(throwT<=0&&bagCount()>0&&(md<DEPOSIT_R||(throwHeld&&facingMachine()))){
-    const avail=q=>S.bag[q];
-    const types=bagDef().dump?GEMS.map((_,q)=>q).filter(q=>avail(q)>0):(()=>{let t=GEMS.length-1;while(t>=0&&avail(t)<=0)t--;return t<0?[]:[t];})();
+    const avail=q=>S.bag[q],dumpAll=bagDef().dump||bagDef().direct;
+    const types=dumpAll?GEMS.map((_,q)=>q).filter(q=>avail(q)>0):(()=>{let t=GEMS.length-1;while(t>=0&&avail(t)<=0)t--;return t<0?[]:[t];})();
     const y0=1.3,tx=M.x+(Math.random()-.5)*.6,tz=M.z+(Math.random()-.5)*.8;
     let apex=Math.min(5.2,Math.max(M.lip+.5,y0+0.6+md*0.18));
     if(S.three&&md>=DEPOSIT_R){const pk=rockPeak();   // スリーポイントシュート: only when aiming above the rock's top
@@ -2642,11 +2659,11 @@ function step(dt){
     const vy=Math.sqrt(40*(apex-y0)),ft=(vy+Math.sqrt(Math.max(0,vy*vy-40*(M.lip+.2-y0))))/20;
     const sx=P.x+Math.sin(P.yaw+0.5)*-0.3,sz=P.z+Math.cos(P.yaw+0.5)*-0.3;
     types.forEach(t=>{
-      const n=bagDef().dump?avail(t):Math.min(Math.max(1,Math.ceil(capacity()/10/gemW(t))),avail(t));
+      const n=dumpAll?avail(t):Math.min(Math.max(1,Math.ceil(capacity()/10/gemW(t))),avail(t));
       S.bag[t]-=n;
       spawnStone(t,n,sx,y0,sz,(tx-sx)/ft,vy,(tz-sz)/ft,9);
     });
-    throwT=bagDef().dump?0.4:0.08;if(md>=DEPOSIT_R&&types.length)swing=Math.max(swing,.6);
+    throwT=dumpAll?0.4:0.08;if(md>=DEPOSIT_R&&types.length)swing=Math.max(swing,.6);
   }
 
   if(FM.spin)FM.spin.rotation.y+=dt*(1+flashT*8);flashT=Math.max(0,flashT-dt);
@@ -2674,8 +2691,10 @@ function step(dt){
         {const mr=aliveN>350?4:0.5;for(const q of stones)if(q!==s&&q.alive&&q.sleep&&q.t===s.t&&(q.x-s.x)**2+(q.z-s.z)**2<mr&&Math.abs(q.y-s.y)<(aliveN>350?2:.6)){mergeInto(s,q);break;}}} // settled next to a pile of the same gem: becomes one bigger pile
     }else if(!solidAtWorld(s.x,s.y-r-.02,s.z)&&s.y>r+.001){s.sleep=false;}
     if(s.noPick<=0){
-      const B=bagDef(),space=cap-bagTotal();
-      if(B.all){s.allT=(s.allT||0)+dt;if(s.allT>0.35){s.allT=0;if(S.col[s.t]===0||(S.pmark&&S.pmark[s.t])){collect(s.t,s.n);s.alive=false;}else sell(s);continue;}}
+      const B=bagDef(),space=cap-bagTotal(),hand=handIn();
+      if(B.all){s.allT=(s.allT||0)+dt;if(s.allT>0.35){s.allT=0;if(S.col[s.t]===0||(S.pmark&&S.pmark[s.t])){collect(s.t,s.n);s.alive=false;continue;}
+        if(!hand){sell(s);continue;}
+        const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take>0){S.bag[s.t]+=take;s.n-=take;if(s.n<=0){s.alive=false;continue;}}}}
       if(space>0){const dx=s.x-P.x,dz=s.z-P.z,dy=s.y-P.y-1,d=Math.hypot(dx,dz);
         const pr=pickRadius();
         if(B.suck&&d<pr&&d>(O?2:1.2)){ // vacuum pull
@@ -2684,7 +2703,7 @@ function step(dt){
         }
         if(d<(B.suck?(O?2.1:1.3):pr)&&Math.abs(dy)<1.6){
           if(S.col[s.t]===0){collect(s.t,1);if(--s.n<=0){s.alive=false;continue;}} // a new kind of gem goes straight to the collection
-          if(B.direct){if(S.pmark&&S.pmark[s.t]){collect(s.t,s.n);s.alive=false;continue;}sell(s);continue;}
+          if(B.direct){if(S.pmark&&S.pmark[s.t]){collect(s.t,s.n);s.alive=false;continue;}if(!hand){sell(s);continue;}}
           const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take<=0)continue;S.bag[s.t]+=take;s.n-=take;if(s.n<=0)s.alive=false;}}
     }
   }
