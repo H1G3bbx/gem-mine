@@ -398,6 +398,11 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 <script>
 (function(){
 "use strict";
+// Image version. Change it whenever any file in assets/ is replaced: every image URL gets ?v=AV, so phones (above all
+// the iPhone home-screen app, ひげ 2026-12-08) fetch the new picture instead of keeping the cached one. Changing it
+// also changes this script, so 設定's update check lights up "新しい版あり" even when only pictures changed.
+const AV="20261208";
+document.querySelectorAll('img[src^="assets/"]').forEach(i=>{const s=i.getAttribute("src");if(s.indexOf("?")<0)i.src=s+"?v="+AV;});
 // ================= data =================
 // 16 gems, deeper = rarer. key = image file name (gem_<key>_rough.png). art:false = painted image not made yet (tinted stand-in).
 // fx: 0 plain, 1 soft glow, 2 big glow + sparkles + pulse (the "this is insane" stones). shift: colour animates.
@@ -1284,7 +1289,7 @@ const headlamp=new THREE.PointLight(0xfff0d8,16,26,1.2);headlamp.position.set(0,
 
 // textures (painted assets). Missing files just leave the plain colors.
 const texLoader=new THREE.TextureLoader();
-function tex(name,rx,ry){const t=texLoader.load("assets/"+name);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=4;return t;}
+function tex(name,rx,ry){const t=texLoader.load("assets/"+name+"?v="+AV);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=4;return t;}
 // cavern: round floor, rock wall all around, dark ceiling
 if(O)outScene();else{
   const floorMat=stdMat({color:0x8a7a6c,roughness:1,map:tex("tex_floor_dirt.jpg",14,14)});
@@ -1513,7 +1518,7 @@ const machineTag=(()=>{const c=document.createElement("canvas");c.width=256;c.he
 const FM={x:4,z:26,r:2.4};
 const shelfSlots=[];
 const shelfCv=document.createElement("canvas");shelfCv.width=shelfCv.height=1024;const shelfTex=new THREE.CanvasTexture(shelfCv);shelfTex.colorSpace=THREE.SRGBColorSpace;
-const shelfImgs=[];function shelfImg(t){let im=shelfImgs[t];if(!im){im=shelfImgs[t]=new Image();im.onload=()=>updateShelf();im.src="assets/gem_"+GEMS[t].key+"_cut.png";}return im;}
+const shelfImgs=[];function shelfImg(t){let im=shelfImgs[t];if(!im){im=shelfImgs[t]=new Image();im.onload=()=>updateShelf();im.src="assets/gem_"+GEMS[t].key+"_cut.png?v="+AV;}return im;}
 {
   const brass=stdMat({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
   const dark=stdMat({color:0x3a2630,roughness:.6,metalness:.2});
@@ -1548,7 +1553,7 @@ const DEPOSIT_R=3.2;
 const R=0.2, MAX=500;
 const stoneGeo=new THREE.PlaneGeometry(R*2.6,R*2.6);
 // stand-in art: the quartz cluster recoloured (crystal pixels only) until the painted image exists
-const baseRough=new Image();baseRough.src="assets/gem_quartz_rough.png";
+const baseRough=new Image();baseRough.src="assets/gem_quartz_rough.png?v="+AV;
 function tintTex(g){
   const c=document.createElement("canvas");c.width=c.height=256;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
   const paint=()=>{const x=c.getContext("2d");x.clearRect(0,0,256,256);x.drawImage(baseRough,0,0,256,256);
@@ -1610,11 +1615,11 @@ function burst(x,y,z,n,pow){pow=pow||1;for(let q=0;q<n;q++){const p=sp.find(p=>p
 
 // ---------- held tool: painted arm overlay (HTML image, so it never warps with the view) ----------
 const BAG_ICON=["sack","crate","wheelbarrow","pump","direct","auto"];
-[...new Set(TOOLS.map(t=>t.arm))].forEach(a=>{const i=new Image();i.src="assets/ref_arm_"+a+"_v2.png";});
+[...new Set(TOOLS.map(t=>t.arm))].forEach(a=>{const i=new Image();i.src="assets/ref_arm_"+a+"_v2.png?v="+AV;});
 const handImg=document.getElementById("handImg");
 let swing=0,bob=0;
 const toolIcon=t=>"icon_tool_"+(TOOLS[t].ico||TOOLS[t].key);
-function showTool(){handImg.src="assets/ref_arm_"+TOOLS[S.tool].arm+"_v2.png";document.getElementById("toolIco").src="assets/"+toolIcon(S.tool)+".png";}
+function showTool(){handImg.src="assets/ref_arm_"+TOOLS[S.tool].arm+"_v2.png?v="+AV;document.getElementById("toolIco").src="assets/"+toolIcon(S.tool)+".png?v="+AV;}
 showTool();
 
 // ---------- view: wide but not stretched ----------
@@ -1790,7 +1795,7 @@ function hud(){
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
   setText(bagTx,bagDef().direct&&!handIn()?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
   bagEl.classList.toggle("full",bagTotal()>=capacity());bagEl.hidden=bagDef().direct&&!handIn()&&bagCount()===0;
-  const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
+  const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png?v="+AV;if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
   // ひげ (2026-12-07): holding 投げる keeps throwing whatever the pump brings in, so the button stays while it is held
   throwBtn.hidden=bagCount()===0&&!throwHeld;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
@@ -1819,7 +1824,7 @@ const nextBagOpen=()=>!!BAGS[S.bagT+1]&&S.bagLv>=LV_MAX;
 const pips=lv=>`<div class="pips">${Array.from({length:LV_MAX},(_,q)=>`<i class="${q<lv?"on":""}"></i>`).join("")}</div>`;
 function row(o){
   const dis=o.dis!==undefined?o.dis:(o.price===null||S.money<o.price||o.locked);
-  return `<div class="up${o.cls?" "+o.cls:""}">${o.icon?`<img class="ic" src="assets/${o.icon}.png" alt="">`:""}<div class="nm">${o.name}${o.lv!=null?`<small>Lv ${o.lv}${o.max?" / "+o.max:""}</small>`:""}</div>
+  return `<div class="up${o.cls?" "+o.cls:""}">${o.icon?`<img class="ic" src="assets/${o.icon}.png?v=${AV}" alt="">`:""}<div class="nm">${o.name}${o.lv!=null?`<small>Lv ${o.lv}${o.max?" / "+o.max:""}</small>`:""}</div>
   <div class="ef">${o.eff}</div>${o.pips||""}${o.note?`<div class="ms">${o.note}</div>`:""}
   <button type="button" data-up="${o.id}" ${dis?"disabled":""}>${o.label||(o.price===null?"MAX":fmt(o.price)+"円")}</button></div>`;
 }
@@ -1829,9 +1834,9 @@ let shopView="list",shopPage="";
 function toolCards(){
   return `<div class="tgrid">`+TOOLS.map((t,q)=>{
     if(q>S.toolMax+3)return "";
-    if(q<=S.toolMax)return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
-    if(q===S.toolMax+1)return `<button type="button" class="tcard buy" data-up="tool" ${S.money<t.unlock?"disabled":""}><img src="assets/${toolIcon(q)}.png" alt="">${t.name}<small>${fmt(t.unlock)}円</small></button>`;
-    return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png" alt="">？？？</div>`;
+    if(q<=S.toolMax)return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
+    if(q===S.toolMax+1)return `<button type="button" class="tcard buy" data-up="tool" ${S.money<t.unlock?"disabled":""}><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}<small>${fmt(t.unlock)}円</small></button>`;
+    return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">？？？</div>`;
   }).join("")+`</div>`;
 }
 function renderShop(){
@@ -1842,7 +1847,7 @@ function renderShop(){
   if(shopTab==="tool"&&shopView==="list")h+=toolCards();
   if(shopTab==="tool"&&shopView==="detail"){
     const hzN=T.hz*(1+0.1*(S.spdLv+1))*spdC()*exM.spd*(spAct()==="spin"?spVal():1),yN=T.yld*(1+0.2*(S.yldLv+1))*colMul.yld*exM.yld;
-    h+=`<div class="target"><button type="button" class="back" data-up="back">◀</button><img src="assets/${ti}.png" alt=""><b>${T.name}</b></div>`;
+    h+=`<div class="target"><button type="button" class="back" data-up="back">◀</button><img src="assets/${ti}.png?v=${AV}" alt=""><b>${T.name}</b></div>`;
     h+=row({id:"spd",icon:ti,name:"速さ",lv:S.spdLv,max:LV_MAX,pips:pips(S.spdLv),eff:S.spdLv<LV_MAX?`<b>${hzF(toolHz())}</b> → <b>${hzF(hzN)}</b> 回/秒`:`<b>${hzF(toolHz())}</b> 回/秒`,price:S.spdLv<LV_MAX?cost.spd():null});
     h+=row({id:"yld",icon:ti,name:"獲得量",lv:S.yldLv,max:LV_MAX,pips:pips(S.yldLv),eff:S.yldLv<LV_MAX?`<b>×${fmt(toolYld())}</b> → <b>×${fmt(yN)}</b>`:`<b>×${fmt(toolYld())}</b>`,price:S.yldLv<LV_MAX?cost.yld():null});
     if(T.sp){const SP=SPECIAL[T.sp],now=SP.val(S.spLv);
@@ -1861,8 +1866,8 @@ function renderShop(){
     GEMS.forEach((g,t)=>{const k=short[EX_KIND(t)];
       if(!S.col[t])return;
       const lv=exLv(S.tool,t),c=exCost(t,lv),have=S.col[t]-1,full=exFull(t);
-      h+=`<button type="button" class="gtile" data-up="ex${t}" ${have<c||full?"disabled":""}><img src="assets/gem_${g.key}_cut.png" alt=""><i>${k}${pcT(exPer(t))}</i>${lv?`<u>Lv${lv}</u>`:""}<em>${full?"MAX":fmt(have)+"/"+fmt(c)}</em></button>`;});
-    {const un=GEMS.filter((_,t)=>gemSeen(t)&&!S.col[t]).length;if(un)h+=`<div class="gtile no"><img src="assets/gem_quartz_cut.png" alt=""><i>？×${un}</i></div>`;}
+      h+=`<button type="button" class="gtile" data-up="ex${t}" ${have<c||full?"disabled":""}><img src="assets/gem_${g.key}_cut.png?v=${AV}" alt=""><i>${k}${pcT(exPer(t))}</i>${lv?`<u>Lv${lv}</u>`:""}<em>${full?"MAX":fmt(have)+"/"+fmt(c)}</em></button>`;});
+    {const un=GEMS.filter((_,t)=>gemSeen(t)&&!S.col[t]).length;if(un)h+=`<div class="gtile no"><img src="assets/gem_quartz_cut.png?v=${AV}" alt=""><i>？×${un}</i></div>`;}
     h+=`</div>`;
   }
   if(shopTab==="etc"){
@@ -1871,7 +1876,7 @@ function renderShop(){
       h+=row({id:"bag",icon:bi,name:"吸い込み範囲",lv:S.bagLv,max:LV_MAX,pips:pips(S.bagLv),eff:(S.bagLv<LV_MAX?`範囲 <b>${pickRadius().toFixed(1)}m</b> → <b>${rN.toFixed(1)}m</b>`:`範囲 <b>${pickRadius().toFixed(1)}m</b>`)+(handIn()?`<br>運べる量 <b>${fmt(capacity())}</b>`:""),price:S.bagLv<LV_MAX?cost.bag():null});
     }else h+=row({id:"bag",icon:bi,name:"拡張",lv:S.bagLv,max:LV_MAX,pips:pips(S.bagLv),eff:S.bagLv<LV_MAX?`運べる量 <b>${fmt(capacity())}</b> → <b>${fmt(capOf(S.bagT,S.bagLv+1))}</b>`:`運べる量 <b>${fmt(capacity())}</b>`,price:S.bagLv<LV_MAX?cost.bag():null});
     if(nb)h+=row({id:"bagT",icon:"icon_bag_"+BAG_ICON[S.bagT+1],name:"次："+nb.name,eff:nb.desc+(nb.c!==Infinity?`（<b>${fmt(nb.c)}個</b>から）`:""),note:nextBagOpen()?"":"今の回収道具をMAXにすると解放",price:nb.unlock,locked:!nextBagOpen(),cls:nextBagOpen()?"next":"locked"});
-    {const c=S.compLv||0,ic=g=>`<img src="assets/gem_${GEMS[g].key}_rough.png" style="width:18px;vertical-align:middle">`,
+    {const c=S.compLv||0,ic=g=>`<img src="assets/gem_${GEMS[g].key}_rough.png?v=${AV}" style="width:18px;vertical-align:middle">`,
        tag=cc=>[1,2,3].map(w=>{const g=cc-1-(w-1)*4;return g>=0?`${ic(g)}<b>1/${Math.pow(10,w)}</b>`:"";}).filter(Boolean).join(" "),
        now=tag(c)||"—",nx=tag(c+1);
      if(!B.direct)h+=row({id:"comp",icon:"gem_quartz_rough",name:"圧縮",lv:c,max:COMP_MAX,eff:c<COMP_MAX?`${now} → ${nx}`:now,price:c<COMP_MAX?cost.comp():null});}
@@ -1988,7 +1993,7 @@ function renderCol(){
     h+=`<button type="button" class="cgh${shut?" shut":""}" data-cg="${r}"><span>${bandName(ts[0])}</span><i>${own} / ${ts.length}</i><b>${shut?"▶":"▼"}</b></button>`;
     if(shut)continue;
     h+=ts.map(t=>{const g=GEMS[t],n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
-      return `<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");}
+      return `<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png?v=${AV}" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");}
   $("cols").innerHTML=h;
 }
 $("cols").addEventListener("click",e=>{const b=e.target.closest("[data-cg]");if(!b)return;const v=b.dataset.cg,sh=S.colShut||(S.colShut={});
@@ -2581,13 +2586,13 @@ function renderPol(){
   const direct=bagDef().direct,mk=t=>S.pmark&&S.pmark[t],allOn=k=>{const g=polGroup(k);return g.length&&g.every(mk);};
   if(direct){let h=`<div class="pks">`+["yld","spd","dmg"].filter(k=>polGroup(k).length).map(k=>`<button type="button" class="pk${allOn(k)?" on":""}" data-pk="${k}">${EX_NAME[k]==="掘る速さ"?"速さ":EX_NAME[k]}</button>`).join("")+`</div>`;
     for(let r=0;r<14;r++){const g=polGroup("r"+r);if(!g.length)continue;
-      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${bandName(r<10?r*10:[100,120,150,170][r-10])}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
+      h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${bandName(r<10?r*10:[100,120,150,170][r-10])}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png?v=${AV}" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
     $("pols").innerHTML=h||`<p class="exnote">—</p>`;return;}
   $("pols").innerHTML=GEMS.map((g,t)=>{
     if(direct){if(!S.col[t]&&!(S.pmark&&S.pmark[t]))return "";const on=S.pmark&&S.pmark[t];
-      return `<button type="button" class="gtile${on?" mk":""}" data-pol="${t}"><img src="assets/gem_${g.key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`;}
+      return `<button type="button" class="gtile${on?" mk":""}" data-pol="${t}"><img src="assets/gem_${g.key}_cut.png?v=${AV}" alt=""><em>${fmt(S.col[t])}</em></button>`;}
     const n=S.bag[t];if(!n)return "";
-    return `<button type="button" class="gtile" data-pol="${t}"><img src="assets/gem_${g.key}_rough.png" alt=""><em>${fmt(n)}</em></button>`;
+    return `<button type="button" class="gtile" data-pol="${t}"><img src="assets/gem_${g.key}_rough.png?v=${AV}" alt=""><em>${fmt(n)}</em></button>`;
   }).join("")||`<p class="exnote">—</p>`;
 }
 $("pols").addEventListener("click",e=>{
@@ -2609,12 +2614,12 @@ const bandName=t=>{if(t<100)return stars(t);const g=GRP(t),a=[100,120,150,170,20
 // The pictures of queued gems are loaded ahead, and the picture stays hidden until the right one is ready.
 const rvPre={};function rvLoad(src){if(!rvPre[src]){const im=new Image();im.src=src;rvPre[src]=im;}return rvPre[src];}
 function rvShow(src){const img=$("rvImg");img.style.visibility="hidden";img.onload=()=>{img.style.visibility="";};img.src=src;if(img.complete&&img.naturalWidth)img.style.visibility="";}
-function reveal(t){revealQ.push(t);if(typeof t==="number"){rvLoad("assets/gem_"+GEMS[t].key+"_cut.png");if(MYTH(t)||OTOP(t))rvLoad("assets/gem_"+GEMS[t].key+"_rough.png");}if(!revealOn)nextReveal();}
+function reveal(t){revealQ.push(t);if(typeof t==="number"){rvLoad("assets/gem_"+GEMS[t].key+"_cut.png?v="+AV);if(MYTH(t)||OTOP(t))rvLoad("assets/gem_"+GEMS[t].key+"_rough.png?v="+AV);}if(!revealOn)nextReveal();}
 function nextReveal(){
   const t=revealQ.shift(),el=$("reveal");if(t===undefined){revealOn=false;el.hidden=true;return;}
   revealOn=true;
   if(typeof t==="object"){const o=OUGI[t.ougi];el.className="big";el.hidden=false;el.querySelectorAll(".whiteout").forEach(w=>w.remove());
-    rvShow("assets/ref_arm_fist_v2.png");$("rvName").textContent="奥義・"+o.name;$("rvStars").textContent="◆".repeat(t.ougi+1);$("rvBonus").textContent="";
+    rvShow("assets/ref_arm_fist_v2.png?v="+AV);$("rvName").textContent="奥義・"+o.name;$("rvStars").textContent="◆".repeat(t.ougi+1);$("rvBonus").textContent="";
     const rv=el.querySelector(".rv");rv.style.animation="none";void rv.offsetWidth;rv.style.animation="";
     const w=document.createElement("div");w.className="whiteout";el.appendChild(w);shake=1;try{navigator.vibrate&&navigator.vibrate([60,40,60,40,200]);}catch(_){}
     const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}if(el._m){clearTimeout(el._m);el._m=0;}el.onclick=null;if(revealQ.length){nextReveal();return;}el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
@@ -2622,7 +2627,7 @@ function nextReveal(){
   const g=GEMS[t],myth=MYTH(t)||OTOP(t),big=t>=70,stay=t>=100;   // ひげ: a new 外の石 stays in the middle of the screen until you tap it
   el.className=myth?"big myth":big?"big":"";el.hidden=false;el.querySelectorAll(".whiteout").forEach(w=>w.remove());
   const k=COL_KIND(t),ek=EX_KIND(t),pc=v=>"+"+(v*100<10?(v*100).toFixed(1):Math.round(v*100))+"%";
-  rvShow("assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png");$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
+  rvShow("assets/gem_"+g.key+"_"+(myth?"rough":"cut")+".png?v="+AV);$("rvName").textContent=g.name;$("rvStars").textContent=stars(t);
   $("rvBonus").textContent=`${COL_NAME[k]} ${pc(colPowAt(t,1))}`+(ek!==k?`　強化：${EX_NAME[ek]}`:"");
   const rv=el.querySelector(".rv");rv.style.animation="none";void rv.offsetWidth;rv.style.animation="";
   let dur=2300;const img=$("rvImg"),cb=$("rvClose");img.classList.remove("charge");cb.hidden=true;
@@ -2630,7 +2635,7 @@ function nextReveal(){
   // ひげ: big gem reveals close only with the 閉じる button (no auto close, no tap-anywhere)
   const CHARGE=4600;
   if(myth){void img.offsetWidth;img.classList.add("charge");
-    el._m=setTimeout(()=>{el._m=0;img.classList.remove("charge");const w=document.createElement("div");w.className="whiteout";el.appendChild(w);rvShow("assets/gem_"+g.key+"_cut.png");shake=1;
+    el._m=setTimeout(()=>{el._m=0;img.classList.remove("charge");const w=document.createElement("div");w.className="whiteout";el.appendChild(w);rvShow("assets/gem_"+g.key+"_cut.png?v="+AV);shake=1;
       try{navigator.vibrate&&navigator.vibrate([200,80,400]);}catch(_){}
       el._m=setTimeout(()=>{el._m=0;cb.hidden=false;},1200);},CHARGE);}
   else if(big||stay)el._m=setTimeout(()=>{el._m=0;cb.hidden=false;},600);
@@ -2664,7 +2669,7 @@ function scanMyth(dt){
     for(const o of oPend){if(shown.length>=PIL_N)break;const gi=o.gc%GW,gk=(o.gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS;
       if(!shown.some(v=>Math.hypot(v.x-x,v.z-z)<2))shown.push({x,z,t:o.t});}}
   pillars.forEach((m,i)=>{const o=shown[i];m.visible=!!o;if(o){m.position.set(o.x,O?160:20,o.z);m.material.color.set(GEMS[o.t].color);}});
-  mythHere=best&&bd<3.6?best:null;getBtn.hidden=!mythHere;if(mythHere){const s="assets/gem_"+GEMS[mythHere.t].key+"_rough.png";if($("getImg").dataset.s!==s){$("getImg").dataset.s=s;$("getImg").src=s;}}
+  mythHere=best&&bd<3.6?best:null;getBtn.hidden=!mythHere;if(mythHere){const s="assets/gem_"+GEMS[mythHere.t].key+"_rough.png?v="+AV;if($("getImg").dataset.s!==s){$("getImg").dataset.s=s;$("getImg").src=s;}}
 }
 getBtn.addEventListener("click",()=>{const m=mythHere;if(!m||m.l>=colH[m.c]||ctype[idx(m.c,m.l)]!==m.t)return;
   cellPos(idx(m.c,m.l),tmpV);burst(tmpV.x,tmpV.y,tmpV.z,80,3);flash(tmpV.x,tmpV.y,tmpV.z,4,GEMS[m.t].color,1.2);
