@@ -668,6 +668,9 @@ const OLD_IDS=TOOLS50.map(t=>t.key);
 const CAVE_IDS=["fist","chisel","hammer","pickaxe","shovel","twinpick","boomerang","drill","jackhammer","chainsaw","waterjet","magnet","dynamite","blaster","chainblast","sonic","freeze","lightning","vacuum","laser"];
 const TOOLS=CAVE_IDS.map((k,j)=>{const own=TOOLS50.find(t=>t.key===k),slot=TOOLS50[j],f=slot.hz/own.hz;
   return Object.assign({},own,{tier:slot.tier,dmg:slot.dmg*f,yld:slot.yld*f,unlock:slot.unlock,c:slot.c.slice()});});
+// ひげ (2026-12-07): 発破 hits from 25m, but 連鎖発破 and the tools after it only reached 3.2m, so where 発破 worked the new
+// tool lit nothing (the aim dot stayed white). A newer tool never reaches less than the one before it.
+for(let j=1;j<TOOLS.length;j++)TOOLS[j].reach=Math.max(TOOLS[j].reach,TOOLS[j-1].reach);
 const STAGE_GEN=[0.0, 0.6, 1.2, 1.8, 2.58, 4.01, 4.61, 5.22, 6.48, 8.19, 9.54, 10.14, 10.74, 11.44, 12.15, 13.3, 15.05, 16.61, 18.43, 19.16, 21.49, 24.61, 27.73, 31.23, 34.74, 39.93, 41.65, 48.66, 50.74, 55.41, 58.53, 63.72, 87.09, 92.29, 101.63, 108.0, 120.98, 136.56, 147.47, 163.05, 177.07, 191.1, 202.52, 233.69, 251.87, 272.64, 301.21, 328.47, 364.83, 407.68, 466.11];   // mountain count at which tool i's rock becomes the surface
 const WORTH={g1:21.49,b1:1.894022,b2:1.058586};
 const R_=v=>`半径 <b>${v.toFixed(1)}m</b>`,M_=v=>`<b>${v.toFixed(0)}m</b>`,N_=(v,u)=>`<b>${v}</b>${u||""}`;
@@ -2111,7 +2114,9 @@ let jetFx=0,shake=0,digMul=1;
 const clock=()=>performance.now()/1000;
 const frozen=new Map();
 // ---- cell shapes ----
-function eachVisible(fn){for(const L of [lists.rock,lists.vein])for(let i=0;i<L.length;i++){const q=L[i],c=Math.floor(q/NY),l=q%NY;if(l<colH[c])fn(c,l,q);}}
+// only the top cell of each column: rock breaks from the top (cave and outside), so a side cell picked here would do nothing
+// (連鎖発破's later blasts, 雷撃ロッド's jumps, 吸岩機 ... landed on cliff sides and broke nothing)
+function eachVisible(fn){for(const L of [lists.rock,lists.vein])for(let i=0;i<L.length;i++){const q=L[i],c=Math.floor(q/NY),l=q%NY;if(l===colH[c]-1&&topIn(c))fn(c,l,q);}}
 function visibleWithin(x,y,z,r,f){const out=[];eachVisible((c,l,q)=>{cellPos(q,tmpV);const dx=tmpV.x-x,dy=tmpV.y-y,dz=tmpV.z-z,d=Math.hypot(dx,dy,dz);
   if(d<=r&&(!f||f(c,l,q,dx,dy,dz,d)))out.push({c,l,x:tmpV.x,y:tmpV.y,z:tmpV.z});});return out;}
 const inCone=(cosA)=>(c,l,q,dx,dy,dz,d)=>d>0.01&&(dx*fwd.x+dy*fwd.y+dz*fwd.z)/d>cosA;
@@ -2152,7 +2157,7 @@ const fistWind=()=>{const L=fistL(),o=S.ougi||0;return {
   fan:o>=4?Math.max(3,3+Math.floor((L-8)/1.5)):1,       // number of blades
   spread:o>=4?Math.min(Math.PI*0.9,0.25+0.06*(L-8)):0,  // fan angle
   waves:o>=5?Math.max(1,1+Math.floor((L-16)/2)):0};};   // extra waves after each punch
-const reachOf=()=>FIST()?fistWind().reach:TOOLS[S.tool].reach;
+const reachOf=()=>FIST()?fistWind().reach:spAct()==="jet"?Math.max(spVal(),TOOLS[S.tool].reach):TOOLS[S.tool].reach;
 function checkOugi(){
   if(!FIST()||S.spdLv<LV_MAX||S.yldLv<LV_MAX)return;
   const o=S.ougi||0;if(o<OUGI.length&&exM.dmg>=OUGI[o].need){S.ougi=o+1;revealQ.push({ougi:o});if(!revealOn)nextReveal();save();}
@@ -2281,7 +2286,7 @@ const OSP={
       if(Math.random()<0.5)burst(x,colTop(x,z)+0.2,z,2,0.8);},
       ()=>oAnim(0.8,(k,dt)=>{curl.position.y+=dt*10;curl.rotation.z+=dt*12;oFade(curl,1-k);},()=>oDrop(curl)));},
   // 浮かせ風船: balloons lift a square pillar out of the slope; up high it pops into a rain of stones
-  o_balloon(o){const a=o.s,dep=Math.min(10,4+0.5*S.spLv),n=Math.round(dep/CS),cx=o.hx+o.fx*(a/2+1.5),cz=o.hz+o.fz*(a/2+1.5),y0=colTop(cx,cz);
+  o_balloon(o){const a=o.s,dep=Math.min(10,4+0.5*S.spLv),n=Math.round(dep/CS),cx=o.hx+o.fx*a/4,cz=o.hz+o.fz*a/4,y0=colTop(cx,cz);   // over the aimed rock (it used to sit past it, often on rock too high to dig)
     oSink(cx,cz,a,(x,z)=>{const [u,f]=oLocal(x,z,cx,cz,o.fx,o.fz);return Math.abs(u)<=a/2&&Math.abs(f)<=a/2?[n,0]:null;},o.d,o.mu,{V:o.v,keep:true,done:gain=>{
       const hb=Math.min(dep,Math.max(1,y0)),g=oAdd(new THREE.Group()),box=new THREE.Mesh(new THREE.BoxGeometry(a,hb,a),rockMat());g.add(box);
       const cols=[0xff4060,0xffd040,0x40c0ff,0x60e070,0xff80d0];
@@ -2295,13 +2300,15 @@ const OSP={
         oGain(gain,{x:cx,y,z:cz});});}});},
   // 引っこ抜きウインチ: the hook flies deep into the mountain, the cable snaps tight, and the band between collapses
   // from the far end to your feet like dominoes; the stones pile up at your feet
-  o_winch(o){const D=o.s,w=1,n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
+  o_winch(o){   // the band runs toward the rock you aim at (it used to go straight ahead, past the aimed rock, and could miss it all)
+    {const dx=o.hx-P.x,dz=o.hz-P.z,l=Math.hypot(dx,dz);if(l>0.3)o=Object.assign({},o,{fx:dx/l,fz:dz/l,rx:-dz/l,rz:dx/l});}
+    const D=Math.max(o.s,Math.hypot(o.hx-P.x,o.hz-P.z)+1),w=1,n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
     const hook=oAdd(new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,8),oMat(0x9aa4b0)));hook.rotation.x=-Math.PI/2;hook.rotation.order="YXZ";hook.rotation.y=P.yaw;
     const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),cable=oAdd(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0x303030})));cable.frustumCulled=false;
     const hx0=P.x+o.rx*0.3+o.fx*0.6,hz0=P.z+o.rz*0.3+o.fz*0.6,setCable=(x,y,z)=>{const p=lg.attributes.position;p.setXYZ(0,hx0,EYE()-0.3,hz0);p.setXYZ(1,x,y,z);p.needsUpdate=true;};
     oAnim(0.3,k=>{const y0=EYE()-0.3,x=hx0+(ex-hx0)*k,y=y0+(ey-y0)*k+2*k*(1-k),z=hz0+(ez-hz0)*k;hook.position.set(x,y,z);setCable(x,y,z);},()=>{
       flash(ex,ey,ez,1.2,0xd0e0ff,0.3);vib(12);
-      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=1.5&&f<=D?[n,0.35+(1-f/D)*0.9]:null;},o.d,o.mu,
+      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0.5&&f<=D?[n,0.35+(1-f/D)*0.9]:null;},o.d,o.mu,
         {V:o.v,at:{x:P.x+o.fx*2.2,y:P.y+1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
       oAnim(1.3,k=>{const kk=Math.max(0,(k-0.25)/0.75),x=ex+(hx0-ex)*kk,z=ez+(hz0-ez)*kk,y=colTop(x,z)+0.4;hook.position.set(x,y,z);setCable(x,y,z);},()=>{oDrop(hook);oDrop(cable);});});},
   // 暴走丸ノコ: a giant saw runs up the mountain on its own and slits a narrow, deep canyon
@@ -2345,9 +2352,15 @@ function dig(){
     const at=smashAt(list,d,mu);if(at){burst(at.x,1.2,at.z,30,2.2);flash(at.x,1.2,at.z,2.2,col,0.25);}shake=.25;return;
   }
   if(SPA==="jet"||SPA==="laser"){ // a beam that pierces N cells
-    const reach=SPA==="jet"?v:T.reach,pierce=SPA==="jet"?Math.round(3+v-7):v,list=[];let endT=reach;
-    rayCells(reach,(c,l,t)=>{list.push({c,l});endT=t;return list.length>=pierce;});
-    jetFx=0.12;jetEnd=endT;beam.material.color.set(col);smashAt(list,d,mu);return;
+    // rock only breaks from the top (cave and outside), so the beam goes to the aimed top cell and runs on over the tops of
+    // the columns behind it. It used to go straight ahead into the side of the rock, where nothing could break.
+    const reach=reachOf(),pierce=SPA==="jet"?Math.round(3+v-7):v,hit=findTarget(reach);if(!hit)return;
+    const ex=P.x,ey=EYE(),ez=P.z;cellPos(idx(hit.c,hit.l),tmpV);jetTo.copy(tmpV);
+    let dx=tmpV.x-ex,dz=tmpV.z-ez;const hl=Math.hypot(dx,dz)||1;dx/=hl;dz/=hl;
+    const list=[{c:hit.c,l:hit.l}],seen=new Set([hit.c]);
+    for(let s=hl;s<=reach+0.3&&list.length<pierce;s+=CS*0.5){const c=colAt(ex+dx*s,ez+dz*s);if(c<0||seen.has(c))continue;seen.add(c);
+      if(!colH[c])continue;const l=colH[c]-1;cellPos(idx(c,l),tmpV);if(tmpV.y>P.y+O_ABOVE)continue;list.push({c,l});jetTo.copy(tmpV);}
+    jetFx=0.12;beam.material.color.set(col);smashAt(list,d,mu);return;
   }
   const hit=findTarget(reachOf());
   if(!hit)return;
@@ -2378,7 +2391,7 @@ function dig(){
     for(let n=0;n<v&&cand.length;n++){let bi=-1,bd=2.6;for(let i=0;i<cand.length;i++){const e=cand[i],dd=Math.hypot(e.x-cur[0],e.y-cur[1],e.z-cur[2]);if(dd<bd&&dd>0.3){bd=dd;bi=i;}}
       if(bi<0)break;const e=cand.splice(bi,1)[0];const a=cellsInSphere(e.x,e.y,e.z,0.6);for(const x of a)L.push(x);cur=[e.x,e.y,e.z];path.push(cur);}
     smashAt(L,d,mu);const pts=[];for(let i=0;i+1<path.length&&pts.length<60;i++){const j=jag(path[i],path[i+1],3);for(const p of j)pts.push(p);}zap(pts,col,0.2);flash(hx,hy,hz,1,col,0.2);return;}
-  case "vacuum":{const L=visibleWithin(P.x,1.6,P.z,v,inCone(Math.cos(0.55)));L.push(H);smashAt(L,d*0.5,mu);flash(P.x+fx*v*0.6,1.4,P.z+fz*v*0.6,v*0.5,col,0.25);return;}
+  case "vacuum":{const L=visibleWithin(P.x,P.y+1,P.z,v,(c,l,qq,dx,dy,dz)=>{const h=Math.hypot(dx,dz);return h>0.01&&(dx*fx+dz*fz)/h>Math.cos(0.55);});for(let i=L.length-1;i>=0;i--)L.push({c:L[i].c,l:L[i].l-1});L.push(H);smashAt(L,d*0.5,mu);flash(P.x+fx*v*0.6,1.4,P.z+fz*v*0.6,v*0.5,col,0.25);return;}
   case "wheel":{wheelA+=0.6;const cx=P.x+fx*(v+0.8),cz=P.z+fz*(v+0.8),cy=v;const L=[H];
     for(let k=0;k<12;k++){const a=wheelA+k/12*Math.PI*2,px=cx+fx*v*Math.cos(a),py=cy+v*Math.sin(a),pz=cz+fz*v*Math.cos(a);const b=cellsInSphere(px,py,pz,0.55);for(const e of b)L.push(e);}
     smashAt(L,d,mu);flash(cx,cy,cz,v,col,0.2);return;}
@@ -2428,7 +2441,7 @@ function dig(){
   if(FIST()&&(S.ougi||0)>0){fistArt(d,mu,H);return;}
   const at=smashAt([H],d,mu);if(at)burst(at.x,at.y,at.z,8,1.2);   // ドリル etc: one cell, fast
 }
-let jetEnd=0;
+const jetTo=new THREE.Vector3(),jetS=new THREE.Vector3(),jetUp=new THREE.Vector3(0,1,0);
 // 素手 with its secret arts: blades of wind fly along the aim (fanned out by 真空扇), each piercing N cells;
 // 旋風 bursts a whirl at every pierced cell; 神風 repeats the whole thing a few times. Drawn as faint air rings.
 function fistArt(d,mu,H){
@@ -2436,8 +2449,9 @@ function fistArt(d,mu,H){
   const shot=()=>{const L=[H],ends=[];
     for(let b=0;b<w.fan;b++){const a=yaw0+(w.fan>1?(b/(w.fan-1)-0.5)*w.spread:0),dx=-Math.sin(a)*Math.cos(pitch),dy=Math.sin(pitch),dz=-Math.cos(a)*Math.cos(pitch);
       let n=0,end=w.reach;
+      // rock breaks from the top: a blade that enters a column takes that column's top cell (once per column)
       for(let s=0.6;s<=w.reach&&n<w.pierce;s+=CS*0.7){const x=P.x+dx*s,y=ex+dy*s,z=P.z+dz*s,c=colAt(x,z);if(y<0)break;if(c<0||y>=colH[c]*CS)continue;
-        const l=Math.floor(y/CS);if(L.length&&L[L.length-1].c===c&&L[L.length-1].l===l)continue;L.push({c,l});n++;end=s;
+        const l=colH[c]-1;if(L.some(e=>e.c===c))continue;cellPos(idx(c,l),tmpV);if(tmpV.y>P.y+O_ABOVE)break;L.push({c,l});n++;end=s;
         if(w.r>0){const sp=cellsInSphere(x,y,z,w.r);for(const e of sp)L.push(e);}}
       ends.push([P.x+dx*end,ex+dy*end,P.z+dz*end,end]);}
     smashAt(L,d,mu);
@@ -2485,12 +2499,13 @@ function facingMachine(){
 }
 // camera stays at the eye (ひげ: an offset camera made him sick). Big hits shake it a little.
 const beam=new THREE.Mesh(new THREE.CylinderGeometry(.03,.07,1,8,1,true),new THREE.MeshBasicMaterial({color:0xaef3ff,transparent:true,opacity:.75,depthWrite:false}));
-beam.rotation.x=Math.PI/2;beam.visible=false;camera.add(beam);
+beam.visible=false;camera.add(beam);
 function placeCamera(dt){
   shake=Math.max(0,shake-dt);const k=shake*0.18;
   camera.position.set(P.x+(Math.random()-.5)*k,EYE()+(Math.random()-.5)*k,P.z+(Math.random()-.5)*k);camera.rotation.set(P.pitch,P.yaw,0);
   jetFx=Math.max(0,jetFx-dt);beam.visible=jetFx>0;
-  if(beam.visible){beam.scale.set(1,jetEnd,1);beam.position.set(0.18,-0.25,-jetEnd/2);beam.material.opacity=0.3+jetFx*4;}
+  if(beam.visible){camera.updateMatrixWorld();const t=camera.worldToLocal(tmpV.copy(jetTo));jetS.set(0.18,-0.25,0);t.sub(jetS);const len=Math.max(0.1,t.length());
+    beam.scale.set(1,len,1);beam.position.copy(jetS).addScaledVector(t,0.5);beam.quaternion.setFromUnitVectors(jetUp,t.normalize());beam.material.opacity=0.3+jetFx*4;}
 }
 // ---- 777億 (ひげ): the rock wall behind the sell machine rumbles open, and walking through it leads outside ----
 const DOOR=(()=>{const a=Math.atan2(M.z,M.x),r=CAVE_R-2.2;return {a,x:Math.cos(a)*r,z:Math.sin(a)*r,w:5.6,h:7};})();
@@ -2670,7 +2685,7 @@ function step(dt){
   if(O)outFollow();else chuteUpd(dt);
   scanMyth(dt);updFx(dt);checkOugi();
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
-  const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):spAct()==="jet"?raycastBlock(spVal()):spAct()==="laser"?raycastBlock(T.reach):findTarget(reachOf());
+  const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):findTarget(reachOf());
   crossEl.classList.toggle("hit",!!target);
   {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>fullG()&&!FIST()){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;
      msg=`硬さ${g+1}：`+(e>=1?`いつもの${Math.round(e)}%の力`:"硬すぎてほぼ削れない")+(nt?`　${nt.name}なら全力`:!O?"　宝石で威力を上げれば掘れる":"");}}
