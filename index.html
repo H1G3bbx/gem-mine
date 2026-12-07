@@ -175,16 +175,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #despair #dA{font-family:var(--display);font-size:clamp(30px,10vw,56px);color:var(--gold);transition:color 1s,opacity 1s}
 #despair #dA.strike{text-decoration:line-through;color:#6a5f70;opacity:.7}
 #despair #dB{font-family:var(--display);font-size:clamp(22px,7vw,40px);color:#ff4d5e;text-shadow:0 0 18px rgba(255,60,80,.6);min-height:1.2em}
-#polBtn{transition:transform .15s,opacity .15s}#polBtn.mini{transform:scale(.5);opacity:.8}#polBtn.mini span{display:none}#polBtn.mini img{width:70%}
 #bag[hidden]{display:none}
-#spTog{pointer-events:auto;font:700 12px var(--body);cursor:pointer}
-#spTog.off{opacity:.55;text-decoration:line-through}
-#polBtn{right:calc(env(safe-area-inset-right,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:84px;height:84px;border:3px solid #9ff3ff;background:rgba(159,243,255,.18);box-shadow:0 0 20px rgba(159,243,255,.25)}
+/* ひげ: 磨く / 特殊能力 / 自動納品 live in a pull-out tab on the right edge; drag the tab up or down to move it */
+#drawer{position:absolute;right:0;top:45%;transform:translateY(-50%);display:flex;align-items:center;z-index:5;touch-action:none}
+#drTab{width:24px;height:64px;padding:0;border:1px solid rgba(255,255,255,.18);border-right:0;border-radius:12px 0 0 12px;background:rgba(70,62,56,.6);color:#fff;font:700 22px var(--body);line-height:1;cursor:pointer}
+#drBox{display:none;flex-direction:column;gap:6px;padding:6px;background:var(--panel);border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px}
+#drawer.open #drBox{display:flex}
+.dr{display:flex;align-items:center;justify-content:center;gap:4px;min-width:96px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(20,16,26,.9);color:var(--fg);font:700 13px var(--body);white-space:nowrap;cursor:pointer}
+.dr img{width:22px;height:22px;pointer-events:none}
+.dr.off{opacity:.55;text-decoration:line-through}
 /* ひげ: with ポンプ直結 nothing is thrown any more, so 磨く takes the 投げる button's place */
-#polBtn.slot{right:calc(env(safe-area-inset-right,0px) + 132px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);width:88px;height:88px}
-#polBtn.slot.solo{right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:96px;height:96px}
 .gtile.mk{border:2px solid #9ff3ff}
-body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.intro #cross,body.intro .act{visibility:hidden}
+body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.intro #cross,body.intro .act,body.intro #drawer{visibility:hidden}
 .pks{grid-column:1/-1;display:flex;gap:6px}
 .pk{flex:1;font:700 13px var(--body);color:var(--fg);background:#211a29;border:1px solid #2f2639;border-radius:10px;padding:8px 4px}
 .pk.on{border:2px solid #9ff3ff;color:#9ff3ff}
@@ -253,9 +255,6 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   #digBtn{width:88px;height:88px}
   #throwBtn{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 118px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #throwBtn.solo{width:80px;height:80px;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
-  #polBtn{width:70px;height:70px;bottom:calc(env(safe-area-inset-bottom,0px) + 116px)}
-  #polBtn.slot{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 118px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
-  #polBtn.slot.solo{width:80px;height:80px;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #fever{top:18%}
   /* ひげ (2026-12-07): as a home-screen app in landscape the screen is short — tighter HUD and sheets that use the full height */
   .top-right{gap:6px}.top-right button{font-size:13px;padding:6px 10px;border-radius:10px}.top-right img{width:18px;height:18px}
@@ -268,7 +267,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   /* ひげ (2026-12-07): landscape UI looked off-size and was hard to tap -> bigger tap targets, tighter sheets that use the width */
   .top-right{gap:8px}.top-right button{font-size:14px;height:38px;padding:0 12px;border-radius:11px}.top-right img{width:20px;height:20px}
   #prog{top:calc(env(safe-area-inset-top,0px) + 56px);width:min(30vw,220px)}
-  #tool{padding:4px 10px}#spTog{padding:4px 10px;min-height:26px}
+  #tool{padding:4px 10px}
   #hint{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(44vw,380px);font-size:12px;padding:6px 10px}
   .sheet{width:min(100% - 24px,860px);gap:8px}
   .shead{top:-8px;margin:-8px -16px 0;padding:8px 16px 6px;gap:6px}.shead h2{font-size:18px}
@@ -304,7 +303,6 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div class="hud">
     <div class="mrow"><div id="money">0円</div></div>
     <div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>0回/秒</span></div>
-    <button id="spTog" type="button" class="chip" hidden></button>
     <div id="fg">フィーバー<div class="bar"><div class="fill"></div></div><div id="gain"></div></div>
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
@@ -315,7 +313,11 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
     <button id="colBtn" type="button"><img src="assets/gem_diamond_cut.png" alt="">宝石</button>
     <button id="shopBtn" type="button"><img src="assets/icon_upgrade.png" alt="">強化</button>
   </div>
-  <button id="polBtn" class="act" type="button" hidden><img src="assets/gem_diamond_cut.png" alt=""><span>磨く</span></button>
+  <div id="drawer" hidden><div id="drBox">
+    <button id="polBtn" class="dr" type="button" hidden><img src="assets/gem_diamond_cut.png" alt=""><span>磨く</span></button>
+    <button id="spTog" class="dr" type="button" hidden></button>
+    <button id="sellTog" class="dr" type="button" hidden></button>
+  </div><button id="drTab" type="button" aria-label="ボタンを出す">‹</button></div>
   <button id="getBtn" class="act" type="button" hidden><img id="getImg" src="" alt=""><span>入手</span></button>
   <div id="reveal" hidden><div class="rays"></div><div class="rv"><img id="rvImg" src="" alt=""><b id="rvName"></b><i id="rvStars"></i><em id="rvBonus"></em><button id="rvClose" type="button" hidden>閉じる</button></div></div>
   <button id="doorBtn" class="act" type="button" hidden><span></span></button>
@@ -365,10 +367,6 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
       <div class="set">
         <label for="auto">自動で掘る <input id="auto" type="checkbox" checked style="width:auto"></label>
         <p>オンだと、近くの岩盤に向くだけで掘る。オフだと「掘る」ボタンを押している間だけ掘る</p>
-      </div>
-      <div class="set" id="handSet">
-        <label for="autoSell">自動で納品 <input id="autoSell" type="checkbox" checked style="width:auto"></label>
-        <p>オフだと吸った原石は貯まるだけ。マシーンに投げ込んで換金</p>
       </div>
       <div class="set">
         <label for="reset">データ</label>
@@ -1669,7 +1667,7 @@ const $=id=>document.getElementById(id);
 const app=$("app"),joyEl=$("joy"),knob=$("knob");
 const modalOpen=()=>!$("welcome").hidden||!$("shop").hidden||!$("settings").hidden||!$("pol").hidden||!$("col").hidden;
 app.addEventListener("pointerdown",e=>{
-  if(e.target.closest("button,input,.modal,#tool"))return;
+  if(e.target.closest("button,input,.modal,#tool,#drawer"))return;
   if(e.pointerType!=="mouse"&&e.clientX<innerWidth*0.45){
     joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.dx=joy.dy=0;
     joyEl.style.left=e.clientX+"px";joyEl.style.top=e.clientY+"px";joyEl.hidden=false;knob.style.transform="";
@@ -1748,6 +1746,28 @@ function fitEl(el){const tx=el.dataset.fit;if(tx===el.textContent)return;el.data
   let room=innerWidth-m.left-12;if(m.top<t.bottom+4&&m.bottom>t.top)room=Math.min(room,t.left-m.left-8);
   if(el.offsetWidth>room&&room>60)el.style.fontSize=Math.max(9,parseFloat(getComputedStyle(el).fontSize)*room/el.offsetWidth)+"px";}
 addEventListener("resize",()=>setTimeout(()=>{fitMoney();toolEl.dataset.fit="";fitEl(toolEl);},50));
+// Right-edge drawer. Tap the tab to open/close, drag it to move it up or down. Its height is a screen setting kept
+// in its own localStorage key (not in the save). It opens by itself at the polishing machine and closes when you
+// walk away, and closes after a few seconds untouched.
+const drawer=$("drawer"),drTab=$("drTab"),DR_KEY="gem-mine-drawer-y";
+let drY=+(localStorage.getItem(DR_KEY)||0.45),drT=0,drAuto=false,drFM=false;
+const drPlace=()=>{drY=Math.min(0.88,Math.max(0.12,drY||0.45));drawer.style.top=(drY*100)+"%";};drPlace();
+function drOpen(on,auto){drawer.classList.toggle("open",on);drTab.textContent=on?"›":"‹";drAuto=on&&!!auto;drT=performance.now();}
+const drPoke=()=>{drT=performance.now();};
+{let pid=null,y0=0,t0=0,moved=false;
+  drTab.addEventListener("pointerdown",e=>{e.stopPropagation();pid=e.pointerId;y0=e.clientY;t0=drY;moved=false;try{drTab.setPointerCapture(pid);}catch(_){}});
+  drTab.addEventListener("pointermove",e=>{if(e.pointerId!==pid)return;const dy=e.clientY-y0;if(!moved&&Math.abs(dy)<8)return;moved=true;drY=t0+dy/innerHeight;drPlace();drPoke();});
+  const up=e=>{if(e.pointerId!==pid)return;pid=null;if(moved){try{localStorage.setItem(DR_KEY,String(drY));}catch(_){}}else drOpen(!drawer.classList.contains("open"));};
+  drTab.addEventListener("pointerup",up);drTab.addEventListener("pointercancel",e=>{if(e.pointerId===pid){pid=null;}});
+  drawer.addEventListener("pointerdown",e=>e.stopPropagation());}
+function drawerHud(){
+  const any=!polBtn.hidden||!$("spTog").hidden||!$("sellTog").hidden;drawer.hidden=!any;if(!any){if(drawer.classList.contains("open"))drOpen(false);return;}
+  const fm=nearFM()&&!polBtn.hidden,open=drawer.classList.contains("open");
+  if(fm&&!drFM&&!open)drOpen(true,true);              // walked up to the polishing machine: 磨く shows by itself
+  if(!fm&&drFM&&open&&drAuto)drOpen(false);            // and goes away again when you leave
+  drFM=fm;
+  if(open&&!drAuto&&performance.now()-drT>6000)drOpen(false);
+}
 function hud(){
   guide();
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
@@ -1756,12 +1776,11 @@ function hud(){
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
   throwBtn.hidden=bagCount()===0;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
-  // ひげ: 磨く stays folded into a small button unless you're at the polishing machine or just tapped it open
-  if(polOpen&&performance.now()-polOpen>5000)polOpen=0;polBtn.classList.toggle("mini",!nearFM()&&!polOpen);
-  polBtn.classList.toggle("slot",bagDef().direct&&!handIn()&&bagCount()===0);polBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
+  {const b=$("sellTog");b.hidden=!bagDef().direct;setText(b,S.manual?"自動納品 OFF":"自動納品 ON");b.classList.toggle("off",!!S.manual);}
+  drawerHud();
   {const h=toolHz();setText(toolTx,`1秒に${h<100?h.toFixed(1):fmt(Math.round(h))}回\n獲得量×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));fitEl(toolEl);}
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
@@ -1863,7 +1882,7 @@ function syncKids(a,b){
   while(A.length>B.length)a.removeChild(a.lastChild);
 }
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;shopTab=b.dataset.tab;shopView="list";renderShop();$("shop").querySelector(".sheet").scrollTop=0;});
-$("spTog").addEventListener("click",()=>{S.spOff=S.spOff||[];S.spOff[S.tool]=!S.spOff[S.tool];save();hud();});
+$("spTog").addEventListener("click",()=>{S.spOff=S.spOff||[];S.spOff[S.tool]=!S.spOff[S.tool];save();hud();drPoke();});
 $("tool").addEventListener("click",()=>{shopTab="tool";shopView="list";renderShop();openModal("shop");});
 const ups=$("ups");
 function equip(q){
@@ -1963,8 +1982,8 @@ document.querySelectorAll(".modal").forEach(m=>{
   m.addEventListener("pointerdown",e=>{if(e.target===m)m.hidden=true;});
   m.querySelector(".close").addEventListener("click",()=>{m.hidden=true;});
 });
-function syncSettings(){$("sens").value=S.sens;$("sensOut").textContent=(+S.sens).toFixed(2);$("fov").value=S.hfov;$("fovOut").textContent=S.hfov+"°";$("pan").checked=!!S.panini;$("auto").checked=!!S.autoDig;$("autoSell").checked=!S.manual;$("handSet").hidden=!bagDef().direct;}
-$("autoSell").addEventListener("change",e=>{S.manual=!e.target.checked;save();hud();});
+function syncSettings(){$("sens").value=S.sens;$("sensOut").textContent=(+S.sens).toFixed(2);$("fov").value=S.hfov;$("fovOut").textContent=S.hfov+"°";$("pan").checked=!!S.panini;$("auto").checked=!!S.autoDig;}
+$("sellTog").addEventListener("click",()=>{S.manual=!S.manual;save();hud();drPoke();});
 $("auto").addEventListener("change",e=>{S.autoDig=e.target.checked;digBtn.hidden=S.autoDig;save();});
 $("sens").addEventListener("input",e=>{S.sens=+e.target.value;$("sensOut").textContent=S.sens.toFixed(2);save();});
 $("fov").addEventListener("input",e=>{S.hfov=+e.target.value;$("fovOut").textContent=S.hfov+"°";applyFov();save();});
@@ -2523,7 +2542,7 @@ function blockedForPlayer(x,z){
   return false;
 }
 let colT=0,flashT=0;
-let polOpen=0;const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
+const polBtn=$("polBtn"),nearFM=()=>Math.hypot(P.x-FM.x,P.z-FM.z)<FM.r+0.8;
 // bag: tap a gem = polish every stone of it in the bag. no bag (direct collection): tap = toggle "polish instead of selling"
 const polOwn=()=>GEMS.map((_,t)=>t).filter(t=>S.col[t]||(S.pmark&&S.pmark[t]));
 const polGroup=k=>polOwn().filter(t=>k[0]==="r"?GRP(t)===+k.slice(1):EX_KIND(t)===k);
@@ -2546,7 +2565,7 @@ $("pols").addEventListener("click",e=>{
   if(bagDef().direct){S.pmark=S.pmark||[];S.pmark[t]=!S.pmark[t];}
   else if(S.bag[t]>0){const n=S.bag[t];S.bag[t]=0;collect(t,n);}
   save();renderPol();hud();});
-polBtn.addEventListener("click",()=>{if(polBtn.classList.contains("mini")){polOpen=performance.now();polBtn.classList.remove("mini");return;}polOpen=0;renderPol();openModal("pol");});
+polBtn.addEventListener("click",()=>{drOpen(false);renderPol();openModal("pol");});
 // first time a gem type is found: it pops up with its look, rarity and what it boosts. Short for most; long only for the rarest.
 const revealQ=[];let revealOn=false;
 const GRP=t=>t<100?Math.floor(t/10):t<120?10:t<150?11:t<170?12:13;   // 外の山: 原石 / 鉱石 / 宝石 / 最上位
