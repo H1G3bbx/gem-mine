@@ -829,7 +829,8 @@ const exLv=(tool,t)=>(S.ex[tool]&&S.ex[tool][t])||0;
 function exRaw(kind){let v=1,L=0;for(let t=0;t<GEMS.length;t++){const k=EX_KIND(t);if(k!==kind&&k!=="all")continue;const lv=exLv(S.tool,t);if(!lv)continue;
   if(FIST())L+=lv*Math.log10(1+exPer(t));else v+=lv*exPer(t);}return FIST()?fistSoft(L):v;}
 const exMul=kind=>FIST()?exRaw(kind):Math.min(EX_CAP,exRaw(kind));
-const exFull=t=>{if(FIST())return false;const k=EX_KIND(t);return k==="all"?["yld","spd","dmg"].every(q=>exRaw(q)>=EX_CAP):exRaw(k)>=EX_CAP;};
+const exFullK=q=>exRaw(q)>=EX_CAP&&(q!=="dmg"||exBreak()>=breakRoom());
+const exFull=t=>{if(FIST())return false;const k=EX_KIND(t);return k==="all"?["yld","spd","dmg"].every(exFullK):exFullK(k);};
 let exM={yld:1,spd:1,dmg:1};
 function computeEx(){exM={yld:exMul("yld"),spd:exMul("spd"),dmg:exMul("dmg")};}
 computeEx();
@@ -837,7 +838,17 @@ computeEx();
 // ひげ: a new tool fell to 20% too soon to enjoy it. Each tool now digs at full power up to 2 grades above its own
 // (its whole first mountain, core included); past that it drops to 50%, then 1/5 per further grade.
 const GRACE=2,fullTier=t=>TOOLS[t].tier+GRACE;
-const powerVs=g=>FIST()||fullTier(S.tool)>=g?1:0.5*Math.pow(0.2,g-fullTier(S.tool)-1);   // dig efficiency against a grade
+// ひげ (2026-12-07): deep cave mountains (made when the cave had 50 tools) reached 硬さ50, past what any of the 20 cave tools
+// can dig. Cave rock now tops out at what the strongest cave tool digs at full power. (TOOLS is still the cave list here.)
+const CAVE_GMAX=TOOLS[TOOLS.length-1].tier+GRACE;
+// ひげ (2026-12-07): in the cave, piling gems into 威力 also lets a weaker tool through harder rock. 威力 past ×EX_CAP
+// turns into 硬さ突破: +1 grade at full power for every ×1.6 more (the same step as rock hp per grade), up to the cave's
+// hardest rock. Outside the mountain's layers are the tool gate of the ~100h run, and the gems you carry out would skip
+// it at once, so there it stays off.
+const exBreak=()=>{if(S.outside||FIST())return 0;const v=exRaw("dmg");return v<=EX_CAP?0:Math.floor(Math.log(v/EX_CAP)/Math.log(1.6)+1e-9);};
+const breakRoom=()=>S.outside||FIST()?0:Math.max(0,CAVE_GMAX-fullTier(S.tool));
+const fullG=()=>fullTier(S.tool)+Math.min(exBreak(),breakRoom());   // hardest grade this tool digs at full power right now
+const powerVs=g=>FIST()||fullG()>=g?1:0.5*Math.pow(0.2,g-fullG()-1);   // dig efficiency against a grade
 const hzF=v=>v<1e4?v.toFixed(1):fmt(v);
 const spdC=()=>S.outside&&S.out&&S.out.ps>0?colMul.spd/S.out.ps:colMul.spd;   // outside: only what you collected after going out counts
 const toolHz=()=>TOOLS[S.tool].hz*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd;
@@ -1193,7 +1204,7 @@ async function goOutside(){
 }
 function setCell(q,l,hs,rr,g,rnd){
   const y=(l+.5)*CS,dm=Math.max(0,Math.min(hs-y,(1-rr)*mtR(g)*0.6)),st=stageOf(g);   // metres below the surface (roughly)
-  const gr=Math.min(49,Math.floor(st)+Math.floor(dm/3.2));            // the core is a grade or two harder than the shell
+  const gr=Math.min(CAVE_GMAX,Math.floor(st)+Math.floor(dm/3.2));     // the core is a grade or two harder than the shell
   const top=Math.max(1,Math.min(89,Math.floor(1+1.8*st+dm/2.6)));    // rarest gem this deep in this mountain
   let t=-1;
   if(rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));   // 1.2%: a jackpot above the usual
@@ -1227,6 +1238,7 @@ else if(typeof S.mtn==="string"){try{
   for(let oc=0;oc<oNC;oc++){const c=map(oc);for(let l=0;l<colH[c];l++){const q=idx(c,l);let t,gr,g;
     if(S.mtnV===2){t=b.charCodeAt(p++)-1;gr=b.charCodeAt(p++);g=b.charCodeAt(p++)|(b.charCodeAt(p++)<<8);}
     else{const v=b.charCodeAt(p++);p++;t=(v&31)-1;t=t>0?OG[t]:t;gr=OGR[Math.min(5,v>>5)];g=S.gen||0;}   // v20 save: map old gems/grades
+    gr=Math.min(gr,CAVE_GMAX);   // rock saved before the cap gets the cave's top hardness (only ever softer)
     ctype[q]=t;grade[q]=gr;cgen[q]=g;orig[q]=(l+g*37)&255;hpMax[q]=hp[q]=cellHp(t,gr);}}
   loaded=true;}catch(e){colH.fill(0);}}
 if(!loaded){
@@ -1832,7 +1844,8 @@ function renderShop(){
     if(T.sp){const SP=SPECIAL[T.sp],now=SP.val(S.spLv);
       h+=row({id:"sp",icon:ti,name:SP.name,lv:S.spLv,max:LV_MAX,pips:pips(S.spLv),eff:SP.txt(now),price:S.spLv<LV_MAX?cost.sp():null});}
     const mx=v=>!FIST()&&v>=EX_CAP?"MAX":"×"+(v<100?v.toFixed(2):fmt(v));
-    h+=`<h3>宝石で強化　<span class="mul">速さ${mx(exM.spd)}　獲得量${mx(exM.yld)}　威力${mx(exM.dmg)}</span></h3>`;
+    {const b=Math.min(exBreak(),breakRoom());
+    h+=`<h3>宝石で強化　<span class="mul">速さ${mx(exM.spd)}　獲得量${mx(exM.yld)}　威力${mx(exM.dmg)}${b?`（硬さ${fullTier(S.tool)+b+1}まで全力）`:""}</span></h3>`;}
     if(FIST()){const o=S.ougi||0,w=fistWind();
       h+=`<div class="ougi">`+OUGI.map((q,i)=>i<o?`<span class="on">◆${q.name}</span>`:i===o?`<span class="next">◇${q.name}<i style="--p:${Math.min(100,(S.spdLv<LV_MAX||S.yldLv<LV_MAX?0:Math.log10(Math.max(1,exM.dmg))/Math.log10(q.need)*100)).toFixed(0)}%"></i></span>`:`<span class="lock">◇？？？</span>`).join("")+`</div>`;
       // what unlocks the next art, as three checks (ひげ: couldn't tell how to learn them)
@@ -2066,7 +2079,7 @@ function hitCells(list,dmg,gain,mult,force){
   for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
     if(stop&&stop.has(c))continue;
     const q=idx(c,l);if(UNDIG(ctype[q]))continue;const g=grade[q];
-    if(force){if(g>T.tier+GRACE)continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
+    if(force){if(g>fullG())continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
     if(stop&&!(force||hp[q]<=0))stop.add(c);   // a cell that holds keeps the ones under it
     if(force||hp[q]<=0){cellPos(q,tmpV);dropFrom(q,gain,mult);cx+=tmpV.x;cy+=tmpV.y;cz+=tmpV.z;n++;let a=kill.get(c);if(!a)kill.set(c,a=[]);a.push(l);}
     else{refreshCell(q);if(shown++<6){cellPos(q,tmpV);burst(tmpV.x+(P.x-tmpV.x)*0.3,tmpV.y,tmpV.z+(P.z-tmpV.z)*0.3,2,0.6);}}
@@ -2658,7 +2671,8 @@ function step(dt){
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):spAct()==="jet"?raycastBlock(spVal()):spAct()==="laser"?raycastBlock(T.reach):findTarget(reachOf());
   crossEl.classList.toggle("hit",!!target);
-  {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>T.tier+GRACE&&!FIST()){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;msg=`硬さ${g+1}：効率 ${e<1?e.toPrecision(1):Math.round(e)}%`+(nt?`　${nt.name}なら全力`:"");}}
+  {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>fullG()&&!FIST()){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;
+     msg=`硬さ${g+1}：`+(e>=1?`いつもの${Math.round(e)}%の力`:"硬すぎてほぼ削れない")+(nt?`　${nt.name}なら全力`:!O?"　宝石で威力を上げれば掘れる":"");}}
    if(hardEl.textContent!==msg){hardEl.textContent=msg;hardEl.hidden=!msg;}}
 
   digT-=dt;
