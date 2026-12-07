@@ -1788,7 +1788,8 @@ function hud(){
   setText(bagTx,bagDef().direct&&!handIn()?`${bagDef().name}　吸い込み ${pickRadius().toFixed(0)}m`:`${bagDef().name} ${fmt(Math.ceil(bagTotal()))} / ${fmt(capacity())}`);
   bagEl.classList.toggle("full",bagTotal()>=capacity());bagEl.hidden=bagDef().direct&&!handIn()&&bagCount()===0;
   const bi="assets/icon_bag_"+BAG_ICON[S.bagT]+".png";if(bagIco.dataset.s!==bi){bagIco.dataset.s=bi;bagIco.src=bi;}
-  throwBtn.hidden=bagCount()===0;if(throwBtn.hidden)throwBtn.release();
+  // ひげ (2026-12-07): holding 投げる keeps throwing whatever the pump brings in, so the button stays while it is held
+  throwBtn.hidden=bagCount()===0&&!throwHeld;if(throwBtn.hidden)throwBtn.release();
   polBtn.hidden=!(nearFM()||S.mpol)||(!bagDef().direct&&bagCount()===0);
   throwBtn.classList.toggle("solo",!!S.autoDig);
   throwBtn.classList.toggle("far",!facingMachine());
@@ -2684,7 +2685,8 @@ function step(dt){
   throwT-=dt;tickRate(dt);
   const md=Math.hypot(P.x-M.x,P.z-M.z);
   if(throwT<=0&&bagCount()>0&&(md<DEPOSIT_R||(throwHeld&&facingMachine()))){
-    const avail=q=>S.bag[q],dumpAll=bagDef().dump||bagDef().direct;
+    // ひげ (2026-12-07): with 自動納品 OFF the big bag is thrown in a stream while you hold (ぶわーー), not in one lump
+    const avail=q=>S.bag[q],hand=handIn(),dumpAll=bagDef().dump||(bagDef().direct&&!hand),per=hand?Math.max(1,Math.ceil(bagCount()/16),Math.ceil(handCap()/300)):0;
     const types=dumpAll?GEMS.map((_,q)=>q).filter(q=>avail(q)>0):(()=>{let t=GEMS.length-1;while(t>=0&&avail(t)<=0)t--;return t<0?[]:[t];})();
     const y0=1.3,tx=M.x+(Math.random()-.5)*.6,tz=M.z+(Math.random()-.5)*.8;
     let apex=Math.min(5.2,Math.max(M.lip+.5,y0+0.6+md*0.18));
@@ -2694,11 +2696,11 @@ function step(dt){
     const vy=Math.sqrt(40*(apex-y0)),ft=(vy+Math.sqrt(Math.max(0,vy*vy-40*(M.lip+.2-y0))))/20;
     const sx=P.x+Math.sin(P.yaw+0.5)*-0.3,sz=P.z+Math.cos(P.yaw+0.5)*-0.3;
     types.forEach(t=>{
-      const n=dumpAll?avail(t):Math.min(Math.max(1,Math.ceil(capacity()/10/gemW(t))),avail(t));
+      const n=dumpAll?avail(t):Math.min(hand?per:Math.max(1,Math.ceil(capacity()/10/gemW(t))),avail(t));
       S.bag[t]-=n;
       spawnStone(t,n,sx,y0,sz,(tx-sx)/ft,vy,(tz-sz)/ft,9);
     });
-    throwT=dumpAll?0.4:0.08;if(md>=DEPOSIT_R&&types.length)swing=Math.max(swing,.6);
+    throwT=dumpAll?0.4:hand?0.05:0.08;if(md>=DEPOSIT_R&&types.length)swing=Math.max(swing,.6);
   }
 
   if(FM.spin)FM.spin.rotation.y+=dt*(1+flashT*8);flashT=Math.max(0,flashT-dt);
