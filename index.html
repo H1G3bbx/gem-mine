@@ -177,6 +177,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #despair #dB{font-family:var(--display);font-size:clamp(22px,7vw,40px);color:#ff4d5e;text-shadow:0 0 18px rgba(255,60,80,.6);min-height:1.2em}
 #bag[hidden]{display:none}
 /* ひげ: 磨く / 特殊能力 / 自動納品 live in a pull-out tab on the right edge; drag the tab up or down to move it */
+#updBtn{font:700 13px var(--body);border-radius:10px;padding:10px 6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}#updBtn.new{border-color:var(--gem);color:var(--gem)}
 #drawer{position:absolute;right:0;top:45%;transform:translateY(-50%);display:flex;align-items:center;z-index:5;touch-action:none}
 #drTab{width:24px;height:64px;padding:0;border:1px solid rgba(255,255,255,.18);border-right:0;border-radius:12px 0 0 12px;background:rgba(70,62,56,.6);color:#fff;font:700 22px var(--body);line-height:1;cursor:pointer}
 #drBox{display:none;flex-direction:column;gap:6px;padding:6px;background:var(--panel);border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px}
@@ -374,6 +375,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
         <div id="codeBox" hidden><p class="cloud">引き継ぎコード <b id="myCode"></b> <button id="codeCopy" type="button">コピー</button></p>
           <div class="row2"><input id="codeIn" type="text" placeholder="別の端末のコードを入力" autocomplete="off" spellcheck="false"><button id="codeGo" type="button">引き継ぐ</button></div></div>
         <div class="row2"><button id="expBtn" type="button">⬇ セーブをファイルに保存</button><label class="btnlike" for="impFile">⬆ ファイルから戻す</label><input id="impFile" type="file" accept=".json,application/json,text/plain" hidden></div>
+        <button id="updBtn" type="button">↻ ゲームを最新版に更新</button>
         <div id="ngBox" hidden><p id="ngInfo" class="cloud"></p><button id="outBtn" type="button" hidden></button><button id="ngBtn" type="button">強くてニューゲーム（2回押す）</button><p id="ngBak" class="cloud"></p></div>
         <button id="reset" type="button">最初からやり直す（2回押す）</button>
       </div>
@@ -2886,6 +2888,16 @@ $("impFile").addEventListener("change",async e=>{const f=e.target.files&&e.targe
 ["gesturestart","gesturechange","gestureend"].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("dblclick",e=>e.preventDefault(),{passive:false});
 resize();$("loading").hidden=true;hud();requestAnimationFrame(frame);
+// ひげ: the home-screen app has no reload button, so a new version never showed up. 設定 has an update button that
+// saves, then reloads with a fresh URL so no cached copy is used. Opening 設定 also fetches the page fresh and compares
+// its game script with the running one; if it changed, the button lights up (nothing shows outside 設定).
+{const gameSrc=d=>{let best="";for(const sc of d.querySelectorAll("script:not([src])"))if(sc.textContent.length>best.length)best=sc.textContent;return best;};
+  const mine=gameSrc(document),btn=$("updBtn");let busy=false;
+  const check=async()=>{if(busy||btn.classList.contains("new"))return;busy=true;
+    try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});if(r.ok){const src=gameSrc(new DOMParser().parseFromString(await r.text(),"text/html"));
+      if(src.length>1000&&src!==mine){btn.classList.add("new");btn.textContent="↻ 新しい版あり　更新する";}}}catch(_){}busy=false;};
+  btn.addEventListener("click",()=>{btn.disabled=true;try{save();}catch(_){}try{cloudPush();}catch(_){}setTimeout(()=>location.replace(location.pathname+"?v="+Date.now()),400);});
+  $("setBtn").addEventListener("click",check);}
 })();
 </script>
 
