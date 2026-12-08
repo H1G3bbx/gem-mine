@@ -995,8 +995,10 @@ const NC=NX*NZ, N=NC*NY;
 const MT={x:0,z:0,R:11,H:10};
 const mtR=g=>Math.min(20.5,11+g*0.75),mtH=g=>Math.min(20,10+g*0.8);   // each new mountain is bigger, up to ~4x the first one's radius² 
 const colH=new Uint8Array(NC);
+const air=new Uint8Array(N),stab=new Uint8Array(N);   // cave (ひげ 2026-12-08): holes inside a column, and how well each cell is held up
 const ctype=new Int16Array(N),hp=new Float32Array(N),hpMax=new Float32Array(N),grade=new Uint8Array(N),orig=new Uint8Array(N),dropY=new Float32Array(N);
 const ci=(i,k)=>i+NX*k, idx=(c,l)=>c*NY+l;
+const solidC=(c,l)=>l>=0&&l<colH[c]&&!air[c*NY+l];
 // 50 hardness grades, one per tool. A cell's hp is 1.6^grade (x1.5 for gem veins); a tool below the grade hits at 1/5 per grade short (素手 ignores this).
 // cave mythic gems are taken with the 入手 button. Outside (ひげ, 2026-12-06): a new top-30 外の石 can't be dug until you have
 // walked up to it and pressed 入手 once (a light pillar marks it); after that first one, that kind digs like any rock.
@@ -1212,7 +1214,7 @@ function setCell(q,l,hs,rr,g,rnd){
   let t=-1;
   if(rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));   // 1.2%: a jackpot above the usual
     else t=Math.max(1,top-Math.floor(-Math.log(1-rnd())/0.45));}
-  ctype[q]=t;grade[q]=gr;cgen[q]=g;orig[q]=(l+g*37)&255;dropY[q]=0;hpMax[q]=hp[q]=cellHp(t,gr);
+  ctype[q]=t;grade[q]=gr;cgen[q]=g;orig[q]=(l+g*37)&255;dropY[q]=0;air[q]=0;hpMax[q]=hp[q]=cellHp(t,gr);
 }
 // grows column c up to generation g's mountain shape; returns how many cells were added
 function fillColumn(c,g,rnd,rain){
@@ -1229,7 +1231,7 @@ const seeded=g=>{let r=12345+g*7919;return ()=>((r=(r*16807)%2147483647)/2147483
 // save: column heights + 2 bytes per cell (type/grade, generation)
 function packMountain(){
   S.grid=NX;S.mtnV=2;S.mtnOld=0;const a=[];for(let c=0;c<NC;c++)a.push(colH[c]);
-  for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++){const q=idx(c,l);a.push(ctype[q]+1,grade[q],cgen[q]&255,cgen[q]>>8);}
+  for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++){const q=idx(c,l);if(air[q])a.push(255,0,0,0);else a.push(ctype[q]+1,grade[q],cgen[q]&255,cgen[q]>>8);}   // 255 = a hole (崩落 update)
   let bin="";for(let q=0;q<a.length;q+=8192)bin+=String.fromCharCode.apply(null,a.slice(q,q+8192));return btoa(bin);
 }
 let loaded=O;
@@ -1239,11 +1241,12 @@ else if(typeof S.mtn==="string"){try{
   let p=oNC;for(let oc=0;oc<oNC;oc++)colH[map(oc)]=b.charCodeAt(oc);
   const OG=[0,3,10,12,20,30,35,40,43,48,50,53,60,65,70,71],OGR=[0,1,3,6,13,20];
   for(let oc=0;oc<oNC;oc++){const c=map(oc);for(let l=0;l<colH[c];l++){const q=idx(c,l);let t,gr,g;
-    if(S.mtnV===2){t=b.charCodeAt(p++)-1;gr=b.charCodeAt(p++);g=b.charCodeAt(p++)|(b.charCodeAt(p++)<<8);}
+    if(S.mtnV===2){const v=b.charCodeAt(p++);gr=b.charCodeAt(p++);g=b.charCodeAt(p++)|(b.charCodeAt(p++)<<8);if(v===255){air[q]=1;continue;}t=v-1;}
     else{const v=b.charCodeAt(p++);p++;t=(v&31)-1;t=t>0?OG[t]:t;gr=OGR[Math.min(5,v>>5)];g=S.gen||0;}   // v20 save: map old gems/grades
     gr=Math.min(gr,CAVE_GMAX);   // rock saved before the cap gets the cave's top hardness (only ever softer)
     ctype[q]=t;grade[q]=gr;cgen[q]=g;orig[q]=(l+g*37)&255;hpMax[q]=hp[q]=cellHp(t,gr);}}
-  loaded=true;}catch(e){colH.fill(0);}}
+  for(let c=0;c<NC;c++){let t=colH[c];while(t>0&&air[idx(c,t-1)])t--;colH[c]=t;}
+  loaded=true;}catch(e){colH.fill(0);air.fill(0);}}
 if(!loaded){
   colH.fill(0);GEN=0;const rnd=seeded(0);for(let c=0;c<NC;c++)fillColumn(c,0,rnd,false);
   // v18.0 saves stored dug cells as a bitset over the first mountain
@@ -1251,9 +1254,9 @@ if(!loaded){
     for(let c=0;c<NC;c++){let w=0;const L=colH[c];for(let l=0;l<L;l++){const q=idx(c,l),ii=c%NX-20,kk=Math.floor(c/NX)-20;if(ii>=0&&ii<48&&kk>=0&&kk<48&&isG((ii+48*kk)*22+orig[q])){S.oreDug++;continue;}if(w!==l)copyCell(q,idx(c,w));w++;}colH[c]=w;}}catch(e){}}
 }
 S.gone=null;
-for(let c=0;c<NC;c++)cellsNow+=colH[c];
+for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++)if(!air[idx(c,l)])cellsNow++;
 if(O)TOTAL=1;else{TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;}
-function copyCell(a,b){ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
+function copyCell(a,b){air[b]=air[a];stab[b]=stab[a];ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
 function save(){
   S.colBk=S.col.slice();
   try{S.gen=GEN;if(O){if(outDug!==outPacked){S.out.d=packOut();outPacked=outDug;}}else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
@@ -1264,7 +1267,7 @@ const ORE=t=>t>0?2:1;              // stones a cell gives at yield x1
 const oreGem=t=>t>0?t:0;           // plain rock gives 水晶
 
 function colAt(x,z){const i=Math.floor((x-X0)/CS),k=Math.floor((z-Z0)/CS);return(i<0||i>=NX||k<0||k>=NZ)?-1:ci(i,k);}
-const solidAtWorld=(x,y,z)=>{if(y<0)return true;if(O)return y<gHt(x,z);const c=colAt(x,z);return c>=0&&y<colH[c]*CS;};
+const solidAtWorld=(x,y,z)=>{if(y<0)return true;if(O)return y<gHt(x,z);const c=colAt(x,z);return c>=0&&solidC(c,Math.floor(y/CS));};
 const colTop=(x,z)=>{if(O)return gHt(x,z);const c=colAt(x,z);return c<0?0:colH[c]*CS;};
 
 // ================= three setup =================
@@ -1355,9 +1358,18 @@ const inVein=new Uint8Array(N);
 const visLo=new Uint8Array(NC),visHi=new Uint8Array(NC);
 const nbH=(i,k)=>(i<0||i>=NX||k<0||k>=NZ)?0:colH[ci(i,k)];
 function hideColumn(c){for(let l=visLo[c];l<visHi[c];l++){const q=idx(c,l);if(inVein[q])hideCell(q,veinMesh,lists.vein);else hideCell(q,rockMesh,lists.rock);}visLo[c]=visHi[c]=0;}
+// cave: a cell shows when air touches it (holes and tunnels too), or a neighbour column is low around it
+function cellOpen(c,i,k,l){
+  if(l+1<colH[c]&&air[c*NY+l+1])return true;if(l>0&&air[c*NY+l-1])return true;
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(!a&&!b)continue;const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ)return true;const n=ci(ii,kk);
+    if(!solidC(n,l)||!solidC(n,l+1)||(l>0&&(a===0||b===0)&&!solidC(n,l-1)))return true;}
+  return false;}
 function showColumn(c){
   const L=colH[c];if(!L)return;
   const i=c%NX,k=Math.floor(c/NX);
+  if(!O){let lo=-1;
+    for(let l=0;l<L;l++){const q=idx(c,l);if(air[q])continue;if(l===L-1||cellOpen(c,i,k,l)){inVein[q]=ctype[q]>0?1:0;showCell(q);if(lo<0)lo=l;}}
+    visLo[c]=Math.max(0,lo);visHi[c]=L;return;}
   const lo=Math.max(0,Math.min(L-1,nbH(i+1,k),nbH(i-1,k),nbH(i,k+1),nbH(i,k-1),nbH(i+1,k+1),nbH(i-1,k-1),nbH(i-1,k+1),nbH(i+1,k-1))-1);
   for(let l=lo;l<L;l++){const q=idx(c,l);inVein[q]=ctype[q]>0?1:0;showCell(q);}
   visLo[c]=lo;visHi[c]=L;
@@ -1431,6 +1443,7 @@ function refill(){
   for(let c=0;c<NC;c++){const a=fillColumn(c,GEN,rnd,true);if(a){cellsNow+=a;falling.add(c);}}
   placeMyth(GEN,rnd);
   for(let c=0;c<NC;c++)rebuildColumn(c);
+  stabCalc(0,NX-1,0,NZ-1);
   TOTAL=cellsNow;S.mtnSize=TOTAL;
   try{navigator.vibrate&&navigator.vibrate([60,40,120]);}catch(_){}
   save();
@@ -2035,7 +2048,7 @@ function rayCells(maxM,cb){
   let tx=first(dx,gx,i,tdx),ty=first(dy,gy,j,tdy),tz=first(dz,gz,k,tdz),t=0;
   const lim=maxM/CS;
   for(let n=0;n<400&&t<=lim;n++){
-    if(i>=0&&i<NX&&k>=0&&k<NZ&&j>=0&&j<colH[ci(i,k)]){if(cb(ci(i,k),j,t*CS))return;}
+    if(i>=0&&i<NX&&k>=0&&k<NZ&&solidC(ci(i,k),j)){if(cb(ci(i,k),j,t*CS))return;}
     if(j<0)return;
     if(tx<ty&&tx<tz){i+=sx;t=tx;tx+=tdx;}else if(ty<tz){j+=sy;t=ty;ty+=tdy;}else{k+=sz;t=tz;tz+=tdz;}
   }
@@ -2046,6 +2059,7 @@ const tmpV=new THREE.Vector3();
 const O_ABOVE=3;   // outside you can carve rock up to this far above your feet
 function findTarget(reach){
   camera.getWorldDirection(fwd);
+  if(!O)return caveTarget(reach);
   {let best=null,bd=Math.cos(45*Math.PI/180);const ey=EYE();
     for(const L of [lists.rock,lists.vein])for(const q of L){const c=Math.floor(q/NY),l=q%NY;if(l!==colH[c]-1||!topIn(c))continue;
       cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if((O?d:Math.hypot(x,0.55*y,z))>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
@@ -2061,6 +2075,20 @@ function findTarget(reach){
   }
   return best;
 }
+// cave (ひげ 2026-12-08): any rock you can see, from the side or below too — first what the view ray hits, else the best one
+// in a 45° cone that nothing blocks. Still only up to 3m above your feet.
+function caveSees(x,y,z){const ey=EYE(),dx=x-P.x,dy=y-ey,dz=z-P.z,d=Math.hypot(dx,dy,dz);
+  for(let s=0.2;s<d-0.45;s+=0.2){if(solidAtWorld(P.x+dx*s/d,ey+dy*s/d,P.z+dz*s/d))return false;}return true;}
+function caveTarget(reach){
+  const h=raycastBlock(reach);
+  if(h){cellPos(idx(h.c,h.l),tmpV);if(tmpV.y<=P.y+O_ABOVE&&!UNDIG(ctype[idx(h.c,h.l)]))return h;}
+  const ey=EYE(),cand=[],cos45=Math.cos(45*Math.PI/180);
+  for(const L of [lists.rock,lists.vein])for(const q of L){const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c]||air[q]||UNDIG(ctype[q]))continue;
+    cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if(Math.hypot(x,0.55*y,z)>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
+    const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d;if(dot>cos45)cand.push({c,l,t:d,dot,x:tmpV.x,y:tmpV.y,z:tmpV.z});}
+  cand.sort((a,b)=>b.dot-a.dot);
+  for(let n=0;n<Math.min(24,cand.length);n++){const e=cand[n];if(caveSees(e.x,e.y,e.z))return {c:e.c,l:e.l,t:e.t};}
+  return null;}
 function dropFrom(q,gain,mult){
   const t=oreGem(ctype[q]),n=Math.max(1,Math.round(ORE(ctype[q])*toolYld()*fevYld()*(mult||1)));
   gain[t]=(gain[t]||0)+n;
@@ -2079,8 +2107,8 @@ function spawnGain(gain,at){
 function hitCells(list,dmg,gain,mult,force){
   const seen=new Set(),kill=new Map(),T=TOOLS[S.tool],fm=spAct()==="freeze"?spVal():1,now=clock();
   let cx=0,cy=0,cz=0,n=0,shown=0,stop=null;
-  list=oTopOnly(list);stop=new Set();   // cave too (ひげ 2026-12-07): rock only breaks from the top
-  for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
+  if(O){list=oTopOnly(list);stop=new Set();}   // outside: rock only breaks from the top. Cave (ひげ 2026-12-08): from any side; rock left without support falls
+  for(let i=0;i<list.length;i++){const c=list[i].c,l=list[i].l;if(c<0||l<0||l>=colH[c]||air[c*NY+l])continue;const key=c*NY+l;if(seen.has(key))continue;seen.add(key);
     if(stop&&stop.has(c))continue;
     const q=idx(c,l);if(UNDIG(ctype[q]))continue;const g=grade[q];
     if(force){if(g>fullG())continue;}else hp[q]-=dmg*powerVs(g)*(fm>1&&frozen.get(c)>now?fm:1);
@@ -2097,6 +2125,16 @@ function oTopOnly(list){const by=new Map();for(const e of list){if(e.c<0)continu
 // remove many cells at once: each column is compacted once and its neighbours are rebuilt once
 function removeBatch(kill){
   const touched=new Set();
+  if(!O){   // cave: broken cells leave a hole; then whatever lost its support falls
+    let i0=NX,i1=-1,k0=NZ,k1=-1;
+    for(const [c,ls] of kill){hideColumn(c);
+      for(const l of ls){const q=idx(c,l);if(l>=colH[c]||air[q])continue;air[q]=1;S.oreDug+=genWorth(cgen[q]);cellsNow--;}
+      let t=colH[c];while(t>0&&air[idx(c,t-1)])t--;colH[c]=t;
+      const i=c%NX,k=Math.floor(c/NX);i0=Math.min(i0,i);i1=Math.max(i1,i);k0=Math.min(k0,k);k1=Math.max(k1,k);
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)touched.add(ci(ii,kk));}}
+    for(const c of touched)rebuildColumn(c);
+    if(i1>=0)collapse(i0,i1,k0,k1);
+    return;}
   for(const [c,ls] of kill){const L=colH[c],dead=new Uint8Array(L);for(const l of ls)dead[l]=1;
     hideColumn(c);let w=0,moved=false;
     for(let l=0;l<L;l++){const q=idx(c,l);if(dead[l]){S.oreDug+=genWorth(cgen[q]);cellsNow--;continue;}
@@ -2105,6 +2143,60 @@ function removeBatch(kill){
     const i=c%NX,k=Math.floor(c/NX);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)touched.add(ci(ii,kk));}}
   for(const c of touched)rebuildColumn(c);
 }
+// ---- 洞窟の崩落 (ひげ 2026-12-08, like 7 Days to Die) ----
+// stab = how well a cell is held up: 100 when rock goes straight down to the floor under it; every step sideways off the
+// rock that carries it costs 100/span. Soft rock spans 4 cells (an overhang of 1.5m, a 3m wide room), the hardest 10.
+// A cell at 0 has nothing holding it: it falls with everything resting on it. A fall of 2m or more shatters it into stones.
+const SUP=100,SPAN_M=10;
+const costG=new Uint8Array(64);for(let g=0;g<64;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
+const stBk=[];for(let v=0;v<=SUP;v++)stBk.push([]);
+const D4=[[1,0],[-1,0],[0,1],[0,-1]];
+function stabCalc(i0,i1,k0,k1){
+  i0=Math.max(0,i0);k0=Math.max(0,k0);i1=Math.min(NX-1,i1);k1=Math.min(NZ-1,k1);
+  const push=(q,v)=>{if(v>stab[q]){stab[q]=v;stBk[v].push(q);}};
+  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const b=ci(i,k)*NY;stab.fill(0,b,b+NY);}
+  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c=ci(i,k);if(!colH[c])continue;
+    if(!air[c*NY])push(c*NY,SUP);
+    if(i===i0||i===i1||k===k0||k===k1)for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ||(ii>=i0&&ii<=i1&&kk>=k0&&kk<=k1))continue;   // rock just outside keeps its old value
+      const n=ci(ii,kk),L=Math.min(colH[c],colH[n]);for(let l=0;l<L;l++){const q=c*NY+l,nq=n*NY+l;if(!air[q]&&!air[nq]&&stab[nq]>costG[grade[q]])push(q,stab[nq]-costG[grade[q]]);}}}
+  for(let v=SUP;v>0;v--){const B=stBk[v];while(B.length){const q=B.pop();if(stab[q]!==v)continue;
+    const c=(q/NY)|0,l=q-c*NY,i=c%NX,k=(c/NX)|0;
+    if(l+1<colH[c]&&!air[q+1])push(q+1,v);
+    for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<i0||ii>i1||kk<k0||kk>k1)continue;const n=ci(ii,kk);if(l>=colH[n])continue;const nq=n*NY+l;if(air[nq])continue;
+      const w=v-costG[grade[nq]];if(w>0)push(nq,w);}}}
+}
+// i0..k1: columns that changed. Unheld rock drops down its own column onto the rock below; repeat until all of it rests.
+function collapse(i0,i1,k0,k1){
+  const gains=new Map();let dust=0;
+  for(let it=0;it<8&&i1>=i0;it++){
+    const a0=Math.max(0,i0-SPAN_M),a1=Math.min(NX-1,i1+SPAN_M),b0=Math.max(0,k0-SPAN_M),b1=Math.min(NZ-1,k1+SPAN_M);
+    stabCalc(a0,a1,b0,b1);
+    let n0=NX,n1=-1,m0=NZ,m1=-1;const touched=new Set();
+    for(let k=b0;k<=b1;k++)for(let i=a0;i<=a1;i++){const c=ci(i,k),L=colH[c];let any=false;
+      for(let l=1;l<L;l++){const q=c*NY+l;if(!air[q]&&!stab[q]){any=true;break;}}
+      if(!any)continue;
+      hideColumn(c);let w=0,moved=false,top=-1;
+      for(let l=0;l<L;l++){const q=c*NY+l;if(air[q])continue;
+        if(stab[q]){w=l+1;continue;}
+        const drop=l-w;if(top<0)top=l;
+        if(drop>=4&&!UNDIG(ctype[q])){   // shatters on landing: its stones fall from where it was
+          cellPos(q,tmpV);const key=Math.floor(tmpV.x/2)+","+Math.floor(tmpV.z/2);let g=gains.get(key);if(!g)gains.set(key,g={gain:{},x:0,y:0,z:0,n:0});
+          dropFrom(q,g.gain,1);g.x+=tmpV.x;g.y+=tmpV.y;g.z+=tmpV.z;g.n++;
+          S.oreDug+=genWorth(cgen[q]);cellsNow--;air[q]=1;continue;}
+        if(drop>0){const d=c*NY+w;copyCell(q,d);air[q]=1;dropY[d]+=drop*CS;stab[d]=1;moved=true;}else stab[q]=1;
+        w++;}
+      let t=L;while(t>0&&air[c*NY+t-1])t--;colH[c]=t;
+      if(moved)falling.add(c);
+      if(top>=0&&dust<24){dust++;burst(X0+(i+.5)*CS,(top+.5)*CS,Z0+(k+.5)*CS,4,0.7);}
+      n0=Math.min(n0,i);n1=Math.max(n1,i);m0=Math.min(m0,k);m1=Math.max(m1,k);
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)touched.add(ci(ii,kk));}}
+    for(const c of touched)rebuildColumn(c);
+    i0=n0;i1=n1;k0=m0;k1=m1;}
+  let cells=0;
+  for(const g of gains.values()){spawnGain(g.gain,{x:g.x/g.n,y:g.y/g.n,z:g.z/g.n});cells+=g.n;}
+  if(cells||dust)vib(Math.min(80,20+cells));
+}
+if(!O)stabCalc(0,NX-1,0,NZ-1);
 function cellsInSphere(x,y,z,r){const out=[];
   const i0=Math.floor((x-r-X0)/CS),i1=Math.floor((x+r-X0)/CS),k0=Math.floor((z-r-Z0)/CS),k1=Math.floor((z+r-Z0)/CS),l0=Math.max(0,Math.floor((y-r)/CS)-WY),l1=Math.floor((y+r)/CS)-WY;
   for(let k=Math.max(0,k0);k<=Math.min(NZ-1,k1);k++)for(let i=Math.max(0,i0);i<=Math.min(NX-1,i1);i++){const c=ci(i,k);
@@ -2116,7 +2208,7 @@ const frozen=new Map();
 // ---- cell shapes ----
 // only the top cell of each column: rock breaks from the top (cave and outside), so a side cell picked here would do nothing
 // (連鎖発破's later blasts, 雷撃ロッド's jumps, 吸岩機 ... landed on cliff sides and broke nothing)
-function eachVisible(fn){for(const L of [lists.rock,lists.vein])for(let i=0;i<L.length;i++){const q=L[i],c=Math.floor(q/NY),l=q%NY;if(l===colH[c]-1&&topIn(c))fn(c,l,q);}}
+function eachVisible(fn){for(const L of [lists.rock,lists.vein])for(let i=0;i<L.length;i++){const q=L[i],c=Math.floor(q/NY),l=q%NY;if(!O||(l===colH[c]-1&&topIn(c)))fn(c,l,q);}}
 function visibleWithin(x,y,z,r,f){const out=[];eachVisible((c,l,q)=>{cellPos(q,tmpV);const dx=tmpV.x-x,dy=tmpV.y-y,dz=tmpV.z-z,d=Math.hypot(dx,dy,dz);
   if(d<=r&&(!f||f(c,l,q,dx,dy,dz,d)))out.push({c,l,x:tmpV.x,y:tmpV.y,z:tmpV.z});});return out;}
 const inCone=(cosA)=>(c,l,q,dx,dy,dz,d)=>d>0.01&&(dx*fwd.x+dy*fwd.y+dz*fwd.z)/d>cosA;
@@ -2548,8 +2640,16 @@ doorBtn.addEventListener("click",()=>{if(doorGo||!doorNear())return;doorGo=true;
   const w=document.createElement("div");w.style.cssText=`position:fixed;inset:0;background:${O?"#000":"#fff"};opacity:0;transition:opacity .9s;z-index:99;pointer-events:none`;document.body.appendChild(w);
   requestAnimationFrame(()=>{w.style.opacity="1";});setTimeout(goOutside,950);});
 const O_STEP=0.8,O_CLIMB=2.2;
-const hAt=(x,z)=>O?gHt(x,z):colTop(x,z);
-const groundAt=(x,z)=>Math.max(hAt(x,z),hAt(x+0.25,z),hAt(x-0.25,z),hAt(x,z+0.25),hAt(x,z-0.25));
+// cave (ひげ 2026-12-08): you can stand in a tunnel. The floor is the highest rock top within a step of your feet that has
+// 2m of air above it; a spot without that headroom is a wall.
+const HEADC=4;
+function caveFloor(x,z,y){const c=colAt(x,z);if(c<0)return 0;
+  let l=Math.min(colH[c],Math.floor((y+O_STEP)/CS+1e-6))-1;while(l>=0&&!solidC(c,l))l--;
+  for(let j=l+1;j<=l+HEADC;j++)if(solidC(c,j))return 1e9;
+  return (l+1)*CS;}
+const hAt=(x,z,y)=>O?gHt(x,z):caveFloor(x,z,y);
+const groundAtY=(x,z,y)=>Math.max(hAt(x,z,y),hAt(x+0.25,z,y),hAt(x-0.25,z,y),hAt(x,z+0.25,y),hAt(x,z-0.25,y));
+const groundAt=(x,z)=>groundAtY(x,z,P.y);
 function oMove(dx,dz,dt){
   const g0=groundAt(P.x,P.z),moving=Math.hypot(dx,dz)>1e-4;let climb=false;
   const tryAx=(nx,nz,d)=>{if(blockedForPlayer(nx,nz))return;const g=groundAt(nx,nz);
@@ -2557,7 +2657,11 @@ function oMove(dx,dz,dt){
       if(f<1){nx=P.x+(nx-P.x)*f;nz=P.z+(nz-P.z)*f;}P.x=nx;P.z=nz;}
     else climb=true;};
   tryAx(P.x+dx,P.z,dx);tryAx(P.x,P.z+dz,dz);
-  const g=groundAt(P.x,P.z);
+  let g=groundAt(P.x,P.z);
+  if(!O&&g>=1e8){   // buried by falling rock (or squeezed at a tunnel edge): stand on the nearest spot with room above
+    for(let l=Math.max(0,Math.floor(P.y/CS));l<=NY+HEADC;l++){g=groundAtY(P.x,P.z,l*CS);if(g<1e8)break;}
+    if(g>=1e8)g=P.y;if(P.y<g){P.y=g;P.vy=0;}}
+  if(!O&&climb&&solidAtWorld(P.x,P.y+HEADC*CS+0.05,P.z))climb=false;   // no climbing up through a tunnel roof
   if(climb&&moving){P.y+=O_CLIMB*dt;P.vy=0;}                        // pushing into a wall: climb it slowly
   else if(P.y<g){P.y=g;P.vy=0;}
   else if(P.y>g){P.vy=Math.max(-7,(P.vy||0)-14*dt);P.y=Math.max(g,P.y+P.vy*dt);if(P.y===g)P.vy=0;}
@@ -2647,7 +2751,7 @@ let colNew=false;
 const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.35,.6,40,16,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
 pillar.visible=false;scene.add(pillar);
 const getBtn=$("getBtn");let mythT=0,mythHere=null;
-const exposed=(c,l)=>{if(l>=colH[c]-1)return true;const i=c%NX,k=Math.floor(c/NX);return nbH(i+1,k)<=l||nbH(i-1,k)<=l||nbH(i,k+1)<=l||nbH(i,k-1)<=l;};
+const exposed=(c,l)=>{if(l>=colH[c]-1)return true;if(!O)return cellOpen(c,c%NX,Math.floor(c/NX),l);const i=c%NX,k=Math.floor(c/NX);return nbH(i+1,k)<=l||nbH(i-1,k)<=l||nbH(i,k+1)<=l||nbH(i,k-1)<=l;};
 // 外の山: new 外の石 that are still locked. Ones in the cell window are found by scanning; ones a far-reaching tool ran
 // into beyond the window are remembered here (not saved: the same rock blocks the same column again after a reload).
 let oPend=[];
