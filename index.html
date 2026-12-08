@@ -202,6 +202,8 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 #tool{pointer-events:auto;cursor:pointer;border-radius:12px}#tool span{white-space:pre;line-height:1.15}
 #tool::after{content:"▾";margin-left:2px;opacity:.7}
 .tgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sortrow{grid-column:1/-1;display:flex;justify-content:flex-end;margin:2px 0 6px}
+.sortb{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 12px;font:700 12px var(--body)}
 .tcard{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:700 13px var(--body);color:var(--fg);background:#211a29;border:1px solid #2f2639;border-radius:12px;padding:10px 6px}
 .tcard img{width:40px;height:40px}
 .tcard small{font-weight:500;font-size:11px;color:var(--muted)}
@@ -1839,13 +1841,19 @@ function row(o){
 let shopTab="tool";
 const pcT=v=>"+"+(v*100<10?(v*100).toFixed(1):fmt(Math.round(v*100)))+"%";
 let shopView="list",shopPage="";
+// ひげ: every list can show rare/strong things first or last. Kept on this device only (not in the save data).
+let sortDn=true;try{sortDn=localStorage.getItem("gem-mine-sort")!=="up";}catch(_){}
+const ord=a=>sortDn?a.slice().reverse():a;
+const sortBtn=(hi,lo)=>`<div class="sortrow"><button type="button" class="sortb" data-up="sort" data-sort="1">${sortDn?hi+" ▼":lo+" ▲"}</button></div>`;
+const gemSort=()=>sortBtn("レアな順","ふつうの順");
+function flipSort(){sortDn=!sortDn;try{localStorage.setItem("gem-mine-sort",sortDn?"dn":"up");}catch(_){}}
 function toolCards(){
-  return `<div class="tgrid">`+TOOLS.map((t,q)=>{
+  return sortBtn("強い順","弱い順")+`<div class="tgrid">`+ord(TOOLS.map((t,q)=>{
     if(q>S.toolMax+3)return "";
     if(q<=S.toolMax)return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
     if(q===S.toolMax+1)return `<button type="button" class="tcard buy" data-up="tool" ${S.money<t.unlock?"disabled":""}><img src="assets/${toolIcon(q)}.png" alt="">${t.name}<small>${fmt(t.unlock)}円</small></button>`;
     return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png" alt="">？？？</div>`;
-  }).join("")+`</div>`;
+  })).join("")+`</div>`;
 }
 function renderShop(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===shopTab));
@@ -1869,9 +1877,9 @@ function renderShop(){
       if(o<OUGI.length){const c=(ok,t)=>`<span class="${ok?"ok":""}">${ok?"✓":"・"}${t}</span>`;
         h+=`<div class="ougic">次の奥義${c(S.spdLv>=LV_MAX,"速さLv"+LV_MAX)}${c(S.yldLv>=LV_MAX,"獲得量Lv"+LV_MAX)}${c(exM.dmg>=OUGI[o].need,"威力×"+fmt(OUGI[o].need))}</div>`;}
       if(o)h+=`<div class="ougiv">届く <b>${w.reach.toFixed(0)}m</b>　貫通 <b>${fmt(w.pierce)}</b>${o>=2?`　旋風 <b>${w.r.toFixed(1)}m</b>`:""}${o>=3?`　刃 <b>${w.fan}</b>`:""}${o>=4?`　追撃 <b>${w.waves}</b>`:""}</div>`;}
-    h+=`<div class="ggrid">`;
+    h+=`<div class="ggrid">`+gemSort();
     const short={yld:"獲得量",spd:"速さ",dmg:"威力",all:"全部"};
-    GEMS.forEach((g,t)=>{const k=short[EX_KIND(t)];
+    ord(GEMS.map((_,t)=>t)).forEach(t=>{const g=GEMS[t],k=short[EX_KIND(t)];
       if(!S.col[t])return;
       const lv=exLv(S.tool,t),c=exCost(t,lv),have=S.col[t]-1,full=exFull(t);
       h+=`<button type="button" class="gtile" data-up="ex${t}" ${have<c||full?"disabled":""}><img src="assets/gem_${g.key}_cut.png" alt=""><i>${k}${pcT(exPer(t))}</i>${lv?`<u>Lv${lv}</u>`:""}<em>${full?"MAX":fmt(have)+"/"+fmt(c)}</em></button>`;});
@@ -1927,6 +1935,7 @@ function buyUp(id){
   if(id.startsWith("ex")){const t=+id.slice(2),lv=exLv(S.tool,t),c=exCost(t,lv);if(S.col[t]-1<c||exFull(t))return false;
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
+  if(id==="sort"){flipSort();return false;}
   if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(q<=S.toolMax)equip(q);return false;}
   const L0=[S.compLv,S.mpol,S.three,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
   if(id==="spd"&&S.spdLv<LV_MAX&&buy(cost.spd()))S.spdLv++;
@@ -1949,7 +1958,7 @@ let holdUp=null;
 const doBuy=id=>{const r=buyUp(id);save();renderShop();hud();if(r){try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}}return r;};
 ups.addEventListener("pointerdown",e=>{
   const b=e.target.closest("button[data-up]");if(!b||b.disabled)return;
-  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back");
+  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort");
   holdUp={id,rep,x:e.clientX,y:e.clientY,pid:e.pointerId,t0:performance.now(),next:performance.now()+450,held:false};
 });
 window.addEventListener("pointermove",e=>{if(holdUp&&e.pointerId===holdUp.pid&&!holdUp.held&&Math.hypot(e.clientX-holdUp.x,e.clientY-holdUp.y)>10)holdUp=null;});
@@ -1995,16 +2004,17 @@ function renderCol(){
   $("colSum").innerHTML=`今の恩恵：獲得量 <b>×${colMul.yld.toFixed(2)}</b>　掘る速さ <b>×${colMul.spd.toFixed(2)}</b>　売値 <b>×${colMul.sale.toFixed(2)}</b>`;
   // ひげ: rank bands fold open/closed (tap a band's title), plus open-all / close-all. Which bands are closed is kept in S.colShut.
   const sh=S.colShut||(S.colShut={}),bands=[...new Set(GEMS.map((_,t)=>GRP(t)))].filter(r=>r<10||outOpen());
+  const bandsO=ord(bands);
   // ひげ: by default a band you haven't completed stays open and a completed band folds away. Tapping a band overrides that.
-  let h=`<div class="colall"><button type="button" data-cg="auto">未取得だけ</button><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
-  for(const r of bands){const ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),own=ts.filter(t=>S.col[t]>0).length,shut=r in sh?!!sh[r]:own===ts.length;
+  let h=`<div class="colall"><button type="button" data-sort="1" style="margin-right:auto">${sortDn?"レアな順 ▼":"ふつうの順 ▲"}</button><button type="button" data-cg="auto">未取得だけ</button><button type="button" data-cg="open">全部ひらく</button><button type="button" data-cg="shut">全部とじる</button></div>`;
+  for(const r of bandsO){const ts=ord(GEMS.map((_,t)=>t).filter(t=>GRP(t)===r)),own=ts.filter(t=>S.col[t]>0).length,shut=r in sh?!!sh[r]:own===ts.length;
     h+=`<button type="button" class="cgh${shut?" shut":""}" data-cg="${r}"><span>${bandName(ts[0])}</span><i>${own} / ${ts.length}</i><b>${shut?"▶":"▼"}</b></button>`;
     if(shut)continue;
     h+=ts.map(t=>{const g=GEMS[t],n=S.col[t],k=COL_NAME[COL_KIND(t)],f=S.found[t];
       return `<div class="gem${n?"":f?" seen":" no"}"><img loading="lazy" src="assets/gem_${g.key}_cut.png" alt=""><b>${f||n?g.name:"？？？"}</b>${S.loop>1&&f?`<i>${f}周目に発見</i>`:""}<small>${n?fmt(n)+"個":f?"この周はまだ":"未発見"}</small><em>${k} ${n?pc(colPow(t)):pc(colPowAt(t,1))}</em></div>`;}).join("");}
   $("cols").innerHTML=h;
 }
-$("cols").addEventListener("click",e=>{const b=e.target.closest("[data-cg]");if(!b)return;const v=b.dataset.cg,sh=S.colShut||(S.colShut={});
+$("cols").addEventListener("click",e=>{if(e.target.closest("[data-sort]")){flipSort();renderCol();return;}const b=e.target.closest("[data-cg]");if(!b)return;const v=b.dataset.cg,sh=S.colShut||(S.colShut={});
   if(v==="auto")S.colShut={};
   else if(v==="open"||v==="shut")new Set(GEMS.map((_,t)=>GRP(t))).forEach(r=>{sh[r]=v==="shut"?1:0;});
   else{const r=+v,ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),now=r in sh?!!sh[r]:ts.every(t=>S.col[t]>0);sh[r]=now?0:1;}
@@ -2684,17 +2694,19 @@ const polGroup=k=>polOwn().filter(t=>k[0]==="r"?GRP(t)===+k.slice(1):EX_KIND(t)=
 function renderPol(){
   const direct=bagDef().direct,mk=t=>S.pmark&&S.pmark[t],allOn=k=>{const g=polGroup(k);return g.length&&g.every(mk);};
   if(direct){let h=`<div class="pks">`+["yld","spd","dmg"].filter(k=>polGroup(k).length).map(k=>`<button type="button" class="pk${allOn(k)?" on":""}" data-pk="${k}">${EX_NAME[k]==="掘る速さ"?"速さ":EX_NAME[k]}</button>`).join("")+`</div>`;
-    for(let r=0;r<14;r++){const g=polGroup("r"+r);if(!g.length)continue;
+    h+=gemSort();
+    for(const r of ord([...Array(14).keys()])){const g=ord(polGroup("r"+r));if(!g.length)continue;
       h+=`<button type="button" class="pk pr${allOn("r"+r)?" on":""}" data-pk="r${r}">${bandName(r<10?r*10:[100,120,150,170][r-10])}</button>`+g.map(t=>`<button type="button" class="gtile${mk(t)?" mk":""}" data-pol="${t}"><img src="assets/gem_${GEMS[t].key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`).join("");}
     $("pols").innerHTML=h||`<p class="exnote">—</p>`;return;}
-  $("pols").innerHTML=GEMS.map((g,t)=>{
+  $("pols").innerHTML=(GEMS.some((_,t)=>S.bag[t])?gemSort():"")+ord(GEMS.map((g,t)=>{
     if(direct){if(!S.col[t]&&!(S.pmark&&S.pmark[t]))return "";const on=S.pmark&&S.pmark[t];
       return `<button type="button" class="gtile${on?" mk":""}" data-pol="${t}"><img src="assets/gem_${g.key}_cut.png" alt=""><em>${fmt(S.col[t])}</em></button>`;}
     const n=S.bag[t];if(!n)return "";
     return `<button type="button" class="gtile" data-pol="${t}"><img src="assets/gem_${g.key}_rough.png" alt=""><em>${fmt(n)}</em></button>`;
-  }).join("")||`<p class="exnote">—</p>`;
+  })).join("")||`<p class="exnote">—</p>`;
 }
 $("pols").addEventListener("click",e=>{
+  if(e.target.closest("[data-sort]")){flipSort();renderPol();return;}
   const k=e.target.closest("[data-pk]");if(k){const g=polGroup(k.dataset.pk),on=!g.every(t=>S.pmark&&S.pmark[t]);S.pmark=S.pmark||[];g.forEach(t=>{S.pmark[t]=on;});save();renderPol();return;}
   const b=e.target.closest("[data-pol]");if(!b)return;const t=+b.dataset.pol;
   if(bagDef().direct){S.pmark=S.pmark||[];S.pmark[t]=!S.pmark[t];}
