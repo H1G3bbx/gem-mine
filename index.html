@@ -2146,8 +2146,8 @@ function removeBatch(kill){
 // ---- 洞窟の崩落 (ひげ 2026-12-08, like 7 Days to Die) ----
 // stab = how well a cell is held up: 100 when rock goes straight down to the floor under it; every step sideways off the
 // rock that carries it costs 100/span. Soft rock spans 4 cells (an overhang of 1.5m, a 3m wide room), the hardest 10.
-// A cell at 0 has nothing holding it: it falls with everything resting on it. A fall of 2m or more shatters it into stones.
-const SUP=100,SPAN_M=10;
+// A cell at 0 has nothing holding it: it falls with everything resting on it. A fall of 5m or more (ひげ 2026-12-08: 2m was too easy) shatters it into stones.
+const SUP=100,SPAN_M=10,SHATTER=10;   // SHATTER: cells (0.5m each) a cell must fall to break
 const costG=new Uint8Array(64);for(let g=0;g<64;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
 const stBk=[];for(let v=0;v<=SUP;v++)stBk.push([]);
 const D4=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -2179,7 +2179,7 @@ function collapse(i0,i1,k0,k1){
       for(let l=0;l<L;l++){const q=c*NY+l;if(air[q])continue;
         if(stab[q]){w=l+1;continue;}
         const drop=l-w;if(top<0)top=l;
-        if(drop>=4&&!UNDIG(ctype[q])){   // shatters on landing: its stones fall from where it was
+        if(drop>=SHATTER&&!UNDIG(ctype[q])){   // shatters on landing: its stones fall from where it was
           cellPos(q,tmpV);const key=Math.floor(tmpV.x/2)+","+Math.floor(tmpV.z/2);let g=gains.get(key);if(!g)gains.set(key,g={gain:{},x:0,y:0,z:0,n:0});
           dropFrom(q,g.gain,1);g.x+=tmpV.x;g.y+=tmpV.y;g.z+=tmpV.z;g.n++;
           S.oreDug+=genWorth(cgen[q]);cellsNow--;air[q]=1;continue;}
