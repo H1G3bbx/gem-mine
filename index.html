@@ -2378,6 +2378,11 @@ const FOOTN=200,footGeo=new THREE.BufferGeometry();footGeo.setAttribute("positio
 const footLine=new THREE.LineLoop(footGeo,new THREE.LineBasicMaterial({color:0xffd060,transparent:true,opacity:0.85,depthTest:false,depthWrite:false}));
 footLine.frustumCulled=false;footLine.renderOrder=5;footLine.visible=false;scene.add(footLine);
 // the point the reticle points at: the first solid spot along the view ray, else the end of the tool's reach
+function hardLabel(target){let msg="",lt=target;   // ひげ 2026-12-08: the label shows for the rock under the reticle even when it is out of reach or too high to dig
+   if(!lt&&spAct()!=="wide")rayCells(12,(c,l)=>{lt={c,l};return true;});
+   if(lt&&lt.l<colH[lt.c]){const g=grade[idx(lt.c,lt.l)];if(g>fullG()&&!FIST()){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;
+     msg=`硬さ${g+1}：`+(e>=1?`いつもの${Math.round(e)}%の力`:"硬すぎてほぼ削れない")+(nt?`　${nt.name}なら全力`:!O?"　宝石で威力を上げれば掘れる":"");}}
+   if(hardEl.textContent!==msg){hardEl.textContent=msg;hardEl.hidden=!msg;}}
 function freeAim(reach){camera.getWorldDirection(fwd);const ey=EYE();let s=0.2;
   for(;s<reach;s+=0.1)if(solidAtWorld(P.x+fwd.x*s,ey+fwd.y*s,P.z+fwd.z*s))break;s=Math.min(s,reach);
   const x=P.x+fwd.x*s,y=Math.max(0.05,ey+fwd.y*s),z=P.z+fwd.z*s,c=colAt(x,z),l=Math.floor(y/CS)-(O?WY:0);
@@ -2842,9 +2847,7 @@ function step(dt){
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):findTarget(reachOf());
   crossEl.classList.toggle("hit",!!target);footUpd(target);
-  {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>fullG()&&!FIST()){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;
-     msg=`硬さ${g+1}：`+(e>=1?`いつもの${Math.round(e)}%の力`:"硬すぎてほぼ削れない")+(nt?`　${nt.name}なら全力`:!O?"　宝石で威力を上げれば掘れる":"");}}
-   if(hardEl.textContent!==msg){hardEl.textContent=msg;hardEl.hidden=!msg;}}
+  hardLabel(target);
 
   digT-=dt;
   if((digHeld||(S.autoDig&&target))&&digT<=0){
