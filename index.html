@@ -1134,7 +1134,7 @@ function outRemoved(c,k){const gc=gcOf(c),h=H0[gc]-gN[gc];oDug3+=u3Sum(gc,h-k,h)
 const topIn=c=>{if(!O)return colH[c]>0;const gc=gcOf(c);return H0[gc]-gN[gc]-WY===colH[c]&&colH[c]>0;};
 function winColRedo(c){hideColumn(c);winCol(c);const i=c%NX,k=Math.floor(c/NX);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ii=i+a,kk=k+b;if(ii>=0&&ii<NX&&kk>=0&&kk<NZ)rebuildColumn(ci(ii,kk));}}
 // the window moves up and down with you: layers are copied, only the new ones are generated
-function winShiftY(nwy){nwy=Math.max(0,nwy);const dy=nwy-WY;if(!dy)return;
+function winShiftY(nwy){nwy=Math.max(0,nwy);const dy=nwy-WY;if(!dy)return;winMeshDirty();
   const A=[ctype,hp,hpMax,grade,orig,dropY,cgen,air,stab];
   for(const m of [rockMesh,veinMesh])m.count=0;lists.rock.length=0;lists.vein.length=0;slotOf.fill(-1);visLo.fill(0);visHi.fill(0);falling.clear();
   WY=nwy;
@@ -1143,15 +1143,15 @@ function winShiftY(nwy){nwy=Math.max(0,nwy);const dy=nwy-WY;if(!dy)return;
     if(dy>0){for(const a of A)a.copyWithin(b,b+dy,b+NY);}else{for(const a of A)a.copyWithin(b-dy,b,b+NY+dy);}
     for(let l=0;l<L;l++){const ol=l+dy;if(ol<0||ol>=colH[c])setCellO(b+l,gc,WY+l);}
     colH[c]=L;}
-  dropY.fill(0);winAir=air.indexOf(1)>=0;if(winAir)stabCalc(0,NX-1,0,NZ-1);for(let c=0;c<NC;c++)showColumn(c);}
+  dropY.fill(0);winAir=air.indexOf(1)>=0;if(winAir)stabCalc(0,NX-1,0,NZ-1);for(let c=0;c<NC;c++)showColumn(c);winMeshDirty();}
 let winBuf=null;
 function winShift(nwi,nwk){
   const A=[ctype,hp,hpMax,grade,orig,dropY,cgen,air,stab],dwi=nwi-WI,dwk=nwk-WK;
   if(!winBuf)winBuf={A:A.map(a=>new a.constructor(a.length)),h:new Uint8Array(NC)};
   A.forEach((a,j)=>winBuf.A[j].set(a));winBuf.h.set(colH);
   for(const m of [rockMesh,veinMesh])m.count=0;lists.rock.length=0;lists.vein.length=0;slotOf.fill(-1);visLo.fill(0);visHi.fill(0);
-  falling.clear();frozen.clear();
-  WI=nwi;WK=nwk;X0=GX0+WI*CS;Z0=GZ0+WK*CS;
+  falling.clear();frozen.clear();winMeshDirty();
+  WI=nwi;WK=nwk;winMeshDirty();X0=GX0+WI*CS;Z0=GZ0+WK*CS;
   for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++){const c=ci(i,k),oi=i+dwi,ok=k+dwk;
     if(oi>=0&&oi<NX&&ok>=0&&ok<NZ){const oc=ci(oi,ok),s=oc*NY;colH[c]=winBuf.h[oc];for(let j=0;j<A.length;j++)A[j].set(winBuf.A[j].subarray(s,s+NY),c*NY);}
     else winCol(c);}
@@ -1169,8 +1169,13 @@ function outFollow(){
 }
 // far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
 const VS=4,VW=Math.floor(GW/VS)+1;let tGeo=null,tDirty=new Set(),tNormT=0,tNormDirty=false;
-function vtxY(vi,vk){let m=1e9;for(let k=vk*VS-VS;k<vk*VS+VS;k++)for(let i=vi*VS-VS;i<vi*VS+VS;i++){const h=(i<0||k<0||i>=GW||k>=GW)?0:H0[i+GW*k]-gN[i+GW*k];if(h<m)m=h;}
+// ひげ 2026-12-08: inside the real-cell window the cells draw the rock, so the far mesh stays out of the way there
+// (it cut through tunnels like a wall). Where rock rises above the window it starts at the window's top.
+function vtxY(vi,vk){let m=1e9,M=0;for(let k=vk*VS-VS;k<vk*VS+VS;k++)for(let i=vi*VS-VS;i<vi*VS+VS;i++){const h=(i<0||k<0||i>=GW||k>=GW)?0:H0[i+GW*k]-gN[i+GW*k];if(h<m)m=h;if(h>M)M=h;}
+  if(vi*VS-VS>=WI+2&&vi*VS+VS<=WI+NX-2&&vk*VS-VS>=WK+2&&vk*VS+VS<=WK+NZ-2){const wt=WY+NY;if(M<=wt)return -0.45;m=Math.max(m,wt);}
   return Math.max(-0.4,m*CS-0.45);}
+function winMeshDirty(){if(!tGeo)return;const a0=Math.max(0,Math.floor(WI/VS)-1),a1=Math.min(VW-1,Math.ceil((WI+NX)/VS)+1),b0=Math.max(0,Math.floor(WK/VS)-1),b1=Math.min(VW-1,Math.ceil((WK+NZ)/VS)+1);
+  for(let k=b0;k<=b1;k++)for(let i=a0;i<=a1;i++)tDirty.add(i+VW*k);}
 function meshDirty(gc){const gi=gc%GW,gk=(gc-gi)/GW,a=Math.floor(gi/VS),b=Math.floor(gk/VS);
   for(let k=b;k<=b+1&&k<VW;k++)for(let i=a;i<=a+1&&i<VW;i++)tDirty.add(i+VW*k);}
 function meshFlush(){
@@ -2100,7 +2105,8 @@ function raycastBlock(reach){let hit=null;reach/=Math.hypot(Math.hypot(fwd.x,fwd
 const tmpV=new THREE.Vector3();
 // ひげ 2026-12-08: no aim assist. Every tool hits exactly what the centre reticle points at (it used to pick the
 // "best" rock in a 25-45° cone, so tools hit rock off to the side and lasers looked like they homed in).
-const O_ABOVE=3;   // you can carve rock up to this far above your feet
+const O_ABOVE=3;   // outside area tools carve a wall from at least this far above your feet down
+let oAimY=0;       // height of the last aim point (area tools carve from there down)
 function findTarget(reach){
   camera.getWorldDirection(fwd);
   return caveTarget(reach);
@@ -2108,7 +2114,7 @@ function findTarget(reach){
 // the rock the view ray hits, from the side or below too (cave, and outside since 2026-12-08). Still only up to 3m above your feet.
 function caveTarget(reach){
   let h=null;if(O)rayCells(reach,(c,l,t)=>{h={c,l,t};return true;});else h=raycastBlock(reach);if(!h)return null;   // outside: plain distance (ひげ 2026-12-08: tunnels outside too)
-  cellPos(idx(h.c,h.l),tmpV);return tmpV.y<=P.y+O_ABOVE&&!UNDIG(ctype[idx(h.c,h.l)])?h:null;}
+  return !UNDIG(ctype[idx(h.c,h.l)])?h:null;}   // ひげ 2026-12-08: any rock you can reach, however high
 function dropFrom(q,gain,mult){
   const t=oreGem(ctype[q]),n=Math.max(1,Math.round(ORE(ctype[q])*toolYld()*fevYld()*(mult||1)));
   gain[t]=(gain[t]||0)+n;
@@ -2314,7 +2320,7 @@ const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(_){}};
 function oSink(cx,cz,R,shape,d,mu,opt){
   opt=opt||{};const groups=new Map();
   const i0=Math.max(0,Math.floor((cx-R-GX0)/CS)),i1=Math.min(GW-1,Math.floor((cx+R-GX0)/CS)),k0=Math.max(0,Math.floor((cz-R-GZ0)/CS)),k1=Math.min(GW-1,Math.floor((cz+R-GZ0)/CS));
-  const yMax=(P.y+O_ABOVE)/CS,lim=Math.floor(yMax-0.5)+1;
+  const yMax=Math.max(P.y+O_ABOVE,oAimY+1.5)/CS,lim=Math.floor(yMax-0.5)+1;   // from the aimed height (or 3m above your feet) down
   // ひげ 2026-12-08: a column whose top is more than 3m above your feet (a wall, the side of a pit) used to be skipped
   // whole, so aiming at a wall broke nothing. Now it is carved from 3m above your feet down (an overhang is left; it may fall).
   for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const gc=i+GW*k,ht=H0[gc]-gN[gc];if(ht<1)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS;
@@ -2389,7 +2395,7 @@ function hardLabel(target){let msg="",lt=target;   // ひげ 2026-12-08: the lab
 function freeAim(reach){camera.getWorldDirection(fwd);const ey=EYE();let s=0.2;
   for(;s<reach;s+=0.1)if(solidAtWorld(P.x+fwd.x*s,ey+fwd.y*s,P.z+fwd.z*s))break;s=Math.min(s,reach);
   const x=P.x+fwd.x*s,y=Math.max(0.05,ey+fwd.y*s),z=P.z+fwd.z*s,c=colAt(x,z),l=Math.floor(y/CS)-(O?WY:0);
-  return {x,y,z,c,l,ok:c>=0&&l>=0&&l<NY&&y<=P.y+O_ABOVE};}
+  return {x,y,z,c,l,ok:c>=0&&l>=0&&l<NY};}
 function footUpd(target){const sp=spAct();
   if(!O||!OAREA[sp]){footLine.visible=false;return;}
   if(target)cellPos(idx(target.c,target.l),tmpV);else if(!S.autoDig){const f=freeAim(reachOf());tmpV.set(f.x,f.y,f.z);}else{footLine.visible=false;return;}
@@ -2506,12 +2512,13 @@ function dig(){
   const fa=hit?null:freeAim(reachOf());
   if(SPA==="jet"||SPA==="laser"){ // a beam straight along the view that pierces N cells (rock breaks from any side now)
     const reach=reachOf(),pierce=SPA==="jet"?Math.round(3+v-7):v,ey=EYE(),list=[];let end=reach;
-    rayCells(reach,(c,l,t)=>{cellPos(idx(c,l),tmpV);if(tmpV.y<=P.y+O_ABOVE)list.push({c,l});end=t;return list.length>=pierce;});
+    rayCells(reach,(c,l,t)=>{list.push({c,l});end=t;return list.length>=pierce;});
     jetTo.set(P.x+fwd.x*end,ey+fwd.y*end,P.z+fwd.z*end);jetFx=0.12;beam.material.color.set(col);if(list.length)smashAt(list,d,mu);return;
   }
   let q,hx,hy,hz,H;
   if(hit){q=idx(hit.c,hit.l);cellPos(q,tmpV);hx=tmpV.x;hy=tmpV.y;hz=tmpV.z;H={c:hit.c,l:hit.l};}
   else{hx=fa.x;hy=fa.y;hz=fa.z;H=fa.ok?{c:fa.c,l:fa.l}:{c:-1,l:-1};q=H.c>=0?idx(H.c,H.l):-1;}
+  oAimY=hy;
   const ball=(x,y,z,r,dm,cl,dur)=>{const L=cellsInSphere(x,y,z,r);const at=smashAt(L,dm,mu);flash(x,y,z,r*1.3,cl||col,dur||0.35);return at;};
   if(OSP[SPA]){OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v,s:OSZ[SPA](S.spLv),H});return;}
   switch(SPA){
@@ -2598,7 +2605,7 @@ function fistArt(d,mu,H){
       let n=0,end=w.reach;
       // rock breaks from the top: a blade that enters a column takes that column's top cell (once per column)
       for(let s=0.6;s<=w.reach&&n<w.pierce;s+=CS*0.7){const x=P.x+dx*s,y=ex+dy*s,z=P.z+dz*s,c=colAt(x,z);if(y<0)break;if(c<0||y>=colH[c]*CS)continue;
-        const l=colH[c]-1;if(L.some(e=>e.c===c))continue;cellPos(idx(c,l),tmpV);if(tmpV.y>P.y+O_ABOVE)break;L.push({c,l});n++;end=s;
+        const l=colH[c]-1;if(L.some(e=>e.c===c))continue;L.push({c,l});n++;end=s;
         if(w.r>0){const sp=cellsInSphere(x,y,z,w.r);for(const e of sp)L.push(e);}}
       ends.push([P.x+dx*end,ex+dy*end,P.z+dz*end,end]);}
     smashAt(L,d,mu);
