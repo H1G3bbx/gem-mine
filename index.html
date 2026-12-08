@@ -2055,40 +2055,22 @@ function rayCells(maxM,cb){
 }
 function raycastBlock(reach){let hit=null;reach/=Math.hypot(Math.hypot(fwd.x,fwd.z),0.55*fwd.y)||1;rayCells(reach,(c,l,t)=>{hit={c,l,t};return true;});return hit;}
 const tmpV=new THREE.Vector3();
-// aim assist: exact hit first, otherwise the closest visible cell within a 25° cone
-const O_ABOVE=3;   // outside you can carve rock up to this far above your feet
+// ひげ 2026-12-08: no aim assist. Every tool hits exactly what the centre reticle points at (it used to pick the
+// "best" rock in a 25-45° cone, so tools hit rock off to the side and lasers looked like they homed in).
+const O_ABOVE=3;   // you can carve rock up to this far above your feet
 function findTarget(reach){
   camera.getWorldDirection(fwd);
   if(!O)return caveTarget(reach);
-  {let best=null,bd=Math.cos(45*Math.PI/180);const ey=EYE();
-    for(const L of [lists.rock,lists.vein])for(const q of L){const c=Math.floor(q/NY),l=q%NY;if(l!==colH[c]-1||!topIn(c))continue;
-      cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if((O?d:Math.hypot(x,0.55*y,z))>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
-      const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d+(UNDIG(ctype[q])?-1:0);if(dot>bd){bd=dot;best={c,l,t:d};}}
-    return best;}
-  const h=raycastBlock(reach);if(h)return h;
-  let best=null,bd=Math.cos(25*Math.PI/180);
-  for(const L of [lists.rock,lists.vein])for(const q of L){
-    const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c])continue;
-    cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-EYE(),z=tmpV.z-P.z,d=Math.hypot(x,y,z);
-    if(Math.hypot(x,0.55*y,z)>reach+0.3||d<0.01)continue;const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d;
-    if(dot>bd){bd=dot;best={c,l,t:d};}
-  }
-  return best;
+  // outside rock only breaks from the top: the ray picks the column, the tool works on its top cell
+  let hit=null;rayCells(reach,(c,l,t)=>{hit={c,l,t};return true;});if(!hit)return null;
+  const c=hit.c;if(!topIn(c))return null;const l=colH[c]-1,q=idx(c,l);cellPos(q,tmpV);
+  if(tmpV.y>P.y+O_ABOVE||UNDIG(ctype[q]))return null;
+  return {c,l,t:hit.t};
 }
-// cave (ひげ 2026-12-08): any rock you can see, from the side or below too — first what the view ray hits, else the best one
-// in a 45° cone that nothing blocks. Still only up to 3m above your feet.
-function caveSees(x,y,z){const ey=EYE(),dx=x-P.x,dy=y-ey,dz=z-P.z,d=Math.hypot(dx,dy,dz);
-  for(let s=0.2;s<d-0.45;s+=0.2){if(solidAtWorld(P.x+dx*s/d,ey+dy*s/d,P.z+dz*s/d))return false;}return true;}
+// cave: the rock the view ray hits (from the side or below too). Still only up to 3m above your feet.
 function caveTarget(reach){
-  const h=raycastBlock(reach);
-  if(h){cellPos(idx(h.c,h.l),tmpV);if(tmpV.y<=P.y+O_ABOVE&&!UNDIG(ctype[idx(h.c,h.l)]))return h;}
-  const ey=EYE(),cand=[],cos45=Math.cos(45*Math.PI/180);
-  for(const L of [lists.rock,lists.vein])for(const q of L){const c=Math.floor(q/NY),l=q%NY;if(l>=colH[c]||air[q]||UNDIG(ctype[q]))continue;
-    cellPos(q,tmpV);const x=tmpV.x-P.x,y=tmpV.y-ey,z=tmpV.z-P.z,d=Math.hypot(x,y,z);if(Math.hypot(x,0.55*y,z)>reach+0.3||d<0.01||tmpV.y>P.y+O_ABOVE)continue;
-    const dot=(x*fwd.x+y*fwd.y+z*fwd.z)/d;if(dot>cos45)cand.push({c,l,t:d,dot,x:tmpV.x,y:tmpV.y,z:tmpV.z});}
-  cand.sort((a,b)=>b.dot-a.dot);
-  for(let n=0;n<Math.min(24,cand.length);n++){const e=cand[n];if(caveSees(e.x,e.y,e.z))return {c:e.c,l:e.l,t:e.t};}
-  return null;}
+  const h=raycastBlock(reach);if(!h)return null;
+  cellPos(idx(h.c,h.l),tmpV);return tmpV.y<=P.y+O_ABOVE&&!UNDIG(ctype[idx(h.c,h.l)])?h:null;}
 function dropFrom(q,gain,mult){
   const t=oreGem(ctype[q]),n=Math.max(1,Math.round(ORE(ctype[q])*toolYld()*fevYld()*(mult||1)));
   gain[t]=(gain[t]||0)+n;
@@ -2209,6 +2191,8 @@ const frozen=new Map();
 // only the top cell of each column: rock breaks from the top (cave and outside), so a side cell picked here would do nothing
 // (連鎖発破's later blasts, 雷撃ロッド's jumps, 吸岩機 ... landed on cliff sides and broke nothing)
 function eachVisible(fn){for(const L of [lists.rock,lists.vein])for(let i=0;i<L.length;i++){const q=L[i],c=Math.floor(q/NY),l=q%NY;if(!O||(l===colH[c]-1&&topIn(c)))fn(c,l,q);}}
+// ひげ 2026-12-08: extra hits go to the rock closest to where you aim (they used to be random picks around you)
+function nearAim(L,x,y,z,n){for(const e of L)e.k=Math.hypot(e.x-x,e.y-y,e.z-z);return L.sort((a,b)=>a.k-b.k).slice(0,n);}
 function visibleWithin(x,y,z,r,f){const out=[];eachVisible((c,l,q)=>{cellPos(q,tmpV);const dx=tmpV.x-x,dy=tmpV.y-y,dz=tmpV.z-z,d=Math.hypot(dx,dy,dz);
   if(d<=r&&(!f||f(c,l,q,dx,dy,dz,d)))out.push({c,l,x:tmpV.x,y:tmpV.y,z:tmpV.z});});return out;}
 const inCone=(cosA)=>(c,l,q,dx,dy,dz,d)=>d>0.01&&(dx*fwd.x+dy*fwd.y+dz*fwd.z)/d>cosA;
@@ -2340,6 +2324,25 @@ function oStampShape(kind,R){const s=new THREE.Shape();
   s.closePath();return s;}
 function inPoly(px,py,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>py)!==(b.y>py)&&px<(b.x-a.x)*(py-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
 let oStampN=0;
+// ひげ 2026-12-08: 型抜きプレス landed 2-4 m past the aimed rock (and アリ地獄/アイロン/風船 a bit past it too).
+// Area tools now land centred on the aimed rock, and while one is in hand a gold outline on the slope shows
+// exactly where (and, for the press, which shape) the next hit lands.
+const OAREA={o_stamp:1,o_balloon:1,o_pit:1,o_iron:1};
+const oAimC=(sp,hx,hz,R)=>[hx,hz];
+function oFootPts(sp,cx,cz,R){const out=[],cy=Math.cos(P.yaw),sy=Math.sin(P.yaw);
+  if(sp==="o_stamp"){for(const p of oStampShape(oStampN%4,R).getPoints(12)){const lx=p.x,lz=-p.y;out.push([cx+lx*cy+lz*sy,cz-lx*sy+lz*cy]);}}
+  else if(sp==="o_balloon"){const h=R/2,rx=cy,rz=-sy,fx=-sy,fz=-cy,C=[[-h,-h],[h,-h],[h,h],[-h,h]];
+    for(let e=0;e<4;e++){const a=C[e],b=C[(e+1)%4];for(let j=0;j<8;j++){const t=j/8,u=a[0]+(b[0]-a[0])*t,f=a[1]+(b[1]-a[1])*t;out.push([cx+rx*u+fx*f,cz+rz*u+fz*f]);}}}
+  else for(let j=0;j<48;j++){const a=j/48*Math.PI*2;out.push([cx+Math.cos(a)*R,cz+Math.sin(a)*R]);}
+  return out;}
+const FOOTN=200,footGeo=new THREE.BufferGeometry();footGeo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(FOOTN*3),3));
+const footLine=new THREE.LineLoop(footGeo,new THREE.LineBasicMaterial({color:0xffd060,transparent:true,opacity:0.85,depthTest:false,depthWrite:false}));
+footLine.frustumCulled=false;footLine.renderOrder=5;footLine.visible=false;scene.add(footLine);
+function footUpd(target){const sp=spAct();
+  if(!O||!OAREA[sp]||!target){footLine.visible=false;return;}
+  cellPos(idx(target.c,target.l),tmpV);const R=OSZ[sp](S.spLv),[cx,cz]=oAimC(sp,tmpV.x,tmpV.z,R),pts=oFootPts(sp,cx,cz,R),a=footGeo.attributes.position,n=Math.min(FOOTN,pts.length);
+  for(let i=0;i<n;i++){const x=pts[i][0],z=pts[i][1];a.setXYZ(i,x,colTop(x,z)+0.12,z);}
+  a.needsUpdate=true;footGeo.setDrawRange(0,n);footLine.visible=true;}
 const OSP={
   // 割りくさび: a crack runs over the rock where you hit, and the block it splits off breaks away (only real rock, no props)
   o_wedge(o){const w=o.s,n=4,ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
@@ -2349,7 +2352,7 @@ const OSP={
       {V:o.v,each:()=>{burst(ox+o.fx*w/2,o.hy+0.5,oz+o.fz*w/2,20,1.6);}});},
   // 型抜きプレス: a shadow, then a ★/♥/◆/● stamp drops from the sky and punches its shape into the slope
   o_stamp(o){const R=o.s,n=Math.round((2+0.25*S.spLv)/CS),kind=(oStampN++)%4,sh=oStampShape(kind,R),poly=sh.getPoints(24);
-    const cx=o.hx+o.fx*(R+1),cz=o.hz+o.fz*(R+1),y0=colTop(cx,cz);
+    const [cx,cz]=oAimC("o_stamp",o.hx,o.hz,R),y0=colTop(cx,cz);   // ひげ 2026-12-08: it used to land R+1 m past the aimed rock
     const geo=new THREE.ExtrudeGeometry(sh,{depth:1.2,bevelEnabled:false});geo.rotateX(-Math.PI/2);
     const m=oAdd(new THREE.Mesh(geo,oMat(0xb8c0c8,0x202020)));m.rotation.y=P.yaw;m.position.set(cx,y0+16,cz);
     const sg=new THREE.ShapeGeometry(sh);sg.rotateX(-Math.PI/2);const shd=oAdd(new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,depthWrite:false})));
@@ -2378,7 +2381,7 @@ const OSP={
       if(Math.random()<0.5)burst(x,colTop(x,z)+0.2,z,2,0.8);},
       ()=>oAnim(0.8,(k,dt)=>{curl.position.y+=dt*10;curl.rotation.z+=dt*12;oFade(curl,1-k);},()=>oDrop(curl)));},
   // 浮かせ風船: balloons lift a square pillar out of the slope; up high it pops into a rain of stones
-  o_balloon(o){const a=o.s,dep=Math.min(10,4+0.5*S.spLv),n=Math.round(dep/CS),cx=o.hx+o.fx*a/4,cz=o.hz+o.fz*a/4,y0=colTop(cx,cz);   // over the aimed rock (it used to sit past it, often on rock too high to dig)
+  o_balloon(o){const a=o.s,dep=Math.min(10,4+0.5*S.spLv),n=Math.round(dep/CS),[cx,cz]=oAimC("o_balloon",o.hx,o.hz,a),y0=colTop(cx,cz);   // over the aimed rock (it used to sit past it, often on rock too high to dig)
     oSink(cx,cz,a,(x,z)=>{const [u,f]=oLocal(x,z,cx,cz,o.fx,o.fz);return Math.abs(u)<=a/2&&Math.abs(f)<=a/2?[n,0]:null;},o.d,o.mu,{V:o.v,keep:true,done:gain=>{
       const hb=Math.min(dep,Math.max(1,y0)),g=oAdd(new THREE.Group()),box=new THREE.Mesh(new THREE.BoxGeometry(a,hb,a),rockMat());g.add(box);
       const cols=[0xff4060,0xffd040,0x40c0ff,0x60e070,0xff80d0];
@@ -2420,12 +2423,12 @@ const OSP={
       for(let j=0;j<8;j++){const t=0.25+j/8*1.1,d=R*(1-j/8);later(t,()=>{for(let q=-2;q<=2;q++){const a=q/2*A,x=ox+o.fx*d*Math.cos(a)+o.rx*d*Math.sin(a),z=oz+o.fz*d*Math.cos(a)+o.rz*d*Math.sin(a);burst(x,colTop(x,z)+0.5,z,6,1.4);}});}
       later(1.8,()=>oAnim(0.5,k=>oFade(st,1-k),()=>oDrop(st)));});},
   // 巨大アリ地獄: a funnel opens where you hit and keeps widening; sand swirls slowly inside it only
-  o_pit(o){const R=o.s,dep=R*0.7,cx=o.hx+o.fx*1.2,cz=o.hz+o.fz*1.2,T=2.4;
+  o_pit(o){const R=o.s,dep=R*0.7,[cx,cz]=oAimC("o_pit",o.hx,o.hz,R),T=2.4;
     oSink(cx,cz,R,(x,z)=>{const q=Math.hypot(x-cx,z-cz)/R;return q<1?[(1-q)*dep/CS+0.5,q*T]:null;},o.d,o.mu,{V:o.v});
     let a=0;oAnim(T+0.4,(k,dt)=>{a+=dt*1.6;const r=Math.min(1,k*1.15)*R*0.8;for(let j=0;j<2;j++){const b=a+j*Math.PI,x=cx+Math.cos(b)*r,z=cz+Math.sin(b)*r;burst(x,colTop(x,z)+0.2,z,1,0.4);}
       if(Math.random()<0.15)flash(cx,colTop(cx,cz)+0.3,cz,r*0.5,0xf0d8a8,0.3);});vib(20);},
   // 大地のアイロン: press it down; a flat ring spreads out and irons everything inside it flat, one step below your feet
-  o_iron(o){const R=o.s,cap=Math.round((5+0.5*S.spLv)/CS),cx=o.hx+o.fx*R*0.6,cz=o.hz+o.fz*R*0.6,T=2.2,y0=colTop(cx,cz);
+  o_iron(o){const R=o.s,cap=Math.round((5+0.5*S.spLv)/CS),[cx,cz]=oAimC("o_iron",o.hx,o.hz,R),T=2.2,y0=colTop(cx,cz);
     const g=oAdd(new THREE.Group()),sole=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.4,3),oMat(0x50545c,0xff7020,0.6)),hd=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.8,1.6),oMat(0x8a6a40));
     hd.position.y=0.8;g.add(sole);g.add(hd);g.rotation.y=P.yaw;g.position.set(cx,y0+5,cz);
     oAnim(0.25,k=>g.position.y=y0+5-4.6*k,()=>{vib(30);flash(cx,y0+0.5,cz,3,0xffffff,0.4);
@@ -2493,8 +2496,8 @@ function dig(){
     const a=Math.random()*Math.PI*2;let nx=pet.x+Math.cos(a)*0.6,nz=pet.z+Math.sin(a)*0.6;if(colTop(nx,nz)<0.5){nx=pet.x-pet.x*0.1;nz=pet.z-pet.z*0.1;}
     pet.x=nx;pet.z=nz;pet.y=Math.max(0.3,Math.min(colTop(nx,nz)-0.3,pet.y+(Math.random()-.5)*0.8));
     smashAt(cellsInSphere(pet.x,pet.y,pet.z,v),d,mu);flash(pet.x,Math.max(pet.y,colTop(pet.x,pet.z)),pet.z,0.6,col,0.3);burst(pet.x,colTop(pet.x,pet.z),pet.z,4,0.8);return;}
-  case "drone":{smashAt([H],d,mu);const cand=visibleWithin(P.x,1.6,P.z,10);for(const e of pick(cand,v)){smashAt(cellsInSphere(e.x,e.y,e.z,0.8),d,mu);zap([[e.x,e.y+1.6,e.z],[e.x,e.y,e.z]],col,0.12);flash(e.x,e.y+1.6,e.z,0.35,col,0.25);}return;}
-  case "quake":{const cand=visibleWithin(P.x,1.6,P.z,12);const L=pick(cand,v);L.push(H);smashAt(L,d,mu);shake=.6;for(const e of L.slice(0,8))flash(e.x,e.y,e.z,0.5,col,0.3);return;}
+  case "drone":{smashAt([H],d,mu);for(const e of nearAim(visibleWithin(hx,hy,hz,10),hx,hy,hz,v)){smashAt(cellsInSphere(e.x,e.y,e.z,0.8),d,mu);zap([[e.x,e.y+1.6,e.z],[e.x,e.y,e.z]],col,0.12);flash(e.x,e.y+1.6,e.z,0.35,col,0.25);}return;}
+  case "quake":{const L=nearAim(visibleWithin(hx,hy,hz,12),hx,hy,hz,v);L.push(H);smashAt(L,d,mu);shake=.6;for(const e of L.slice(0,8))flash(e.x,e.y,e.z,0.5,col,0.3);return;}
   case "tornado":{if(!tornado||Math.hypot(tornado.x-P.x,tornado.z-P.z)>18)tornado={x:hx,z:hz};
     const a=Math.atan2(tornado.z-MT.z,tornado.x-MT.x)+0.12,r=Math.max(2,Math.hypot(tornado.x-MT.x,tornado.z-MT.z));tornado.x=MT.x+Math.cos(a)*r;tornado.z=MT.z+Math.sin(a)*r;
     const L=surface(tornado.x,tornado.z,v,3);L.push(H);smashAt(L,d,mu);const ty=colTop(tornado.x,tornado.z);flash(tornado.x,ty+1,tornado.z,v*1.2,col,0.3);flash(tornado.x,ty+2.4,tornado.z,v*1.5,col,0.3);return;}
@@ -2514,7 +2517,7 @@ function dig(){
       for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ)continue;const n=ci(ii,kk);if(seen.has(n)||!colH[n]||colH[n]>colH[c]+1)continue;seen.add(n);q0.push([n,dep+1]);}}
     groups.forEach((g,dep)=>later(dep*0.04,()=>{const L=[];for(const c of g){const T2=colH[c];if(T2)L.push({c,l:T2-1},{c,l:T2-2});}smashAt(L,d,mu);const c=g[0];const x=X0+(c%NX+.5)*CS,z=Z0+(Math.floor(c/NX)+.5)*CS;flash(x,colH[c]*CS,z,0.8,col,0.3);}));return;}
   case "orbital":{const L=cylinder(hx,hz,v,0,NY);smashAt(L,d,mu);zap([[hx,CAVE_H,hz],[hx,0,hz]],col,0.3);flash(hx,colTop(hx,hz)+0.5,hz,v*1.6,col,0.4);shake=.3;return;}
-  case "swarm":{const cand=visibleWithin(P.x,1.6,P.z,14);const L=pick(cand,v);L.push(H);smashAt(L,d,mu);for(const e of L.slice(0,10))flash(e.x,e.y+.3,e.z,0.25,col,0.2);return;}
+  case "swarm":{const L=nearAim(visibleWithin(hx,hy,hz,14),hx,hy,hz,v);L.push(H);smashAt(L,d,mu);for(const e of L.slice(0,10))flash(e.x,e.y+.3,e.z,0.25,col,0.2);return;}
   case "sing":{const L=visibleWithin(P.x,1.6,P.z,v,(c,l,qq)=>ctype[qq]<=0);smashAt(L,d*3,mu);flash(P.x,1.4,P.z,v,col,0.6);return;}
   case "wave":{smashAt(lineCells(hx,hy,hz,fx,0,fz,v,1.2),d,mu);for(let s=0;s<v;s+=v/5)flash(hx+fx*s,hy,hz+fz*s,1.2,col,0.3);shake=.3;return;}
   case "split":{smashAt(slab(hx,hz,fx,fz,v,40),d,mu);zap([[hx-fx*20,hy+3,hz-fz*20],[hx+fx*20,hy+3,hz+fz*20]],col,0.3);shake=.6;return;}
@@ -2790,7 +2793,7 @@ function step(dt){
   scanMyth(dt);updFx(dt);checkOugi();
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):findTarget(reachOf());
-  crossEl.classList.toggle("hit",!!target);
+  crossEl.classList.toggle("hit",!!target);footUpd(target);
   {let msg="";if(target&&target.l<colH[target.c]){const g=grade[idx(target.c,target.l)];if(g>fullG()&&!FIST()){const nt=TOOLS.find(t=>t.tier+GRACE>=g),e=powerVs(g)*100;
      msg=`硬さ${g+1}：`+(e>=1?`いつもの${Math.round(e)}%の力`:"硬すぎてほぼ削れない")+(nt?`　${nt.name}なら全力`:!O?"　宝石で威力を上げれば掘れる":"");}}
    if(hardEl.textContent!==msg){hardEl.textContent=msg;hardEl.hidden=!msg;}}
