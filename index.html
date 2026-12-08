@@ -2314,22 +2314,25 @@ const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(_){}};
 function oSink(cx,cz,R,shape,d,mu,opt){
   opt=opt||{};const groups=new Map();
   const i0=Math.max(0,Math.floor((cx-R-GX0)/CS)),i1=Math.min(GW-1,Math.floor((cx+R-GX0)/CS)),k0=Math.max(0,Math.floor((cz-R-GZ0)/CS)),k1=Math.min(GW-1,Math.floor((cz+R-GZ0)/CS));
-  const yMax=(P.y+O_ABOVE)/CS;
-  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const gc=i+GW*k,ht=H0[gc]-gN[gc],h=Math.min(40,ht);if(h<1||ht>yMax)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS,s=shape(x,z);if(!s||s[0]<0.5)continue;
-    const t=Math.round((s[1]||0)*20)/20;let g=groups.get(t);if(!g)groups.set(t,g=[]);g.push(x,z,s[0],h);}
+  const yMax=(P.y+O_ABOVE)/CS,lim=Math.floor(yMax-0.5)+1;
+  // ひげ 2026-12-08: a column whose top is more than 3m above your feet (a wall, the side of a pit) used to be skipped
+  // whole, so aiming at a wall broke nothing. Now it is carved from 3m above your feet down (an overhang is left; it may fall).
+  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const gc=i+GW*k,ht=H0[gc]-gN[gc];if(ht<1)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS;
+    const hi=ht>yMax;if(hi&&colAt(x,z)<0)continue;const h=Math.min(40,hi?lim:ht),s=shape(x,z);if(h<1||!s||s[0]<0.5)continue;
+    const t=Math.round((s[1]||0)*20)/20;let g=groups.get(t);if(!g)groups.set(t,g=[]);g.push(x,z,s[0],h,hi?lim:-1);}
   // scale the depth so one hit takes about opt.V cells (a column can only give what it has)
-  if(opt.V){const tot=f=>{let v=0;for(const g of groups.values())for(let j=2;j<g.length;j+=4)v+=Math.min(g[j+1],Math.max(1,Math.round(g[j]*f)));return v;};
+  if(opt.V){const tot=f=>{let v=0;for(const g of groups.values())for(let j=2;j<g.length;j+=5)v+=Math.min(g[j+1],Math.max(1,Math.round(g[j]*f)));return v;};
     let lo=-7,hi=7;for(let it=0;it<24;it++){const m=(lo+hi)/2;if(tot(Math.exp(m))<opt.V)lo=m;else hi=m;}
-    const f=Math.exp(hi);for(const g of groups.values())for(let j=2;j<g.length;j+=4)g[j]=Math.min(g[j+1],Math.max(1,Math.round(g[j]*f)));}
+    const f=Math.exp(hi);for(const g of groups.values())for(let j=2;j<g.length;j+=5)g[j]=Math.min(g[j+1],Math.max(1,Math.round(g[j]*f)));}
   const all={gain:{}};let left=groups.size;
   for(const [t,g] of groups)later(t,()=>{oSinkNow(g,d,mu,opt,all);if(--left===0&&opt.done)opt.done(all.gain);});
   if(!left&&opt.done)opt.done(all.gain);
 }
 function oSinkNow(g,d,mu,opt,all){
   const list=[],gain=opt.keep?all.gain:{};let far=0,fx=0,fz=0;
-  for(let j=0;j<g.length;j+=4){const x=g[j],z=g[j+1],n=g[j+2],c=colAt(x,z);
-    if(c>=0&&colH[c]>0){const L=colH[c];for(let l=Math.max(0,L-n);l<L;l++)list.push({c,l});}
-    else if(farSink(x,z,n,gain,mu)){far++;fx+=x;fz+=z;}}
+  for(let j=0;j<g.length;j+=5){const x=g[j],z=g[j+1],n=g[j+2],c=colAt(x,z);
+    if(c>=0&&colH[c]>0){const L=g[j+4]>=0?Math.min(colH[c],g[j+4]-WY):colH[c];for(let l=Math.max(0,L-n);l<L;l++)list.push({c,l});}
+    else if(g[j+4]<0&&farSink(x,z,n,gain,mu)){far++;fx+=x;fz+=z;}}
   const at=list.length?hitCells(list,d,gain,mu,false):null;
   if(!opt.keep){let p=opt.at||at;if(!p&&far){const x=fx/far,z=fz/far;p={x,y:colTop(x,z)+0.5,z};}   // ひげ: stones appear where the rock broke, even far up the slope
     if(p)oGain(gain,p);}
