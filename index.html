@@ -1165,7 +1165,9 @@ let introT=-1,introLbl=null;
 function outFollow(){
   const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
   if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
-  {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10)winShiftY(want);}
+  // the window keeps ~13 m of rock under your feet. Near the ground want is clamped at 0, so a small gap (<10 layers) never
+  // closed: after jumping down you stood below the window's bottom and the rock under it was not drawn (ひげ: 地面に埋まる)
+  {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10||(want<WY&&P.y/CS<WY+16))winShiftY(want);}
   meshFlush();farUpd();
 }
 // far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
