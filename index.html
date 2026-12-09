@@ -915,21 +915,24 @@ function FIST(){return !S.outside&&S.tool===0;}
 const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,2122];
 const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
       OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
-const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[1.4,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
+const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[2.0,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
        ["暴走丸ノコ","o_saw","chainsaw","chainsaw"],["地すべりの杭","o_slide","quake","quake"],["巨大アリ地獄","o_pit","tornado","tornado"],["大地のアイロン","o_iron","giantfist","giantfist"]];
   return def.map((a,i)=>{const t=tiers[i],c=CT[Math.max(1,t)];
-    return {name:a[0],key:a[1],sp:a[1],arm:a[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i<2?5:8,
+    return {name:a[0],key:a[1],sp:a[1],arm:a[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i===2?20:i<2?5:8,
       unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
+// ひげ 2026-12-09: each tool has its own strength in WHERE that volume comes from: くさび fast small hits, プレス deep straight down,
+// 水切り砲 long reach, 皮むき long and one layer thin, 風船 deep, ウインチ widest across, 丸ノコ deep narrow trench, 杭 the only one
+// that takes rock above you, アリ地獄 round and wide, アイロン the biggest area, flattened to your feet.
 const OVOL=(i,lv)=>Math.max(4,Math.round(3.84*Math.pow(1.5,i)*(1+0.35*lv)));
 // sizes follow the volume (about 2-3 cells deep), so a hit really takes about OVOL cells
 const slideA=lv=>(25+2*lv)*Math.PI/180;
-const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)/3)),o_stamp:lv=>Math.max(1,CS*Math.sqrt(OVOL(1,lv)/4)),o_skip:lv=>3+Math.floor(lv*0.5),o_peel:lv=>0,
-  o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(3,CS*OVOL(6,lv)/12),
-  o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.2*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/2/Math.PI))};
-Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>OVOL(0,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
+const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Math.max(1,CS*Math.sqrt(OVOL(1,lv)/8)),o_skip:lv=>3+Math.floor(lv*0.5),o_peel:lv=>0,
+  o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(2,CS*OVOL(6,lv)/16),
+  o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
+Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff});
 // Saves keep which tool each index meant (S.tids cave, S.otids outside). When the list changes, everything owned is moved by
 // tool id, never by position. Tools that left a list keep their data in S.legacyTools (by id) and come back if the id returns.
@@ -2386,11 +2389,12 @@ const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(_){}};
 function oSink(cx,cz,R,shape,d,mu,opt){
   opt=opt||{};const groups=new Map();
   const i0=Math.max(0,Math.floor((cx-R-GX0)/CS)),i1=Math.min(GW-1,Math.floor((cx+R-GX0)/CS)),k0=Math.max(0,Math.floor((cz-R-GZ0)/CS)),k1=Math.min(GW-1,Math.floor((cz+R-GZ0)/CS));
-  const yMax=Math.max(P.y+O_ABOVE,oAimY+1.5)/CS,lim=Math.floor(yMax-0.5)+1;   // from the aimed height (or 3m above your feet) down
+  const yMax=(opt.yMax!=null?opt.yMax:Math.max(P.y+O_ABOVE,oAimY+1.5))/CS,lim=Math.floor(yMax-0.5)+1;   // from the aimed height (or 3m above your feet) down
   // ひげ 2026-12-08: a column whose top is more than 3m above your feet (a wall, the side of a pit) used to be skipped
   // whole, so aiming at a wall broke nothing. Now it is carved from 3m above your feet down (an overhang is left; it may fall).
   for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const gc=i+GW*k,ht=H0[gc]-gN[gc];if(ht<1)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS;
-    const hi=ht>yMax;if(hi&&colAt(x,z)<0)continue;const h=Math.min(40,hi?lim:ht),s=shape(x,z);if(h<1||!s||s[0]<0.5)continue;
+    const hi=!opt.up&&ht>yMax;if(hi&&colAt(x,z)<0)continue;   // opt.up (地すべりの杭): rock above you is taken from its top
+const h=Math.min(40,hi?lim:ht),s=shape(x,z);if(h<1||!s||s[0]<0.5)continue;
     const t=Math.round((s[1]||0)*20)/20;let g=groups.get(t);if(!g)groups.set(t,g=[]);g.push(x,z,s[0],h,hi?lim:-1);}
   // scale the depth so one hit takes about opt.V cells (a column can only give what it has)
   if(opt.V){const tot=f=>{let v=0;for(const g of groups.values())for(let j=2;j<g.length;j+=5)v+=Math.min(g[j+1],Math.max(1,Math.round(g[j]*f)));return v;};
@@ -2442,6 +2446,8 @@ let oStampN=0;
 // Area tools now land centred on the aimed rock, and while one is in hand a gold outline on the slope shows
 // exactly where (and, for the press, which shape) the next hit lands.
 const OAREA={o_stamp:1,o_balloon:1,o_pit:1,o_iron:1};
+// shapes that leave part of their volume unreachable (rock too low / too far) aim a bit higher, so each tool still takes about what its card says
+const OVK={o_stamp:0.8,o_skip:1.7,o_winch:1.4,o_saw:0.85,o_pit:1.4,o_iron:1.7};
 const oAimC=(sp,hx,hz,R)=>[hx,hz];
 function oFootPts(sp,cx,cz,R){const out=[],cy=Math.cos(P.yaw),sy=Math.sin(P.yaw);
   if(sp==="o_stamp"){for(const p of oStampShape(oStampN%4,R).getPoints(12)){const lx=p.x,lz=-p.y;out.push([cx+lx*cy+lz*sy,cz-lx*sy+lz*cy]);}}
@@ -2498,7 +2504,7 @@ const OSP={
         prev=[b[0],b[1]-dep+0.3,b[2]];hop(k+1);});};
     hop(0);},
   // 山の皮むき器: a strip from your feet toward the summit is peeled off; the peel curls up as it goes and flies off
-  o_peel(o){const n=1+Math.floor(S.spLv/3),w=CS*Math.max(2,Math.round(Math.sqrt(o.v/4))),len=Math.max(2,CS*o.v/(w/CS)/n),ox=o.hx-o.fx*0.4,oz=o.hz-o.fz*0.4,sp=20;
+  o_peel(o){const n=1,w=CS*Math.max(2,Math.round(Math.sqrt(o.v/10))),len=Math.max(2,CS*o.v*1.25/(w/CS)/n),ox=o.hx-o.fx*0.4,oz=o.hz-o.fz*0.4,sp=20;
     oSink(ox+o.fx*len/2,oz+o.fz*len/2,len/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=len?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
     const geo=new THREE.TorusGeometry(0.5,0.18,8,20,Math.PI*1.6);const curl=oAdd(new THREE.Mesh(geo,oMat(0x9a8068)));
     curl.scale.set(1,1,w*2.2);curl.rotation.order="YXZ";curl.rotation.y=P.yaw+Math.PI/2;
@@ -2524,21 +2530,21 @@ const OSP={
     // feet, so most of it sat inside the slope (deep, hard rock) and broke little. Now the hook bites a WIDE band across your
     // view, centred on the aimed rock (along the slope, so it is all surface rock), and drags it in toward you.
     {const dx=o.hx-P.x,dz=o.hz-P.z,l=Math.hypot(dx,dz);if(l>0.3)o=Object.assign({},o,{fx:dx/l,fz:dz/l,rx:-dz/l,rz:dx/l});}
-    const A=o.v/3,wc=Math.max(4,Math.round(Math.sqrt(A*2))),w=wc*CS,lb=Math.max(1,CS*Math.ceil(A/wc)),fh=Math.hypot(o.hx-P.x,o.hz-P.z),
+    const A=o.v/2,wc=Math.max(4,Math.round(Math.sqrt(A*5))),w=wc*CS,lb=Math.max(1,CS*Math.ceil(A/wc)),fh=Math.hypot(o.hx-P.x,o.hz-P.z),
       s0=Math.max(0.6,fh-lb/2),D=s0+lb,yTop=o.hy+1.5,n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
     const hook=oAdd(new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,8),oMat(0x9aa4b0)));hook.rotation.x=-Math.PI/2;hook.rotation.order="YXZ";hook.rotation.y=P.yaw;
     const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),cable=oAdd(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0x303030})));cable.frustumCulled=false;
     const hx0=P.x+o.rx*0.3+o.fx*0.6,hz0=P.z+o.rz*0.3+o.fz*0.6,setCable=(x,y,z)=>{const p=lg.attributes.position;p.setXYZ(0,hx0,EYE()-0.3,hz0);p.setXYZ(1,x,y,z);p.needsUpdate=true;};
     oAnim(0.3,k=>{const y0=EYE()-0.3,x=hx0+(ex-hx0)*k,y=y0+(ey-y0)*k+2*k*(1-k),z=hz0+(ez-hz0)*k;hook.position.set(x,y,z);setCable(x,y,z);},()=>{
       flash(ex,ey,ez,1.2,0xd0e0ff,0.3);vib(12);
-      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=s0&&f<=D&&(colTop(x,z)<=yTop||Math.hypot(x-o.hx,z-o.hz)<1)?[n,0.35+(D-f)/lb*0.5+Math.abs(u)/w*0.4]:null;},o.d,o.mu,
-        {V:o.v,at:{x:P.x+o.fx*2.2,y:P.y+1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
+      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=s0&&f<=D?[n,0.35+(D-f)/lb*0.5+Math.abs(u)/w*0.4]:null;},o.d,o.mu,
+        {V:o.v,yMax:yTop,at:{x:P.x+o.fx*2.2,y:P.y+1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
       oAnim(1.3,k=>{const kk=Math.max(0,(k-0.25)/0.75),x=ex+(hx0-ex)*kk,z=ez+(hz0-ez)*kk,y=colTop(x,z)+0.4;hook.position.set(x,y,z);setCable(x,y,z);},()=>{oDrop(hook);oDrop(cable);});});},
   // 暴走丸ノコ: a giant saw runs up the mountain on its own and slits a narrow, deep canyon
-  o_saw(o){const D=o.s,w=1.5,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24,yTop=o.hy+1.5;
-    // ひげ 2026-12-09: it cut rock up the slope instead of what the reticle was on. Rock rising above the aimed spot is left alone
-    // (except the aimed rock itself), so the cut stays at the reticle's height
-    oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D&&(colTop(x,z)<=yTop||Math.hypot(x-o.hx,z-o.hz)<1)?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
+  o_saw(o){const D=o.s,w=1,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24,yTop=o.hy+1.5;
+    // ひげ 2026-12-09: it cut rock up the slope instead of what the reticle was on. Rock rising above the aimed spot is cut
+    // from just above the aimed height down (yMax), so the cut stays at the reticle's height
+    oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D?[n,f/sp]:null;},o.d,o.mu,{V:o.v,yMax:yTop});
     const g=oAdd(new THREE.Group()),disk=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.18,40),oMat(0xc8ccd2)),rim=new THREE.Mesh(new THREE.TorusGeometry(r,0.12,6,40),oMat(0xff8030,0xff6010,1.2));
     disk.rotation.z=Math.PI/2;rim.rotation.y=Math.PI/2;g.add(disk);g.add(rim);g.rotation.order="YXZ";g.rotation.y=P.yaw;
     oAnim(D/sp,(k,dt)=>{const s=D*k,x=ox+o.fx*s,z=oz+o.fz*s,y=colTop(x,z)+r*0.35;g.position.set(x,y,z);g.rotation.x-=dt*25;
@@ -2549,7 +2555,7 @@ const OSP={
     const st=oAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.04,2.2,8),oMat(0x707880)));const band=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.3,8),oMat(0xd02020));band.position.y=0.6;st.add(band);
     const y0=o.hy;oAnim(0.18,k=>st.position.set(ox,y0+6-5.2*k,oz),()=>{flash(ox,y0,oz,0.8,0xffffff,0.2);vib(20);
       oSink(ox+o.fx*R/2,oz+o.fz*R/2,R,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz),d=Math.hypot(u,f);if(f<0||d>R||Math.abs(Math.atan2(u,f))>A)return null;
-        return [nm*(0.6+0.4*(1-d/R)),0.25+(1-d/R)*1.1];},o.d,o.mu,{V:o.v,each:at=>{if(at){burst(at.x,at.y+0.6,at.z,14,1.8);}}});
+        return [nm*(0.6+0.4*(1-d/R)),0.25+(1-d/R)*1.1];},o.d,o.mu,{V:o.v,up:1,each:at=>{if(at){burst(at.x,at.y+0.6,at.z,14,1.8);}}});
       for(let j=0;j<8;j++){const t=0.25+j/8*1.1,d=R*(1-j/8);later(t,()=>{for(let q=-2;q<=2;q++){const a=q/2*A,x=ox+o.fx*d*Math.cos(a)+o.rx*d*Math.sin(a),z=oz+o.fz*d*Math.cos(a)+o.rz*d*Math.sin(a);burst(x,colTop(x,z)+0.5,z,6,1.4);}});}
       later(1.8,()=>oAnim(0.5,k=>oFade(st,1-k),()=>oDrop(st)));});},
   // 巨大アリ地獄: a funnel opens where you hit and keeps widening; sand swirls slowly inside it only
@@ -2591,7 +2597,7 @@ function dig(){
   else{hx=fa.x;hy=fa.y;hz=fa.z;H=fa.ok?{c:fa.c,l:fa.l}:{c:-1,l:-1};q=H.c>=0?idx(H.c,H.l):-1;}
   oAimY=hy;
   const ball=(x,y,z,r,dm,cl,dur)=>{const L=cellsInSphere(x,y,z,r);const at=smashAt(L,dm,mu);flash(x,y,z,r*1.3,cl||col,dur||0.35);return at;};
-  if(OSP[SPA]){OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v,s:OSZ[SPA](S.spLv),H});return;}
+  if(OSP[SPA]){OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:v*(OVK[SPA]||1),s:OSZ[SPA](S.spLv),H});return;}
   switch(SPA){
   case "crit":{let dm=d,m=mu;if(Math.random()<v){dm*=8;m*=3;burst(hx,hy,hz,24,1.8);shake=.12;flash(hx,hy,hz,0.9,col,0.25);}const at=smashAt([H],dm,m);if(at)burst(at.x,at.y,at.z,8,1.2);return;}
   case "area":{const L=cellsInSphere(hx,hy,hz,v);L.push(H);const at=smashAt(L,d,mu);if(at)burst(at.x,at.y,at.z,8+at.n*2,1.2);return;}
