@@ -404,7 +404,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 // Image version. Change it whenever any file in assets/ is replaced: every image URL gets ?v=AV, so phones (above all
 // the iPhone home-screen app, ひげ 2026-12-08) fetch the new picture instead of keeping the cached one. Changing it
 // also changes this script, so 設定's update check lights up "新しい版あり" even when only pictures changed.
-const AV="20261209";
+const AV="20261209b";
 document.querySelectorAll('img[src^="assets/"]').forEach(i=>{const s=i.getAttribute("src");if(s.indexOf("?")<0)i.src=s+"?v="+AV;});
 // ================= data =================
 // 16 gems, deeper = rarer. key = image file name (gem_<key>_rough.png). art:false = painted image not made yet (tinted stand-in).
@@ -862,7 +862,7 @@ const fullG=()=>fullTier(S.tool)+Math.min(exBreak(),breakRoom());   // hardest g
 const powerVs=g=>FIST()||fullG()>=g?1:0.5*Math.pow(0.2,g-fullG()-1);   // dig efficiency against a grade
 const hzF=v=>v<1e4?v.toFixed(1):fmt(v);
 const spdC=()=>S.outside&&S.out&&S.out.ps>0?colMul.spd/S.out.ps:colMul.spd;   // outside: only what you collected after going out counts
-const toolHz=()=>TOOLS[S.tool].hz*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd;
+const toolHz=()=>TOOLS[S.tool].hz*darkM()*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd;
 const toolYld=()=>TOOLS[S.tool].yld*(1+0.2*S.yldLv)*colMul.yld*exM.yld;
 const capOf=(t,lv)=>BAGS[t].c===Infinity?Infinity:Math.floor(BAGS[t].c*(1+0.2*lv));
 const handCap=()=>{const a=BAGS[S.bagT].all;return Math.floor(Math.max(a?1e6:1e5,mRate()*(a?600:300))*(1+0.2*S.bagLv));};
@@ -918,13 +918,17 @@ function FIST(){return !S.outside&&S.tool===0;}
 // in the core each reaches OEFF cells/s at Lv5 (core rock is tougher, see OTF), OIN minutes each. Real pacing is untested (~90 h).
 const ONEW=[["加速ヤスリ","o_yasuri",2.5,6],["追い削りタガネ","o_tagane",1.4,8],["段切りブローチ","o_brooch",1.0,6],["側壁スライダー","o_slider",1.0,8],
   ["坑道ポンチ","o_punch",1.0,8],["残岩ホウキ","o_houki",1.0,8],["部屋プレス","o_press",0.9,8],["鉱脈たどり","o_vein",1.0,10],["延長ドリル","o_drill",2.0,10],["水平断ち","o_hcut",0.7,10]];
+// ダーク加速ヤスリ: keep filing without a 1.5 s break and the speed climbs with no ceiling (+50% a second, ×31 after a minute)
+let dkT0=-9,dkLast=-9;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
+const darkM=()=>DARK()&&performance.now()/1000-dkLast<1.5?1+0.5*(performance.now()/1000-dkT0):1;
 const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,45];
 const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(29e6/(a*60));return Array(10).fill(c);})();
 const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
       OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
 {const e8=OUN[9]/OMN[8],e9=e8*250,yk=k=>Math.pow(1.3,k+1);   // what tool 10 (アイロン) earns a minute, then tools 11-20 in the core
   OUN.push(e9*OMN[9]);for(let k=0;k<10;k++){const e=e9*OEFF(k)/383*yk(k);if(k<9)OUN.push(e*OIN[k]);OC.push(e*OIN[k]*0.12);}
-  for(let i=10;i<20;i++){OUN[i]=Math.max(OUN[i],OUN[i-1]*1.5);OC[i]=Math.max(OC[i],OC[i-1]*1.5);}}
+  for(let i=10;i<20;i++){OUN[i]=Math.max(OUN[i],OUN[i-1]*1.5);OC[i]=Math.max(OC[i],OC[i-1]*1.5);}
+  OUN.push(OUN[19]*2);OC.push(OC[19]*2);}
 const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[2.0,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
@@ -936,6 +940,9 @@ const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],h
   ONEW.forEach((n,k)=>{const i=10+k,t=tiers[k]+50;
     a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[9].yld*Math.pow(1.3,k+1),reach:n[3],
       unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
+  // ひげ 2026-12-09: ダーク加速ヤスリ, above everything, hidden until all 20 tools are owned and fully upgraded.
+  a.push({name:"ダーク加速ヤスリ",key:"o_dark",sp:"o_dark",arm:"o_dark",tier:97,dmg:2*Math.pow(1.6,99),hz:2.5,yld:a[19].yld*1.5,reach:10,
+    unlock:OUN[20],c:[OC[20],OC[20]*1.5,OC[20]*2],out:1,secret:1});
   return a;})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 // ひげ 2026-12-09: each tool has its own strength in WHERE that volume comes from: くさび fast small hits, プレス deep straight down,
@@ -948,9 +955,10 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Ma
   o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(2,CS*OVOL(6,lv)/16),
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
+SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`1発で 約<b>${fmt(v)}</b>個から、止めずに削るほど 速さは<b>青天井</b>・範囲は最大<b>2万</b>個まで広がる`};OSZ.o_dark=()=>1;
 ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.min(6000,Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2]))),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff,
-  o_yasuri:0xff9040,o_tagane:0x9fe8ff,o_brooch:0xffd060,o_slider:0x80e0d0,o_punch:0xffc860,o_houki:0xffe8a0,o_press:0xffd040,o_vein:0x60f0d0,o_drill:0xc0d0ff,o_hcut:0x60c0ff});
+  o_yasuri:0xff9040,o_tagane:0x9fe8ff,o_brooch:0xffd060,o_slider:0x80e0d0,o_punch:0xffc860,o_houki:0xffe8a0,o_press:0xffd040,o_vein:0x60f0d0,o_drill:0xc0d0ff,o_hcut:0x60c0ff,o_dark:0xb040ff});
 // Saves keep which tool each index meant (S.tids cave, S.otids outside). When the list changes, everything owned is moved by
 // tool id, never by position. Tools that left a list keep their data in S.legacyTools (by id) and come back if the id returns.
 function remapSide(st,oldIds,newIds){if(!st)return;S.legacyTools=S.legacyTools||{};const legacy=S.legacyTools;
@@ -1967,7 +1975,9 @@ function anyAffordable(){
   return gemAffordable()||(S.spdLv<LV_MAX&&S.money>=cost.spd())||(TOOLS[S.tool].sp&&S.spLv<LV_MAX&&S.money>=cost.sp())||(S.yldLv<LV_MAX&&S.money>=cost.yld())||(S.bagLv<LV_MAX&&S.money>=cost.bag())||
     (nextToolOpen()&&S.money>=TOOLS[S.toolMax+1].unlock)||(nextBagOpen()&&S.money>=BAGS[S.bagT+1].unlock)||(S.shoeLv<SHOE_MAX&&S.money>=cost.shoe());
 }
-const nextToolOpen=()=>!!TOOLS[S.toolMax+1];
+const nextToolOpen=()=>!!TOOLS[S.toolMax+1]&&(!TOOLS[S.toolMax+1].secret||darkOpen());
+// every other tool owned and its 速さ / 獲得量 / special all at Lv max
+function darkOpen(){if(!O||S.toolMax<19)return false;for(let q=0;q<20;q++){const L=q===S.tool?[S.spdLv,S.yldLv,S.spLv]:(S.tl&&S.tl[q])||[0,0,0];if(!(L[0]>=LV_MAX&&L[1]>=LV_MAX&&L[2]>=LV_MAX))return false;}return true;}
 const nextBagOpen=()=>!!BAGS[S.bagT+1]&&S.bagLv>=LV_MAX;
 const pips=lv=>`<div class="pips">${Array.from({length:LV_MAX},(_,q)=>`<i class="${q<lv?"on":""}"></i>`).join("")}</div>`;
 function row(o){
@@ -1987,7 +1997,7 @@ const gemSort=()=>sortBtn("レアな順","ふつうの順");
 function flipSort(){sortDn=!sortDn;try{localStorage.setItem("gem-mine-sort",sortDn?"dn":"up");}catch(_){}}
 function toolCards(){
   return sortBtn("強い順","弱い順")+`<div class="tgrid">`+ord(TOOLS.map((t,q)=>{
-    if(q>S.toolMax+3)return "";
+    if(q>S.toolMax+3||(t.secret&&q>S.toolMax&&!darkOpen()))return "";
     if(q<=S.toolMax)return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
     if(q===S.toolMax+1)return `<button type="button" class="tcard buy" data-up="tool" ${S.money<t.unlock?"disabled":""}><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}<small>${fmt(t.unlock)}円</small></button>`;
     return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">？？？</div>`;
@@ -2610,7 +2620,7 @@ const OSP={
 // ---- 外の山 tools 11-20 (ひげ 2026-12-09, picked from 50 ideas). All aim at the reticle, two thumbs only, no camera motion.
 // They work on the real cells around you (the cell window), so tunnels and undercuts let the rock above fall (崩落).
 // In the core (grade 50+) a hit takes less: OTF = how much tougher each core layer is, so tools 11-20 dig it at OEFF cells/s.
-const ONK=Object.fromEntries(ONEW.map(n=>[n[1],1])),OCAP=6000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
+const ONK=Object.fromEntries(ONEW.map(n=>[n[1],1]).concat([["o_dark",1]])),OCAP=6000,DCAP=20000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
 const OTF=ONEW.map((n,k)=>Math.max(1,OVOL(10+k,5)*0.9*1.5/OEFF(k)));
 function oTough(H){if(!O||!H||H.c<0||H.l<0||H.l>=colH[H.c])return 1;const g=grade[idx(H.c,H.l)];if(g<50)return 1;
   let k=0;while(k<9&&OTOOLS[10+k].tier+GRACE<g)k++;return OTF[k];}
@@ -2628,6 +2638,11 @@ function oBox(ox,oz,fx,fz,u0,u1,f0,f1,y0,y1,out){out=out||[];const cx=ox+fx*(f0+
 const oVol=o=>o.v*CS*CS*CS;   // the volume one hit should take, in m³
 let yasN=0,yasT=-9,odE=null,odD=null,odT=-9;
 Object.assign(OSP,{
+  // ダーク加速ヤスリ: like 加速ヤスリ, but nothing stops it: speed has no ceiling (darkM), the reach of each stroke grows
+  // with it up to about 20000 cells (DCAP, for the phone's sake)
+  o_dark(o){const t=clock();if(t-dkLast>=1.5)dkT0=t;dkLast=t;const m=1+0.5*(t-dkT0),V=Math.min(DCAP,o.v*Math.min(m,60)),r=Math.max(0.5,Math.cbrt(V*CS*CS*CS*2*3/(4*Math.PI)));
+    const L=cellsInSphere(o.hx,o.hy,o.hz,r);if(L.length>DCAP)L.length=DCAP;const gain={},at=hitCells(L,o.d,gain,o.mu,false);if(at){oGain(gain,at);progPop();if(at.n>20)vib(Math.min(40,at.n/10));}
+    burst(o.hx,o.hy,o.hz,8+Math.min(30,m),1+Math.min(2,m*0.05));if(m>3)flash(o.hx,o.hy,o.hz,r*0.9,0xb040ff,0.15);},
   // 加速ヤスリ: the longer you keep filing (any rock, as long as you don't stop), the more each stroke takes (up to ×3)
   o_yasuri(o){const t=clock();yasN=t-yasT<1.5?Math.min(10,yasN+1):0;yasT=t;const m=1+0.2*yasN,r=Math.max(0.5,Math.cbrt(oVol(o)*m*2*3/(4*Math.PI)));
     oHit(cellsInSphere(o.hx,o.hy,o.hz,r),o);burst(o.hx,o.hy,o.hz,5+yasN*2,0.8+yasN*0.12);if(yasN>=4)flash(o.hx,o.hy,o.hz,r*(0.8+yasN*0.05),0xff9040,0.12);},
@@ -2715,7 +2730,7 @@ function dig(){
   else{hx=fa.x;hy=fa.y;hz=fa.z;H=fa.ok?{c:fa.c,l:fa.l}:{c:-1,l:-1};q=H.c>=0?idx(H.c,H.l):-1;}
   oAimY=hy;
   const ball=(x,y,z,r,dm,cl,dur)=>{const L=cellsInSphere(x,y,z,r);const at=smashAt(L,dm,mu);flash(x,y,z,r*1.3,cl||col,dur||0.35);return at;};
-  if(OSP[SPA]){const vv=ONK[SPA]?Math.min(OCAP,v*(ONF[SPA]||1)/oTough(H)):v*(OVK[SPA]||1);OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:vv,s:OSZ[SPA](S.spLv),H});return;}
+  if(OSP[SPA]){const vv=ONK[SPA]?Math.min(SPA==="o_dark"?1e9:OCAP,v*(ONF[SPA]||1)/oTough(H)):v*(OVK[SPA]||1);OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:vv,s:OSZ[SPA](S.spLv),H});return;}
   switch(SPA){
   case "crit":{let dm=d,m=mu;if(Math.random()<v){dm*=8;m*=3;burst(hx,hy,hz,24,1.8);shake=.12;flash(hx,hy,hz,0.9,col,0.25);}const at=smashAt([H],dm,m);if(at)burst(at.x,at.y,at.z,8,1.2);return;}
   case "area":{const L=cellsInSphere(hx,hy,hz,v);L.push(H);const at=smashAt(L,d,mu);if(at)burst(at.x,at.y,at.z,8+at.n*2,1.2);return;}
@@ -3056,7 +3071,7 @@ function step(dt){
 
   digT-=dt;
   if((digHeld||(S.autoDig&&target))&&digT<=0){
-    const hz=toolHz()*(fever>0?(superF?11:1.5):1),want=Math.max(1,-digT*hz+1),n=Math.min(12,Math.floor(want));
+    const hz=toolHz()*(fever>0?(superF?11:1.5):1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
   batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0)batchN=0;}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
