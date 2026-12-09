@@ -2525,19 +2525,20 @@ const OSP={
     // view, centred on the aimed rock (along the slope, so it is all surface rock), and drags it in toward you.
     {const dx=o.hx-P.x,dz=o.hz-P.z,l=Math.hypot(dx,dz);if(l>0.3)o=Object.assign({},o,{fx:dx/l,fz:dz/l,rx:-dz/l,rz:dx/l});}
     const A=o.v/3,wc=Math.max(4,Math.round(Math.sqrt(A*2))),w=wc*CS,lb=Math.max(1,CS*Math.ceil(A/wc)),fh=Math.hypot(o.hx-P.x,o.hz-P.z),
-      s0=Math.max(0.6,fh-lb/2),D=s0+lb,yTop=Math.max(P.y+O_ABOVE,o.hy+1.5),n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
+      s0=Math.max(0.6,fh-lb/2),D=s0+lb,yTop=o.hy+1.5,n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
     const hook=oAdd(new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,8),oMat(0x9aa4b0)));hook.rotation.x=-Math.PI/2;hook.rotation.order="YXZ";hook.rotation.y=P.yaw;
     const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),cable=oAdd(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0x303030})));cable.frustumCulled=false;
     const hx0=P.x+o.rx*0.3+o.fx*0.6,hz0=P.z+o.rz*0.3+o.fz*0.6,setCable=(x,y,z)=>{const p=lg.attributes.position;p.setXYZ(0,hx0,EYE()-0.3,hz0);p.setXYZ(1,x,y,z);p.needsUpdate=true;};
     oAnim(0.3,k=>{const y0=EYE()-0.3,x=hx0+(ex-hx0)*k,y=y0+(ey-y0)*k+2*k*(1-k),z=hz0+(ez-hz0)*k;hook.position.set(x,y,z);setCable(x,y,z);},()=>{
       flash(ex,ey,ez,1.2,0xd0e0ff,0.3);vib(12);
-      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=s0&&f<=D&&colTop(x,z)<=yTop?[n,0.35+(D-f)/lb*0.5+Math.abs(u)/w*0.4]:null;},o.d,o.mu,
+      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=s0&&f<=D&&(colTop(x,z)<=yTop||Math.hypot(x-o.hx,z-o.hz)<1)?[n,0.35+(D-f)/lb*0.5+Math.abs(u)/w*0.4]:null;},o.d,o.mu,
         {V:o.v,at:{x:P.x+o.fx*2.2,y:P.y+1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
       oAnim(1.3,k=>{const kk=Math.max(0,(k-0.25)/0.75),x=ex+(hx0-ex)*kk,z=ez+(hz0-ez)*kk,y=colTop(x,z)+0.4;hook.position.set(x,y,z);setCable(x,y,z);},()=>{oDrop(hook);oDrop(cable);});});},
   // 暴走丸ノコ: a giant saw runs up the mountain on its own and slits a narrow, deep canyon
-  o_saw(o){const D=o.s,w=1.5,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24,yTop=Math.max(P.y+O_ABOVE,o.hy+1.5);
-    // ひげ 2026-12-09 (with the winch fix): rock the saw passes that rises above you is skipped, so its cut stays in the surface rock it can break
-    oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D&&colTop(x,z)<=yTop?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
+  o_saw(o){const D=o.s,w=1.5,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24,yTop=o.hy+1.5;
+    // ひげ 2026-12-09: it cut rock up the slope instead of what the reticle was on. Rock rising above the aimed spot is left alone
+    // (except the aimed rock itself), so the cut stays at the reticle's height
+    oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D&&(colTop(x,z)<=yTop||Math.hypot(x-o.hx,z-o.hz)<1)?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
     const g=oAdd(new THREE.Group()),disk=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.18,40),oMat(0xc8ccd2)),rim=new THREE.Mesh(new THREE.TorusGeometry(r,0.12,6,40),oMat(0xff8030,0xff6010,1.2));
     disk.rotation.z=Math.PI/2;rim.rotation.y=Math.PI/2;g.add(disk);g.add(rim);g.rotation.order="YXZ";g.rotation.y=P.yaw;
     oAnim(D/sp,(k,dt)=>{const s=D*k,x=ox+o.fx*s,z=oz+o.fz*s,y=colTop(x,z)+r*0.35;g.position.set(x,y,z);g.rotation.x-=dt*25;
