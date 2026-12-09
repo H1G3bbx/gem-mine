@@ -1147,7 +1147,7 @@ function winShiftY(nwy){nwy=Math.max(0,nwy);const dy=nwy-WY;if(!dy)return;winMes
     if(dy>0){for(const a of A)a.copyWithin(b,b+dy,b+NY);}else{for(const a of A)a.copyWithin(b-dy,b,b+NY+dy);}
     for(let l=0;l<L;l++){const ol=l+dy;if(ol<0||ol>=colH[c])setCellO(b+l,gc,WY+l);}
     colH[c]=L;}
-  dropY.fill(0);winAir=air.indexOf(1)>=0;if(winAir)stabCalc(0,NX-1,0,NZ-1);for(let c=0;c<NC;c++)showColumn(c);winMeshDirty();}
+  dropY.fill(0);winAir=air.indexOf(1)>=0;if(winAir){stabCalc(0,NX-1,0,NZ-1);oFallAll=true;}for(let c=0;c<NC;c++)showColumn(c);winMeshDirty();}
 let winBuf=null;
 function winShift(nwi,nwk){
   const A=[ctype,hp,hpMax,grade,orig,dropY,cgen,air,stab],dwi=nwi-WI,dwk=nwk-WK;
@@ -1159,18 +1159,20 @@ function winShift(nwi,nwk){
   for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++){const c=ci(i,k),oi=i+dwi,ok=k+dwk;
     if(oi>=0&&oi<NX&&ok>=0&&ok<NZ){const oc=ci(oi,ok),s=oc*NY;colH[c]=winBuf.h[oc];for(let j=0;j<A.length;j++)A[j].set(winBuf.A[j].subarray(s,s+NY),c*NY);}
     else winCol(c);}
-  dropY.fill(0);winAir=air.indexOf(1)>=0;if(winAir)stabCalc(0,NX-1,0,NZ-1);
+  dropY.fill(0);winAir=air.indexOf(1)>=0;if(winAir){stabCalc(0,NX-1,0,NZ-1);oFallAll=true;}
   for(let c=0;c<NC;c++)showColumn(c);
 }
 // the cave you came out of, seen from outside: a hill right behind the start, tiny next to the outside mountain (ひげ: 絶望感)
 const CAVE_OUT={x:0,z:72,r:40,h:30,mz:30.4};
 let introT=-1,introLbl=null;
+let oFallAll=O;   // also once after loading: saves can hold rock left hanging by earlier versions
 function outFollow(){
   const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
   if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
   // the window keeps ~13 m of rock under your feet. Near the ground want is clamped at 0, so a small gap (<10 layers) never
   // closed: after jumping down you stood below the window's bottom and the rock under it was not drawn (ひげ: 地面に埋まる)
   {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10||(want<WY&&P.y/CS<WY+16))winShiftY(want);}
+  if(oFallAll){oFallAll=false;collapse(0,NX-1,0,NZ-1);}   // rock the window just read that hangs in the air comes down
   meshFlush();farUpd();
 }
 // far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
@@ -2265,6 +2267,8 @@ function collapse(i0,i1,k0,k1){
     let n0=NX,n1=-1,m0=NZ,m1=-1;const touched=new Set();
     for(let k=b0;k<=b1;k++)for(let i=a0;i<=a1;i++){const c=ci(i,k),L=colH[c];let any=false;
       for(let l=1;l<L;l++){const q=c*NY+l;if(!air[q]&&!stab[q]){any=true;break;}}
+      // ひげ 2026-12-09 (浮いてる岩): rock above the window with nothing under it at the window's top was never checked, so it hung in the sky
+      const airTop=O&&L>0&&air[c*NY+L-1]&&!topIn(c)&&H0[gcOf(c)]-gN[gcOf(c)]>WY+NY;if(airTop)any=true;
       if(!any)continue;
       hideColumn(c);let w=0,moved=false,top=-1,lastDrop=0;const b0=O?oColDug(gcOf(c)):null,above=O&&!topIn(c);
       for(let l=0;l<L;l++){const q=c*NY+l;if(air[q])continue;
@@ -2276,6 +2280,7 @@ function collapse(i0,i1,k0,k1){
           S.oreDug+=genWorth(cgen[q]);cellsNow--;air[q]=1;continue;}
         if(drop>0){const d=c*NY+w;copyCell(q,d);air[q]=1;dropY[d]+=drop*CS;stab[d]=1;moved=true;}else stab[q]=1;
         w++;}
+      if(airTop&&lastDrop===0)lastDrop=L-w;
       if(above&&lastDrop>0){   // outside: the rock above the cell window comes down with it (it lands, it doesn't shatter)
         const gc=gcOf(c),tp=H0[gc]-gN[gc],cnt=tp-(WY+NY),nt=tp-lastDrop;
         if(oHoles.has(gc))for(let L2=WY+NY;L2<tp;L2++)holeSet(gc,L2,0);
