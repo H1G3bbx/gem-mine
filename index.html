@@ -108,7 +108,7 @@ body.out #prog .bar{background:rgba(0,0,0,.3)}
 .act span{font-size:12px;line-height:1}
 #throwBtn.far{border-color:var(--bad);background:rgba(122,111,132,.18);box-shadow:none}
 #throwBtn.far span{color:var(--muted)}
-#handImg{position:absolute;right:-3vw;bottom:-4vh;height:min(35vh,78vw);width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
+#handImg{position:absolute;right:-3vw;bottom:-4vh;height:calc(min(35vh,78vw)*var(--hk,1));width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
 .up{grid-template-columns:auto 1fr auto}
 .up .ic{grid-row:1 / span 4;grid-column:1;width:40px;height:40px;align-self:center}
 .up .nm,.up .ef,.up .ms,.up .pips{grid-column:2}
@@ -248,7 +248,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 #colBtn.ready{box-shadow:0 0 0 2px #9ff3ff}
 /* landscape (横画面): short screen -> taller sheets, wider grids, smaller HUD, buttons stacked on the right */
 @media (orientation:landscape) and (max-height:600px){
-  #handImg{height:60vh;right:-2vw;bottom:-8vh}
+  #handImg{height:calc(60vh*var(--hk,1));right:-2vw;bottom:-8vh}
   #hint{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px);width:min(60vw,440px);font-size:13px;line-height:1.5;padding:8px 12px}
   .sheet{width:min(100% - 24px,760px);max-height:94%}
   .tgrid{grid-template-columns:repeat(4,1fr)}
@@ -404,7 +404,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 // Image version. Change it whenever any file in assets/ is replaced: every image URL gets ?v=AV, so phones (above all
 // the iPhone home-screen app, ひげ 2026-12-08) fetch the new picture instead of keeping the cached one. Changing it
 // also changes this script, so 設定's update check lights up "新しい版あり" even when only pictures changed.
-const AV="20261208";
+const AV="20261209";
 document.querySelectorAll('img[src^="assets/"]').forEach(i=>{const s=i.getAttribute("src");if(s.indexOf("?")<0)i.src=s+"?v="+AV;});
 // ================= data =================
 // 16 gems, deeper = rarer. key = image file name (gem_<key>_rough.png). art:false = painted image not made yet (tinted stand-in).
@@ -912,16 +912,31 @@ function FIST(){return !S.outside&&S.tool===0;}
 // ひげ (2026-12-06 evening): the outside mountain should take about 100 hours to clear, dug from the top down.
 // Volume per hit is now OVOL below (×OVF(i) of the old one); prices follow what the slower tools earn, and each tool's stint
 // is stretched from the old 3,5,30..120 min to OMN minutes (tool 10 then works ~35 h to finish the mountain).
-const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,2122];
+// ひげ 2026-12-09: 10 more outside tools (#11-20, after アイロン). The mountain's outer half (by volume) now holds the old 50
+// hardness grades, the inner half repeats them as grades 50-99 that only tools 11-20 dig at full power. Tools 1-9 keep their
+// stints and prices (they dig about the outer half anyway); アイロン gets a short stint, tools 11-20 share the core (~29M cells):
+// in the core each reaches OEFF cells/s at Lv5 (core rock is tougher, see OTF), OIN minutes each. Real pacing is untested (~90 h).
+const ONEW=[["加速ヤスリ","o_yasuri",2.5,6],["追い削りタガネ","o_tagane",1.4,8],["段切りブローチ","o_brooch",1.0,6],["側壁スライダー","o_slider",1.0,8],
+  ["坑道ポンチ","o_punch",1.0,8],["残岩ホウキ","o_houki",1.0,8],["部屋プレス","o_press",0.9,8],["鉱脈たどり","o_vein",1.0,10],["延長ドリル","o_drill",2.0,10],["水平断ち","o_hcut",0.7,10]];
+const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,45];
+const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(29e6/(a*60));return Array(10).fill(c);})();
 const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
       OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
+{const e8=OUN[9]/OMN[8],e9=e8*250,yk=k=>Math.pow(1.3,k+1);   // what tool 10 (アイロン) earns a minute, then tools 11-20 in the core
+  OUN.push(e9*OMN[9]);for(let k=0;k<10;k++){const e=e9*OEFF(k)/383*yk(k);if(k<9)OUN.push(e*OIN[k]);OC.push(e*OIN[k]*0.12);}
+  for(let i=10;i<20;i++){OUN[i]=Math.max(OUN[i],OUN[i-1]*1.5);OC[i]=Math.max(OC[i],OC[i-1]*1.5);}}
 const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[2.0,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
        ["暴走丸ノコ","o_saw","chainsaw","chainsaw"],["地すべりの杭","o_slide","quake","quake"],["巨大アリ地獄","o_pit","tornado","tornado"],["大地のアイロン","o_iron","giantfist","giantfist"]];
-  return def.map((a,i)=>{const t=tiers[i],c=CT[Math.max(1,t)];
+  const a=def.map((a,i)=>{const t=tiers[i],c=CT[Math.max(1,t)];
     return {name:a[0],key:a[1],sp:a[1],arm:a[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i===2?20:i<2?5:8,
-      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});})();
+      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});
+  // 11-20 (ひげ's pick from the 50 ideas, 2026-12-09): tier = the same step as tool 1-10 plus 50 (the core's grades)
+  ONEW.forEach((n,k)=>{const i=10+k,t=tiers[k]+50;
+    a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[9].yld*Math.pow(1.3,k+1),reach:n[3],
+      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
+  return a;})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 // ひげ 2026-12-09: each tool has its own strength in WHERE that volume comes from: くさび fast small hits, プレス deep straight down,
 // 水切り砲 long reach, 皮むき long and one layer thin, 風船 deep, ウインチ widest across, 丸ノコ deep narrow trench, 杭 the only one
@@ -933,7 +948,9 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Ma
   o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(2,CS*OVOL(6,lv)/16),
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
-Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff});
+ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.min(6000,Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2]))),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
+Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff,
+  o_yasuri:0xff9040,o_tagane:0x9fe8ff,o_brooch:0xffd060,o_slider:0x80e0d0,o_punch:0xffc860,o_houki:0xffe8a0,o_press:0xffd040,o_vein:0x60f0d0,o_drill:0xc0d0ff,o_hcut:0x60c0ff});
 // Saves keep which tool each index meant (S.tids cave, S.otids outside). When the list changes, everything owned is moved by
 // tool id, never by position. Tools that left a list keep their data in S.legacyTools (by id) and come back if the id returns.
 function remapSide(st,oldIds,newIds){if(!st)return;S.legacyTools=S.legacyTools||{};const legacy=S.legacyTools;
@@ -1063,14 +1080,24 @@ function packOut(){const a=[];let v=-1,n=0;
   const put=()=>{if(n)a.push(v&255,v>>8,n&255,n>>8);};
   for(let g=0;g<GW*GW;g++){const w=gN[g]?H0[g]-gN[g]:0xFFFF;if(w===v&&n<65535)n++;else{put();v=w;n=1;}}put();
   let bin="";for(let q=0;q<a.length;q+=8192)bin+=String.fromCharCode.apply(null,a.slice(q,q+8192));return btoa(bin);}
+// ひげ 2026-12-09 (tools 11-20): depth → [the old depth with the same hardness, inner?]. F = share of the mountain's rock
+// that lies shallower than d. The outer half replays the old 0..180 m hardness curve, the inner half replays it again (+50 grades).
+let oDT=null;const ODB=0.25;
+function oHardInit(){const nb=Math.ceil(230/ODB)+1,h=new Float64Array(nb);
+  for(let k=1;k<GW;k+=3)for(let i=1;i<GW;i+=3){const gc=i+GW*k,H=H0[gc];if(!H)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS,dIn=Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z));
+    for(let L=0;L<H;L++)h[Math.min(nb-1,Math.floor(Math.min(dIn,(H-L)*CS)/ODB))]++;}
+  let s=0;for(let j=0;j<nb;j++)s+=h[j];const F=new Float64Array(nb);let a=0;for(let j=0;j<nb;j++){a+=h[j];F[j]=a/s;}
+  const old=Float32Array.from(F,(f,j)=>{const t=f<=0.5?2*f:2*f-1;let lo=0,hi=nb-1;while(lo<hi){const m=(lo+hi)>>1;if(F[m]<t)lo=m+1;else hi=m;}return lo*ODB;});
+  oDT={nb,old,inn:Uint8Array.from(F,f=>f>0.5?1:0)};}
+function oDMap(d){if(!oDT)oHardInit();const j=Math.min(oDT.nb-1,Math.floor(d/ODB));return [oDT.old[j],oDT.inn[j]];}
 // a cell of the outside mountain, from its column and original layer. Deeper inside = later rock: harder, richer, rarer gems.
 let cT=0,cGr=0,cG=0;
 function cellO(gc,L){
   const gi=gc%GW,gk=(gc-gi)/GW,x=GX0+(gi+.5)*CS,z=GZ0+(gk+.5)*CS,dm=Math.max(0,(H0[gc]-L)*CS),dIn=Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z));
-  const d=Math.min(dIn,dm),g=Math.min(466,Math.floor(466*Math.pow(Math.min(1,d/180),2))),st=stageOf(g);
+  const d=Math.min(dIn,dm),m=oDMap(d),gh=Math.min(466,Math.floor(466*Math.pow(Math.min(1,m[0]/180),2))),g=m[1]?466:gh,st=stageOf(g);
   let r=(Math.imul(gc+1,0x9E3779B1)^Math.imul(L+11,0x85EBCA77))>>>0;
   const rnd=()=>{r=(r+0x6D2B79F5)>>>0;let t=Math.imul(r^(r>>>15),1|r);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
-  const gr=Math.min(49,Math.floor(st)+(dm>3?1:0));
+  const gr=Math.min(49,Math.floor(stageOf(gh))+(dm>3?1:0))+(m[1]?50:0);
   const top=Math.max(1,Math.min(89,Math.floor(1+1.8*st+Math.min(dm,8)/2.6)));
   let t=oRoll(d,rnd());
   if(t<0&&rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));else t=Math.max(1,top-Math.floor(-Math.log(1-rnd())/0.45));}
@@ -1737,7 +1764,7 @@ function burst(x,y,z,n,pow){pow=pow||1;for(let q=0;q<n;q++){const p=sp.find(p=>p
 // ---------- held tool: painted arm overlay (HTML image, so it never warps with the view) ----------
 const BAG_ICON=["sack","crate","wheelbarrow","pump","direct","auto"];
 [...new Set(TOOLS.map(t=>t.arm))].forEach(a=>{const i=new Image();i.src="assets/ref_arm_"+a+"_v2.png?v="+AV;});
-const handImg=document.getElementById("handImg");
+const handImg=document.getElementById("handImg");handImg.onload=()=>{handImg.style.setProperty("--hk",(handImg.naturalHeight/420).toFixed(3));};
 let swing=0,bob=0;
 const toolIcon=t=>"icon_tool_"+(TOOLS[t].ico||TOOLS[t].key);
 function showTool(){handImg.src="assets/ref_arm_"+TOOLS[S.tool].arm+"_v2.png?v="+AV;document.getElementById("toolIco").src="assets/"+toolIcon(S.tool)+".png?v="+AV;}
@@ -2241,7 +2268,7 @@ function removeBatch(kill){
 // rock that carries it costs 100/span. Soft rock spans 4 cells (an overhang of 1.5m, a 3m wide room), the hardest 10.
 // A cell at 0 has nothing holding it: it falls with everything resting on it. A fall of 5m or more (ひげ 2026-12-08: 2m was too easy) shatters it into stones.
 const SUP=100,SPAN_M=10,SHATTER=10;   // SHATTER: cells (0.5m each) a cell must fall to break
-const costG=new Uint8Array(64);for(let g=0;g<64;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
+const costG=new Uint8Array(128);for(let g=0;g<128;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
 const stBk=[];for(let v=0;v<=SUP;v++)stBk.push([]);
 const D4=[[1,0],[-1,0],[0,1],[0,-1]];
 function stabCalc(i0,i1,k0,k1){
@@ -2579,6 +2606,90 @@ const OSP={
       let acc=0;oAnim(T,(k,dt)=>{acc+=dt;if(acc<0.08)return;acc=0;const r=k*R;for(let j=0;j<10;j++){const b=j/10*Math.PI*2+k*2,x=cx+Math.cos(b)*r,z=cz+Math.sin(b)*r;
         flash(x,colTop(x,z)+0.5,z,0.9+k,0xffffff,0.25);}burst(cx,y0+0.6,cz,4,1.2);},()=>oAnim(0.6,k=>{g.position.y+=0.08;oFade(g,1-k);},()=>oDrop(g)));});},
 };
+
+// ---- 外の山 tools 11-20 (ひげ 2026-12-09, picked from 50 ideas). All aim at the reticle, two thumbs only, no camera motion.
+// They work on the real cells around you (the cell window), so tunnels and undercuts let the rock above fall (崩落).
+// In the core (grade 50+) a hit takes less: OTF = how much tougher each core layer is, so tools 11-20 dig it at OEFF cells/s.
+const ONK=Object.fromEntries(ONEW.map(n=>[n[1],1])),OCAP=6000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
+const OTF=ONEW.map((n,k)=>Math.max(1,OVOL(10+k,5)*0.9*1.5/OEFF(k)));
+function oTough(H){if(!O||!H||H.c<0||H.l<0||H.l>=colH[H.c])return 1;const g=grade[idx(H.c,H.l)];if(g<50)return 1;
+  let k=0;while(k<9&&OTOOLS[10+k].tier+GRACE<g)k++;return OTF[k];}
+function oHit(list,o,p){if(list.length>OCAP)list.length=OCAP;const gain={},at=hitCells(list,o.d,gain,o.mu,false),q=p||at;if(q)oGain(gain,q);
+  if(at){if(at.n>20)vib(Math.min(40,at.n/10));progPop();}return at;}
+// hit a list in a few waves (near → far by key), so a long shape opens up instead of vanishing at once
+function oWaves(list,o,key,n,T,fx){const b=[];for(let j=0;j<n;j++)b.push([]);let lo=1e9,hi=-1e9;for(const e of list){e.k=key(e);lo=Math.min(lo,e.k);hi=Math.max(hi,e.k);}
+  for(const e of list)b[Math.min(n-1,Math.floor((e.k-lo)/Math.max(1e-6,hi-lo)*n))].push(e);
+  b.forEach((L,j)=>{if(L.length)later(j*T/n,()=>{const at=oHit(L,o);if(at&&fx)fx(at,j);});});}
+const lY=y=>Math.floor(y/CS)-WY,cellW=(c,l)=>[X0+(c%NX+.5)*CS,(WY+l+.5)*CS,Z0+(Math.floor(c/NX)+.5)*CS];
+// cells in a box in the aim's frame: u across, f forward from (ox,oz), world height y0..y1
+function oBox(ox,oz,fx,fz,u0,u1,f0,f1,y0,y1,out){out=out||[];const cx=ox+fx*(f0+f1)/2,cz=oz+fz*(f0+f1)/2,r=Math.hypot(Math.max(-u0,u1),(f1-f0)/2)+CS;
+  colsWithin(cx,cz,r,(c,x,z)=>{const [u,f]=oLocal(x,z,ox,oz,fx,fz);if(u<u0||u>u1||f<f0||f>f1)return;
+    const a=Math.max(0,lY(y0)),b=Math.min(colH[c]-1,lY(y1));for(let l=a;l<=b;l++)if(!air[idx(c,l)])out.push({c,l,f,u});});return out;}
+const oVol=o=>o.v*CS*CS*CS;   // the volume one hit should take, in m³
+let yasN=0,yasT=-9,odE=null,odD=null,odT=-9;
+Object.assign(OSP,{
+  // 加速ヤスリ: the longer you keep filing (any rock, as long as you don't stop), the more each stroke takes (up to ×3)
+  o_yasuri(o){const t=clock();yasN=t-yasT<1.5?Math.min(10,yasN+1):0;yasT=t;const m=1+0.2*yasN,r=Math.max(0.5,Math.cbrt(oVol(o)*m*2*3/(4*Math.PI)));
+    oHit(cellsInSphere(o.hx,o.hy,o.hz,r),o);burst(o.hx,o.hy,o.hz,5+yasN*2,0.8+yasN*0.12);if(yasN>=4)flash(o.hx,o.hy,o.hz,r*(0.8+yasN*0.05),0xff9040,0.12);},
+  // 追い削りタガネ: the blow runs on through the rock behind what you hit, straight along the reticle
+  o_tagane(o){const r=Math.max(0.5,Math.cbrt(oVol(o)/(4*Math.PI))),L=4*r,x=o.hx-fwd.x*0.2,y=o.hy-fwd.y*0.2,z=o.hz-fwd.z*0.2;
+    zap([[x,y,z],[x+fwd.x*L,y+fwd.y*L,z+fwd.z*L]],0x9fe8ff,0.25);
+    oWaves(lineCells(x,y,z,fwd.x,fwd.y,fwd.z,L,r),o,e=>{const p=cellW(e.c,e.l);return (p[0]-x)*fwd.x+(p[1]-y)*fwd.y+(p[2]-z)*fwd.z;},4,0.25,(at)=>burst(at.x,at.y,at.z,10,1.4));},
+  // 段切りブローチ: one stroke cuts a flight of steps going down ahead of you (2.5 m headroom), so you can walk down and back up
+  o_brooch(o){const V=oVol(o),w=Math.min(4,Math.max(1.5,Math.sqrt(V/5))),n=Math.max(1,Math.ceil(V/(w*2.5))),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
+    for(let j=0;j<n&&j<40;j++){const fl=o.hy-0.25-0.5*(j+1),L=oBox(ox,oz,o.fx,o.fz,-w/2,w/2,j,j+1,fl,fl+2.5);
+      later(j*0.07,()=>{const at=oHit(L,o);if(at){burst(at.x,fl+0.3,at.z,8,1.2);flash(at.x,fl+0.3,at.z,w*0.6,0xffd060,0.15);}});}},
+  // 側壁スライダー: shaves the wall you aim at in a wide band, from just under the reticle to 1.5 m above it. Floor stays.
+  o_slider(o){const V=oVol(o),D=Math.max(1,Math.sqrt(V/6)),W=Math.min(30,3*D),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
+    zap([[ox-o.rx*W/2,o.hy,oz-o.rz*W/2],[ox+o.rx*W/2,o.hy,oz+o.rz*W/2]],0x80e0d0,0.3);
+    oWaves(oBox(ox,oz,o.fx,o.fz,-W/2,W/2,-0.3,D,o.hy-0.5,o.hy+1.5),o,e=>Math.abs(e.u),4,0.3,at=>burst(at.x,at.y,at.z,10,1.4));},
+  // 坑道ポンチ: punches a walk-in tunnel straight ahead along your facing; it goes on through gaps it meets
+  o_punch(o){let w=1.5,h=2.5,L=oVol(o)/(w*h);if(L>24){const k=Math.sqrt(L/24);w*=k;h*=k;L=24;}
+    const y0=Math.max(o.hy-h/2,Math.min(o.hy-0.25,P.y-0.1)),ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3;
+    flash(o.hx,o.hy,o.hz,1.2,0xffc860,0.2);vib(15);
+    oWaves(oBox(ox,oz,o.fx,o.fz,-w/2,w/2,0,L,y0,y0+h),o,e=>e.f,6,0.45,at=>burst(at.x,at.y,at.z,12,1.6));},
+  // 残岩ホウキ: sweeps the rock around the reticle; the thinnest bits (most open sides: spikes, thin walls, loose blocks) go first
+  o_houki(o){const R=Math.min(10,Math.max(1.5,Math.sqrt(o.v*CS*CS/Math.PI)*1.6)),L=cellsInSphere(o.hx,o.hy,o.hz,R);
+    const sol=(i,k,l)=>{if(i<0||k<0||i>=NX||k>=NZ||l<0)return 1;const c=ci(i,k);return l<colH[c]&&!air[idx(c,l)];};
+    const out=[];for(const e of L){const i=e.c%NX,k=Math.floor(e.c/NX),l=e.l;if(air[idx(e.c,l)])continue;
+      const n=sol(i+1,k,l)+sol(i-1,k,l)+sol(i,k+1,l)+sol(i,k-1,l)+sol(i,k,l+1)+sol(i,k,l-1);if(n<6){e.k=n;out.push(e);}}
+    out.sort((a,b)=>a.k-b.k);if(out.length>o.v)out.length=Math.round(o.v);
+    for(let j=0;j<6;j++){const a=j/6*Math.PI*2;burst(o.hx+Math.cos(a)*R*0.6,o.hy,o.hz+Math.sin(a)*R*0.6,4,1);}
+    oHit(out,o);},
+  // 部屋プレス: a whole room (square, 3 m high) is pressed out of the rock in front of you, floor just under the reticle
+  o_press(o){const V=oVol(o),w=Math.min(20,Math.max(2,Math.sqrt(V/3))),y0=o.hy-0.75,ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3,cx=ox+o.fx*w/2,cz=oz+o.fz*w/2;
+    flash(cx,y0+1.5,cz,w*0.7,0xffd040,0.35);vib(30);
+    later(0.12,()=>{const at=oHit(oBox(ox,oz,o.fx,o.fz,-w/2,w/2,0,w,y0,y0+3),o);if(at)burst(at.x,at.y,at.z,40,2.4);});},
+  // 鉱脈たどり: from the rock you hit, it follows the gem-bearing cells that touch each other (up to 12 m) and digs them out
+  // with the rock right around them; what the vein can't fill is taken around the reticle
+  o_vein(o){const R=12,cand=cellsInSphere(o.hx,o.hy,o.hz,R),ore=new Map();
+    for(const e of cand){const q=idx(e.c,e.l);if(!air[q]&&ctype[q]>=0&&!UNDIG(ctype[q]))ore.set(q,e);}
+    const seen=new Set(),Q=[],take=[];const p0=[o.hx,o.hy,o.hz];
+    for(const [q,e] of ore){const p=cellW(e.c,e.l);if(Math.hypot(p[0]-p0[0],p[1]-p0[1],p[2]-p0[2])<2){seen.add(q);Q.push(e);}}
+    while(Q.length&&take.length<o.v/7){const e=Q.shift();take.push(e);const i=e.c%NX,k=Math.floor(e.c/NX);
+      for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let d=-2;d<=2;d++){const ii=i+a,kk=k+b,l=e.l+d;if(ii<0||kk<0||ii>=NX||kk>=NZ||l<0||l>=NY)continue;
+        const q=idx(ci(ii,kk),l);if(ore.has(q)&&!seen.has(q)){seen.add(q);Q.push(ore.get(q));}}}
+    const list=[];for(const e of take){const p=cellW(e.c,e.l);for(const f of cellsInSphere(p[0],p[1],p[2],0.6))list.push(f);
+      if(Math.random()<0.15)zap(jag([o.hx,o.hy,o.hz],p,4),0x60f0d0,0.3);}
+    const left=o.v-list.length;if(left>4)for(const f of cellsInSphere(o.hx,o.hy,o.hz,Math.max(0.5,Math.cbrt(left*CS**3*2*3/(4*Math.PI)))))list.push(f);
+    flash(o.hx,o.hy,o.hz,1.5,0x60f0d0,0.3);
+    oWaves(list,o,e=>{const p=cellW(e.c,e.l);return Math.hypot(p[0]-o.hx,p[1]-o.hy,p[2]-o.hz);},4,0.4,at=>burst(at.x,at.y,at.z,8,1.2));},
+  // 延長ドリル: keep it going and the bore keeps growing: each hit goes on from where the last one ended (same direction,
+  // within 2.5 s), straight along the reticle
+  o_drill(o){const V=oVol(o),r=Math.min(4,Math.max(0.9,Math.cbrt(V/(Math.PI*6)))),Ls=V/(Math.PI*r*r),t=clock();
+    let x=o.hx-fwd.x*0.3,y=o.hy-fwd.y*0.3,z=o.hz-fwd.z*0.3;
+    if(odE&&t-odT<2.5&&fwd.x*odD[0]+fwd.y*odD[1]+fwd.z*odD[2]>0.9&&Math.hypot(odE[0]-P.x,odE[2]-P.z)<30&&Math.hypot(odE[0]-P.x,odE[2]-P.z)>Math.hypot(x-P.x,z-P.z)){[x,y,z]=odE;}
+    const L=lineCells(x,y,z,fwd.x,fwd.y,fwd.z,Ls,r),e=[x+fwd.x*Ls,y+fwd.y*Ls,z+fwd.z*Ls];odE=e;odD=[fwd.x,fwd.y,fwd.z];odT=t;
+    const at=oHit(L,o);burst(e[0],e[1],e[2],10,1.4);if(at)flash(at.x,at.y,at.z,r,0xc0d0ff,0.15);},
+  // 水平断ち: one level cut at the reticle's height, wide across; everything above the cut in that band comes down
+  o_hcut(o){const y0=o.hy-0.25,ox=o.hx-o.fx*0.3,oz=o.hz-o.fz*0.3,box=W=>oBox(ox,oz,o.fx,o.fz,-W/2,W/2,-0.3,W*0.6,y0,1e4);
+    let lo=1,hi=60;for(let it=0;it<10;it++){const m=(lo+hi)/2;if(box(m).length<o.v)lo=m;else hi=m;}
+    const W=hi,L=box(W);
+    zap([[ox-o.rx*W/2,y0,oz-o.rz*W/2],[ox+o.rx*W/2,y0,oz+o.rz*W/2]],0x60c0ff,0.4);
+    for(let j=0;j<8;j++){const u=(j/7-0.5)*W;flash(ox+o.rx*u,y0,oz+o.rz*u,0.8,0x60c0ff,0.25);}vib(25);
+    // the band comes down from the bottom of the cut upward, so it reads as the rock above sliding off
+    oWaves(L,o,e=>e.l,5,0.5,at=>burst(at.x,at.y,at.z,16,2));},
+});
 let streak=0,lastQ=-1,wheelA=0,stopL=[],pet=null,tornado=null;
 function dig(){
   const T=TOOLS[S.tool],SPA=spAct(),v=SPA?spVal():0,d=T.dmg*exM.dmg*digMul,mu=digMul,col=FXC[T.sp]||0xffe0a0;swing=1;
@@ -2604,7 +2715,7 @@ function dig(){
   else{hx=fa.x;hy=fa.y;hz=fa.z;H=fa.ok?{c:fa.c,l:fa.l}:{c:-1,l:-1};q=H.c>=0?idx(H.c,H.l):-1;}
   oAimY=hy;
   const ball=(x,y,z,r,dm,cl,dur)=>{const L=cellsInSphere(x,y,z,r);const at=smashAt(L,dm,mu);flash(x,y,z,r*1.3,cl||col,dur||0.35);return at;};
-  if(OSP[SPA]){OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:v*(OVK[SPA]||1),s:OSZ[SPA](S.spLv),H});return;}
+  if(OSP[SPA]){const vv=ONK[SPA]?Math.min(OCAP,v*(ONF[SPA]||1)/oTough(H)):v*(OVK[SPA]||1);OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:vv,s:OSZ[SPA](S.spLv),H});return;}
   switch(SPA){
   case "crit":{let dm=d,m=mu;if(Math.random()<v){dm*=8;m*=3;burst(hx,hy,hz,24,1.8);shake=.12;flash(hx,hy,hz,0.9,col,0.25);}const at=smashAt([H],dm,m);if(at)burst(at.x,at.y,at.z,8,1.2);return;}
   case "area":{const L=cellsInSphere(hx,hy,hz,v);L.push(H);const at=smashAt(L,d,mu);if(at)burst(at.x,at.y,at.z,8+at.n*2,1.2);return;}
