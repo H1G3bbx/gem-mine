@@ -1166,19 +1166,84 @@ function outFollow(){
   const cx=X0+NX*CS/2,cz=Z0+NZ*CS/2;
   if(Math.abs(P.x-cx)>7||Math.abs(P.z-cz)>7)winShift(Math.round((P.x-GX0)/CS)-NX/2,Math.round((P.z-GZ0)/CS)-NZ/2);
   {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10)winShiftY(want);}
-  meshFlush();
+  meshFlush();farUpd();
 }
 // far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
 const VS=4,VW=Math.floor(GW/VS)+1;let tGeo=null,tDirty=new Set(),tNormT=0,tNormDirty=false;
-// ひげ 2026-12-08: inside the real-cell window the cells draw the rock, so the far mesh stays out of the way there
-// (it cut through tunnels like a wall). Where rock rises above the window it starts at the window's top.
+// ひげ 2026-12-09: near you the coarse mesh is not drawn at all (fIndex below): with a vertex only every 2 m it made
+// sheer fake walls in front of real rock (from the ground up to the window top) that could not be dug. The fine mesh takes over there.
 function vtxY(vi,vk){let m=1e9,M=0;for(let k=vk*VS-VS;k<vk*VS+VS;k++)for(let i=vi*VS-VS;i<vi*VS+VS;i++){const h=(i<0||k<0||i>=GW||k>=GW)?0:H0[i+GW*k]-gN[i+GW*k];if(h<m)m=h;if(h>M)M=h;}
-  if(vi*VS-VS>=WI+2&&vi*VS+VS<=WI+NX-2&&vk*VS-VS>=WK+2&&vk*VS+VS<=WK+NZ-2){const wt=WY+NY;if(M<=wt)return -0.45;m=Math.max(m,wt);}
   return Math.max(-0.4,m*CS-0.45);}
 function winMeshDirty(){if(!tGeo)return;const a0=Math.max(0,Math.floor(WI/VS)-1),a1=Math.min(VW-1,Math.ceil((WI+NX)/VS)+1),b0=Math.max(0,Math.floor(WK/VS)-1),b1=Math.min(VW-1,Math.ceil((WK+NZ)/VS)+1);
   for(let k=b0;k<=b1;k++)for(let i=a0;i<=a1;i++)tDirty.add(i+VW*k);}
-function meshDirty(gc){const gi=gc%GW,gk=(gc-gi)/GW,a=Math.floor(gi/VS),b=Math.floor(gk/VS);
+function meshDirty(gc){fDirty(gc);const gi=gc%GW,gk=(gc-gi)/GW,a=Math.floor(gi/VS),b=Math.floor(gk/VS);
   for(let k=b;k<=b+1&&k<VW;k++)for(let i=a;i<=a+1&&i<VW;i++)tDirty.add(i+VW*k);}
+// ひげ 2026-12-09: past the real-cell window (about 22 m around you) the mountain was only the coarse terrain mesh, so a wall
+// you had dug open showed no gem rocks until you walked into it. Around the window, a fine mesh (a vertex at every cell corner)
+// follows the real column tops, and the gem cells showing on it (tops and wall faces) are drawn as the same lumps as up close.
+// Only real rock: the lumps sit exactly where those cells are, and they turn into the usual cells when you walk up.
+const FR=96,FW=2*FR+1,FCAP=24000;let fGeo=null,fLump=null,fI0=-1e9,fK0=-1e9,fPv=null,fIdxDirty=false,fNormT=0,fNormDirty=false;
+const fSlots=new Map(),fOwn=new Int32Array(FCAP),fDirtyV=new Set(),fDirtyC=new Set(),fQ=[];let fQi=0;
+const topG=(i,k)=>(i<0||k<0||i>=GW||k>=GW)?0:H0[i+GW*k]-gN[i+GW*k];
+const inWin=(i,k)=>i>=WI&&i<WI+NX&&k>=WK&&k<WK+NZ;
+const fIn=(i,k)=>i>=fI0&&i<fI0+2*FR&&k>=fK0&&k<fK0+2*FR;
+// a column the window's cells draw completely: the fine mesh and its lumps leave it alone
+const fCells=(i,k)=>inWin(i,k)&&topG(i,k)<=WY+NY;
+function fVert(v){const p=fGeo.attributes.position,u=fGeo.attributes.uv,cl=fGeo.attributes.color,vi=v%FW,vk=(v-vi)/FW,i=fI0+vi,k=fK0+vk;
+  let m=1e9;for(let b=k-1;b<=k;b++)for(let a=i-1;a<=i;a++){const h=topG(a,b);if(h<m)m=h;}
+  if(inWin(i-1,k-1)&&inWin(i,k))m=Math.max(m,WY+NY);   // inside the window the cells draw everything up to its top
+  const x=GX0+i*CS,z=GZ0+k*CS,y=m*CS;p.setXYZ(v,x,y,z);u.setXY(v,(x-y*0.5)/9,(z+y*0.8)/9);
+  const h=Math.max(0,y)/OMT.H,w=0.08*Math.sin(x*0.13+z*0.07)+0.06*Math.cos(z*0.21-x*0.11);
+  tmpC2.set(0xa07a5c).lerp(tmpC.set(0x9a948c),Math.min(1,Math.max(0,h*1.6+w))).lerp(tmpC.set(0xe8e4de),Math.max(0,Math.min(1,(h-0.72)*3.5+w)));cl.setXYZ(v,tmpC2.r,tmpC2.g,tmpC2.b);}
+function fIndex(){const ix=[];for(let vk=0;vk<FW-1;vk++)for(let vi=0;vi<FW-1;vi++){if(fCells(fI0+vi,fK0+vk)||topG(fI0+vi,fK0+vk)<1)continue;const a=vi+FW*vk,b=a+1,c=a+FW,d=c+1;ix.push(a,c,b,b,c,d);}
+  fGeo.setIndex(ix);fIdxDirty=false;}
+// the coarse mesh leaves out every 2 m square the fine mesh covers
+function tIndex(){if(!tGeo)return;const ix=[];for(let k=0;k<VW-1;k++)for(let i=0;i<VW-1;i++){if(i*VS>=fI0&&(i+1)*VS<=fI0+2*FR&&k*VS>=fK0&&(k+1)*VS<=fK0+2*FR)continue;
+  const a=i+VW*k,b=a+1,c=a+VW,d=c+1;ix.push(a,c,b,b,c,d);}tGeo.setIndex(ix);}
+function fInit(){
+  fGeo=new THREE.BufferGeometry();fGeo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(FW*FW*3),3));fGeo.setAttribute("uv",new THREE.BufferAttribute(new Float32Array(FW*FW*2),2));
+  fGeo.setAttribute("color",new THREE.BufferAttribute(new Float32Array(FW*FW*3),3));fGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);
+  const fm=new THREE.Mesh(fGeo,stdMat({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)}));fm.frustumCulled=false;scene.add(fm);
+  fLump=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),veinMesh.material,FCAP);fLump.count=0;fLump.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fLump.frustumCulled=false;scene.add(fLump);}
+function fDropCol(gc){const sl=fSlots.get(gc);if(!sl)return;fSlots.delete(gc);sl.sort((a,b)=>b-a);
+  for(const s of sl){const last=--fLump.count;if(s!==last){fLump.getMatrixAt(last,tmpO.matrix);fLump.setMatrixAt(s,tmpO.matrix);fLump.getColorAt(last,tmpC);fLump.setColorAt(s,tmpC);
+    const og=fOwn[last],ol=fSlots.get(og);if(ol)ol[ol.indexOf(last)]=s;fOwn[s]=og;}}
+  fLump.instanceMatrix.needsUpdate=true;if(fLump.instanceColor)fLump.instanceColor.needsUpdate=true;}
+function fCol(i,k){if(i<0||k<0||i>=GW||k>=GW)return;const gc=i+GW*k;fDropCol(gc);if(!fIn(i,k))return;const top=topG(i,k);if(top<1)return;
+  let lo=Math.min(top-1,topG(i+1,k),topG(i-1,k),topG(i,k+1),topG(i,k-1));lo=Math.max(lo,top-400,0);
+  if(inWin(i,k)){if(top<=WY+NY)return;lo=Math.max(lo,WY+NY);}
+  let sl=null;
+  for(let L=lo;L<top;L++){if(holeAt(gc,L))continue;cellO(gc,L);if(cT<=0)continue;if(fLump.count>=FCAP)break;
+    const id=gc*397+(L&255)|0,s=fLump.count++,f=1.05+hash(id,1)*0.15;
+    tmpO.position.set(GX0+(i+.5)*CS+(hash(id,2)-.5)*.1,(L+.5)*CS+(L===top-1?0.08:0),GZ0+(k+.5)*CS+(hash(id,4)-.5)*.1);
+    tmpO.scale.set(f,f*(0.8+hash(id,5)*0.35),f);tmpO.rotation.set(hash(id,6)*6.3,hash(id,7)*6.3,hash(id,8)*6.3);tmpO.updateMatrix();
+    fLump.setMatrixAt(s,tmpO.matrix);fLump.setColorAt(s,tmpC.set(GEMS[cT].color).lerp(WHITE,0.25));fOwn[s]=gc;(sl||(sl=[])).push(s);}
+  if(sl){fSlots.set(gc,sl);fLump.instanceMatrix.needsUpdate=true;if(fLump.instanceColor)fLump.instanceColor.needsUpdate=true;}}
+// a far column changed height (dug): its corners and lumps (and its neighbours' wall faces) are redone
+function fDirty(gc){if(!fGeo)return;const i=gc%GW,k=(gc-i)/GW;
+  for(let b=k;b<=k+1;b++)for(let a=i;a<=i+1;a++){const vi=a-fI0,vk=b-fK0;if(vi>=0&&vk>=0&&vi<FW&&vk<FW)fDirtyV.add(vi+FW*vk);}
+  for(let b=k-1;b<=k+1;b++)for(let a=i-1;a<=i+1;a++)if(fIn(a,b)&&a>=0&&b>=0&&a<GW&&b<GW)fDirtyC.add(a+GW*b);
+  if(inWin(i,k)&&topG(i,k)>=WY+NY-2)fIdxDirty=true;}   // only when a window column may have dropped below the window top
+function farUpd(){
+  if(!fGeo)fInit();
+  const ni=WI+NX/2-FR,nk=WK+NZ/2-FR,pv=fPv;
+  if(!pv||ni!==fI0||nk!==fK0||pv.WI!==WI||pv.WK!==WK||pv.WY!==WY){
+    const oi=fI0,ok=fK0;fI0=ni;fK0=nk;
+    for(const gc of [...fSlots.keys()]){const i=gc%GW,k=(gc-i)/GW;if(!fIn(i,k)||inWin(i,k))fDropCol(gc);}
+    fQ.length=0;fQi=0;
+    // columns new to the ring, or that left the window, or in the window above its top (its top moved): read them again
+    for(let k=fK0;k<fK0+2*FR;k++)for(let i=fI0;i<fI0+2*FR;i++){const w=inWin(i,k),wasIn=pv&&i>=oi&&i<oi+2*FR&&k>=ok&&k<ok+2*FR,wasW=pv&&i>=pv.WI&&i<pv.WI+NX&&k>=pv.WK&&k<pv.WK+NZ;
+      if(i>=0&&k>=0&&i<GW&&k<GW&&(w?topG(i,k)>WY+NY:(!wasIn||wasW)))fQ.push(i+GW*k);}
+    const ci=WI+NX/2,ck=WK+NZ/2;fQ.sort((a,b)=>{const ai=a%GW,bi=b%GW;return Math.hypot(ai-ci,(a-ai)/GW-ck)-Math.hypot(bi-ci,(b-bi)/GW-ck);});   // near first
+    for(let v=0;v<FW*FW;v++)fVert(v);fIndex();if(ni!==oi||nk!==ok)tIndex();
+    fGeo.attributes.position.needsUpdate=fGeo.attributes.uv.needsUpdate=fGeo.attributes.color.needsUpdate=true;fNormDirty=true;fNormT=0;fDirtyV.clear();
+    fPv={WI,WK,WY};}
+  if(fDirtyV.size){for(const v of fDirtyV)fVert(v);fDirtyV.clear();fGeo.attributes.position.needsUpdate=fGeo.attributes.uv.needsUpdate=fGeo.attributes.color.needsUpdate=true;fNormDirty=true;}
+  if(fIdxDirty)fIndex();
+  if(fDirtyC.size){for(const gc of fDirtyC){const i=gc%GW;fCol(i,(gc-i)/GW);}fDirtyC.clear();}
+  const t0=performance.now();while(fQi<fQ.length&&performance.now()-t0<3){for(let j=0;j<40&&fQi<fQ.length;j++){const gc=fQ[fQi++],i=gc%GW;fCol(i,(gc-i)/GW);}}
+  const t=performance.now();if(fNormDirty&&t-fNormT>600){fNormT=t;fNormDirty=false;fGeo.computeVertexNormals();}
+}
 function meshFlush(){
   if(tDirty.size){const p=tGeo.attributes.position;const u=tGeo.attributes.uv;for(const v of tDirty){const i=v%VW,k=(v-i)/VW,y=vtxY(i,k),x=p.getX(v),z=p.getZ(v);p.setY(v,y);u.setXY(v,(x-y*0.5)/9,(z+y*0.8)/9);}tDirty.clear();p.needsUpdate=true;u.needsUpdate=true;tNormDirty=true;}
   const t=performance.now();if(tNormDirty&&t-tNormT>600){tNormT=t;tNormDirty=false;tGeo.computeVertexNormals();}
@@ -2455,20 +2520,24 @@ const OSP={
         oGain(gain,{x:cx,y,z:cz});});}});},
   // 引っこ抜きウインチ: the hook flies deep into the mountain, the cable snaps tight, and the band between collapses
   // from the far end to your feet like dominoes; the stones pile up at your feet
-  o_winch(o){   // the band runs toward the rock you aim at (it used to go straight ahead, past the aimed rock, and could miss it all)
+  o_winch(o){   // ひげ 2026-12-09: it was weaker than 浮かせ風船 before it. Its band was a 1 m strip running up the slope from your
+    // feet, so most of it sat inside the slope (deep, hard rock) and broke little. Now the hook bites a WIDE band across your
+    // view, centred on the aimed rock (along the slope, so it is all surface rock), and drags it in toward you.
     {const dx=o.hx-P.x,dz=o.hz-P.z,l=Math.hypot(dx,dz);if(l>0.3)o=Object.assign({},o,{fx:dx/l,fz:dz/l,rx:-dz/l,rz:dx/l});}
-    const D=Math.max(o.s,Math.hypot(o.hx-P.x,o.hz-P.z)+1),w=1,n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
+    const A=o.v/3,wc=Math.max(4,Math.round(Math.sqrt(A*2))),w=wc*CS,lb=Math.max(1,CS*Math.ceil(A/wc)),fh=Math.hypot(o.hx-P.x,o.hz-P.z),
+      s0=Math.max(0.6,fh-lb/2),D=s0+lb,yTop=Math.max(P.y+O_ABOVE,o.hy+1.5),n=Math.round((3+0.25*S.spLv)/CS),ex=P.x+o.fx*D,ez=P.z+o.fz*D,ey=colTop(ex,ez)+0.3;
     const hook=oAdd(new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,8),oMat(0x9aa4b0)));hook.rotation.x=-Math.PI/2;hook.rotation.order="YXZ";hook.rotation.y=P.yaw;
     const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),cable=oAdd(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0x303030})));cable.frustumCulled=false;
     const hx0=P.x+o.rx*0.3+o.fx*0.6,hz0=P.z+o.rz*0.3+o.fz*0.6,setCable=(x,y,z)=>{const p=lg.attributes.position;p.setXYZ(0,hx0,EYE()-0.3,hz0);p.setXYZ(1,x,y,z);p.needsUpdate=true;};
     oAnim(0.3,k=>{const y0=EYE()-0.3,x=hx0+(ex-hx0)*k,y=y0+(ey-y0)*k+2*k*(1-k),z=hz0+(ez-hz0)*k;hook.position.set(x,y,z);setCable(x,y,z);},()=>{
       flash(ex,ey,ez,1.2,0xd0e0ff,0.3);vib(12);
-      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0.5&&f<=D?[n,0.35+(1-f/D)*0.9]:null;},o.d,o.mu,
+      oSink((P.x+ex)/2,(P.z+ez)/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,P.x,P.z,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=s0&&f<=D&&colTop(x,z)<=yTop?[n,0.35+(D-f)/lb*0.5+Math.abs(u)/w*0.4]:null;},o.d,o.mu,
         {V:o.v,at:{x:P.x+o.fx*2.2,y:P.y+1.4,z:P.z+o.fz*2.2},each:at=>{if(at)burst(at.x,at.y+0.5,at.z,8,1.6);}});
       oAnim(1.3,k=>{const kk=Math.max(0,(k-0.25)/0.75),x=ex+(hx0-ex)*kk,z=ez+(hz0-ez)*kk,y=colTop(x,z)+0.4;hook.position.set(x,y,z);setCable(x,y,z);},()=>{oDrop(hook);oDrop(cable);});});},
   // 暴走丸ノコ: a giant saw runs up the mountain on its own and slits a narrow, deep canyon
-  o_saw(o){const D=o.s,w=1,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24;
-    oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
+  o_saw(o){const D=o.s,w=1.5,n=Math.round((5+0.6*S.spLv)/CS),r=1.6+0.08*S.spLv,ox=o.hx-o.fx*0.5,oz=o.hz-o.fz*0.5,sp=24,yTop=Math.max(P.y+O_ABOVE,o.hy+1.5);
+    // ひげ 2026-12-09 (with the winch fix): rock the saw passes that rises above you is skipped, so its cut stays in the surface rock it can break
+    oSink(ox+o.fx*D/2,oz+o.fz*D/2,D/2+w,(x,z)=>{const [u,f]=oLocal(x,z,ox,oz,o.fx,o.fz);return Math.abs(u)<=w/2&&f>=0&&f<=D&&colTop(x,z)<=yTop?[n,f/sp]:null;},o.d,o.mu,{V:o.v});
     const g=oAdd(new THREE.Group()),disk=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.18,40),oMat(0xc8ccd2)),rim=new THREE.Mesh(new THREE.TorusGeometry(r,0.12,6,40),oMat(0xff8030,0xff6010,1.2));
     disk.rotation.z=Math.PI/2;rim.rotation.y=Math.PI/2;g.add(disk);g.add(rim);g.rotation.order="YXZ";g.rotation.y=P.yaw;
     oAnim(D/sp,(k,dt)=>{const s=D*k,x=ox+o.fx*s,z=oz+o.fz*s,y=colTop(x,z)+r*0.35;g.position.set(x,y,z);g.rotation.x-=dt*25;
