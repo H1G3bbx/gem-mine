@@ -1211,7 +1211,8 @@ function outFollow(){
   // the window keeps ~13 m of rock under your feet. Near the ground want is clamped at 0, so a small gap (<10 layers) never
   // closed: after jumping down you stood below the window's bottom and the rock under it was not drawn (ひげ: 地面に埋まる)
   {const want=Math.max(0,Math.round(P.y/CS)-26);if(Math.abs(want-WY)>=10||(want<WY&&P.y/CS<WY+16))winShiftY(want);}
-  if(oFallAll){oFallAll=false;collapse(0,NX-1,0,NZ-1);}   // rock the window just read that hangs in the air comes down
+  if(oFallAll){oFallAll=false;oEdgeBox.i1=-1;collapse(0,NX-1,0,NZ-1);}
+  else if(oEdgeBox.i1>=0){const e=oEdgeBox,a=[e.i0,e.i1,e.k0,e.k1];e.i0=NX;e.i1=-1;e.k0=NZ;e.k1=-1;if(winAir)collapse(a[0],a[1],a[2],a[3]);}   // rock the window just read that hangs in the air comes down
   meshFlush();farUpd();
 }
 // far terrain: one mesh, a vertex every 2m, at the LOWEST column height around it so it never covers dug-out air
@@ -2305,12 +2306,24 @@ function stabCalc(i0,i1,k0,k1){
 // (beside, above or below) to rock that reaches the ground, so tunnels and overhangs hold. Only pieces cut off from
 // everything fall. stab is 1 (held) or 0 (cut off). Ground: the window's bottom layer, its side edges (the mountain
 // goes on past them) and its top layer where rock goes on above.
-const oAnchor=(c,l)=>{if(l===0)return true;const i=c%NX,k=(c/NX)|0;return i===0||k===0||i===NX-1||k===NZ-1||(l===NY-1&&!topIn(c));};
+// ひげ 2026-12-10 (空中に浮く岩): a side edge used to hold rock at any height, so a slab reaching the edge stayed up even when
+// the mountain past the edge had been dug away under it. Now an edge cell is ground only up to where the column just past
+// the edge is solid all the way down (no tunnel under it): oEdge[c] = that height in window layers (0 = nothing holds it).
+const oEdge=O?new Int16Array(NC):null;
+function oSolidUp(gi,gk){if(gi<0||gk<0||gi>=GW||gk>=GW)return 0;const gc=gi+GW*gk;let h=H0[gc]-gN[gc];const st=oHoles.get(gc);if(st)for(const L of st)if(L<h)h=L;return h-WY;}
+function oEdgeCalc(){for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++){if(i&&k&&i<NX-1&&k<NZ-1){i=NX-2;continue;}const gi=WI+i,gk=WK+k;let h=0;
+  if(i===0)h=Math.max(h,oSolidUp(gi-1,gk));if(i===NX-1)h=Math.max(h,oSolidUp(gi+1,gk));if(k===0)h=Math.max(h,oSolidUp(gi,gk-1));if(k===NZ-1)h=Math.max(h,oSolidUp(gi,gk+1));
+  oEdge[ci(i,k)]=h;}}
+const oAnchor=(c,l)=>{if(l===0)return true;const i=c%NX,k=(c/NX)|0;return ((i===0||k===0||i===NX-1||k===NZ-1)&&l<oEdge[c])||(l===NY-1&&!topIn(c));};
+// far digging right past the window's edge can take away what an edge cell rested on: those border columns are checked again
+const oEdgeBox={i0:NX,i1:-1,k0:NZ,k1:-1};
+function oEdgeHit(gi,gk){const i=gi-WI,k=gk-WK;if(i<-1||k<-1||i>NX||k>NZ)return;const a=Math.max(0,Math.min(NX-1,i)),b=Math.max(0,Math.min(NZ-1,k));
+  oEdgeBox.i0=Math.min(oEdgeBox.i0,a);oEdgeBox.i1=Math.max(oEdgeBox.i1,a);oEdgeBox.k0=Math.min(oEdgeBox.k0,b);oEdgeBox.k1=Math.max(oEdgeBox.k1,b);}
 const visO=O?new Int32Array(N):null,oQ=O?new Int32Array(N):null,OB=[];for(let l=0;l<NY;l++)OB.push([]);
 let visN=0;const oFl={i0:0,i1:-1,k0:0,k1:-1};   // the columns holding rock found cut off by the last oStab
 const O_BUDGET=30000;   // a search that walks this much rock without reaching ground calls it held (keeps a phone frame short)
 function oStab(i0,i1,k0,k1){
-  oFl.i0=NX;oFl.i1=-1;oFl.k0=NZ;oFl.k1=-1;
+  oEdgeCalc();oFl.i0=NX;oFl.i1=-1;oFl.k0=NZ;oFl.k1=-1;
   if((i1-i0+1)*(k1-k0+1)*4>NC){   // whole window: flood out from the ground, what it can't reach is cut off
     stab.fill(0);let h=0,t=0;
     for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++){const q=c*NY+l;if(!air[q]&&oAnchor(c,l)){stab[q]=1;oQ[t++]=q;}}
@@ -2330,7 +2343,7 @@ function oStab(i0,i1,k0,k1){
   for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c0=ci(i,k),H=colH[c0];for(let l0=0;l0<H;l0++){const s=c0*NY+l0;
     if(air[s]||visO[s]>=base)continue;
     if(!(l0>0&&air[s-1])&&!(l0+1<H&&air[s+1])){let open=false;
-      for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ)continue;const m=ci(ii,kk);if(l0>=colH[m]||air[m*NY+l0]){open=true;break;}}
+      for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ){if(l0>=oEdge[c0]){open=true;break;}continue;}const m=ci(ii,kk);if(l0>=colH[m]||air[m*NY+l0]){open=true;break;}}
       if(!open)continue;}
     id=++visN;ok=false;lo=NY;t=0;let n=0;
     add(s);
@@ -2524,7 +2537,8 @@ function farSink(x,z,n,gain,mu){const i=Math.floor((x-GX0)/CS),k=Math.floor((z-G
   const h=H0[gc]-gN[gc],b0=oHoles.has(gc)?oColDug(gc):null;for(;m<Math.min(n,left);m++){if(b0&&holeAt(gc,h-1-m))continue;cellO(gc,h-1-m);if(UNDIG(cT)){oPendAdd(gc,h-1-m,cT);break;}if(cGr>T.tier+GRACE)break;
     const tt=oreGem(cT);gain[tt]=(gain[tt]||0)+Math.max(1,Math.round(ORE(cT)*toolYld()*fevYld()*(mu||1)));S.oreDug+=genWorth(cG);}
   if(m){if(b0){gN[gc]+=m;for(let L=h-m;L<h;L++)holeSet(gc,L,0);while(holeAt(gc,H0[gc]-gN[gc]-1)){holeSet(gc,H0[gc]-gN[gc]-1,0);gN[gc]++;}const a=oColDug(gc);outDug+=a[0]-b0[0];oDug3+=a[1]-b0[1];meshDirty(gc);}
-    else{oDug3+=u3Sum(gc,h-m,h);gN[gc]+=m;outDug+=m;meshDirty(gc);}}return m;}
+    else{oDug3+=u3Sum(gc,h-m,h);gN[gc]+=m;outDug+=m;meshDirty(gc);}
+    oEdgeHit(i,k);}return m;}
 // local frame of the aim: u = to the right, w = forward (into the mountain)
 const oLocal=(x,z,ox,oz,fx,fz)=>{const dx=x-ox,dz=z-oz;return [dx*-fz+dz*fx,dx*fx+dz*fz];};
 const ROCK=0x8a7a68,rockTx={t:null},rockMat=()=>stdMat({map:rockTx.t||(rockTx.t=tex("tex_rock_brown.jpg",1,1)),color:0x9a7a62,roughness:1,transparent:true});
