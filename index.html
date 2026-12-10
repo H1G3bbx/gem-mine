@@ -830,17 +830,22 @@ S.bag=padG(S.bag);S.col=padG(S.col);if(Array.isArray(S.found))S.found=padG(S.fou
 // ---- カラット (ひげ 2026-12-10): every gem through the machine (sold or polished) rolls a size; the biggest per type is kept
 // in S.ct for the showcase. Real-ish small sizes, uncapped heavy tail. A batch of n is one draw of "the max of n".
 const CT_BASE=t=>3*Math.pow(0.775,t<100?Math.floor(t/10):Math.floor((t-100)/10));   // ★1 ~3ct … ★10 ~0.3ct
-const CT_TAIL=0.04,CT_A=1.2;   // P(size > k×base) = 0.04·(2/k)^1.2 for k≥2 (10× ~1/170, 100× ~1/2700, 1000× ~1/44000)
+// v2 (ひげ: 地球超えが多すぎる): v1's power-law tail let a big batch (max of 10^12 draws) reach planet size. Now each gem is
+// log-normal (σ 0.45 around the base): 1/1000 is ~4×, the max of a million ~8.5×, of 10^12 ~24×. Absurd sizes come only
+// from a jackpot that does NOT grow with the batch: 1/50000 per sale or polish, size 30×·(1/u) (uncapped, 300× is 1/10 of jackpots).
+const CT_SIG=0.45,CT_JP=1/50000;
+const zUp=sv=>{if(sv>0.5)return -zUp(1-sv);const t=Math.sqrt(-2*Math.log(sv));return t-(2.515517+0.802853*t+0.010328*t*t)/(1+1.432788*t+0.189269*t*t+0.001308*t*t*t);};
 function ctDraw(t,n){
-  const u=Math.min(1-1e-16,Math.max(1e-300,Math.random())),sv=Math.max(1e-300,-Math.expm1(Math.log(u)/Math.max(1,n)));   // survival of the max
-  let k;if(sv<CT_TAIL)k=2*Math.pow(sv/CT_TAIL,-1/CT_A);
-  else{const p=(1-sv)/(1-CT_TAIL),q=0.5-Math.sin(Math.asin(1-2*p)/3);k=Math.pow(2,2*q-1);}   // body: 0.5×–2×, bunched near 1×
-  return CT_BASE(t)*k;}
+  const u=Math.min(1-1e-16,Math.max(1e-300,Math.random())),sv=Math.min(1-1e-16,Math.max(1e-300,-Math.expm1(Math.log(u)/Math.max(1,n))));   // survival of the max of n
+  return CT_BASE(t)*Math.exp(CT_SIG*zUp(sv));}
+const ctJackpot=t=>CT_BASE(t)*30/Math.max(1e-12,Math.random());
 const ctMm=c=>6.5*Math.cbrt(c);   // diameter in mm (a 1ct round diamond is ~6.5mm)
 // Old saves: one roll per type from what is already collected. A copy outside the save (max-merged) survives an old tab saving over it.
-{const fresh=!Array.isArray(S.ct);S.ct=padG(S.ct).map(c=>isFinite(+c)&&+c>0?+c:0);
+{const fresh=!Array.isArray(S.ct)||S.ctV!==2;S.ct=padG(S.ct).map(c=>isFinite(+c)&&+c>0?+c:0);   // ctV 2: v1 records rolled again
+  try{localStorage.removeItem("gem-mine-ct");}catch(_){}
+  if(fresh){S.ctV=2;S.ct=GEMS.map(()=>0);}
   if(fresh)for(let t=0;t<GEMS.length;t++){const n=Math.max(+S.col[t]||0,S.found&&S.found[t]?1:0);if(n>0)S.ct[t]=ctDraw(t,n);}
-  try{const b=JSON.parse(localStorage.getItem("gem-mine-ct")||"null");if(Array.isArray(b))b.forEach((c,t)=>{if(t<GEMS.length&&isFinite(+c)&&+c>S.ct[t])S.ct[t]=+c;});}catch(_){}}
+  try{const b=JSON.parse(localStorage.getItem("gem-mine-ct2")||"null");if(Array.isArray(b))b.forEach((c,t)=>{if(t<GEMS.length&&isFinite(+c)&&+c>S.ct[t])S.ct[t]=+c;});}catch(_){}}
 const MYTH=t=>t>=90&&t<100,OUTG=t=>t>=100,OTOP=t=>t>=170;
 // ひげ: the outside gems are not shown at all until you have been outside
 const outOpen=()=>!!S.outside||!!(S.out&&S.out.ng),gemSeen=t=>t<100||outOpen();   // cave mythic / outside-only / outside top 30
@@ -1467,7 +1472,7 @@ for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++)if(!air[idx(c,l)])cellsNow++;
 if(O)TOTAL=1;else{TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;}
 function copyCell(a,b){air[b]=air[a];stab[b]=stab[a];ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
 function save(){
-  try{localStorage.setItem("gem-mine-ct",JSON.stringify(S.ct));}catch(_){}
+  try{localStorage.setItem("gem-mine-ct2",JSON.stringify(S.ct));}catch(_){}
   S.colBk=S.col.slice();
   try{S.gen=GEN;if(O){if(outDug!==outPacked||oHolesDirty){S.out.d=packOut();outPacked=outDug;S.out.h=packHoles();oHolesDirty=false;}}else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
   cloudDirty=true;
@@ -2331,7 +2336,7 @@ let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
   Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
-  S.ct=GEMS.map(()=>0);try{localStorage.removeItem("gem-mine-ct");}catch(_){}
+  S.ct=GEMS.map(()=>0);try{localStorage.removeItem("gem-mine-ct2");}catch(_){}
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
   location.reload();
@@ -3291,7 +3296,7 @@ function collect(t,n){
 }
 let colNew=false;
 function ctRoll(t,n){
-  if(!(n>0)||!S.ct)return;const c=ctDraw(t,n);if(!(c>S.ct[t]))return;
+  if(!(n>0)||!S.ct)return;const c=Math.random()<CT_JP?ctJackpot(t):ctDraw(t,n);if(!(c>S.ct[t]))return;
   S.ct[t]=c;updatePed();if(c>=10*CT_BASE(t))ctPop(t,c);}
 // a record 10× past the real-ish size: a small 👑 chip under the 宝石 button for a moment (no banner)
 let ctPopT=0;
