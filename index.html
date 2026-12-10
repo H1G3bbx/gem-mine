@@ -171,6 +171,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 #cases{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
 #cases .case{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,213,138,.25);border-radius:12px;padding:6px 10px}
 #cases .case.top{border-color:#ffd58a;background:linear-gradient(180deg,rgba(255,213,138,.16),rgba(255,255,255,.03))}
+#cases .case{width:100%;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative}#cases .case.sel{box-shadow:0 0 0 2px #9ff3ff}#cases .pick{position:absolute;right:8px;top:6px;font-style:normal;font-size:11px;color:#9ff3ff}
 #cases .stage{flex:0 0 132px;height:76px;display:flex;align-items:flex-end;justify-content:center;gap:6px;border-bottom:2px solid rgba(255,213,138,.45)}
 #cases .case.top .stage{flex-basis:168px;height:112px}
 #cases .stage img{object-fit:contain;display:block}#cases .stage span{line-height:1;display:block}
@@ -1736,11 +1737,13 @@ function updateShelf(){
   shelfTex.needsUpdate=true;
 }
 // ---- ショーケース台座 (ひげ 2026-12-10): the biggest gem ever found, at its real size (6.5mm·ct^⅓), in a glass case that
-// grows with it. Below 50cm it is shown at 50cm so it can be seen; above 6m it stops growing (the hall is 28m high).
-const PD={x:-10,z:21.5,top:0.95};
+// grows with it. Below 50cm it is shown at 50cm so it can be seen; above 1.6m it stops growing (ひげ: a big one blocked the hall).
+// Which gem: the one picked in the ショーケース tab (kept outside the save), else the biggest. Outside, picking summons it at real size.
+const PD={x:13.5,z:28.5,top:0.95};   // ひげ: in the middle of the hall it was in the way → by the wall, right of the shelf
 const ped={t:-1,c:0};
+let ctSel=(()=>{try{const v=+localStorage.getItem("gem-mine-ctSel");return v>=0&&v<GEMS.length&&localStorage.getItem("gem-mine-ctSel")!==null?v:-1;}catch(_){return -1;}})();
 if(!O){
-  const G=new THREE.Group();G.position.set(PD.x,0,PD.z);G.rotation.y=Math.atan2(P0x()-PD.x,P0z()-PD.z);scene.add(G);ped.G=G;
+  const G=new THREE.Group();G.position.set(PD.x,0,PD.z);G.rotation.y=Math.atan2(-PD.x,-PD.z);scene.add(G);ped.G=G;
   const brass=stdMat({color:0xffd58a,emissive:0x2a1a04,metalness:.4,roughness:.35}),dark=stdMat({color:0x2a1c26,roughness:.5,metalness:.2});
   const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);G.add(m);return m;};
   add(new THREE.CylinderGeometry(.85,1.0,.18,24),brass,0,.09,0);
@@ -1754,17 +1757,16 @@ if(!O){
   ped.label=add(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:ped.lt,transparent:true}),0,PD.top-.32,.72);
   ped.label.rotation.x=-0.15;
 }
-function P0x(){return 0;}function P0z(){return 27.5;}
 function haloTex(){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d"),r=g.createRadialGradient(32,32,0,32,32,32);
   r.addColorStop(0,"rgba(255,255,255,.8)");r.addColorStop(.4,"rgba(255,255,255,.2)");r.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
 const fmtCt=c=>c<10?c.toFixed(2):c<1e4?c.toFixed(c<1000?1:0):fmt(c);
 const fmtLen=mm=>mm<10?mm.toFixed(1)+"mm":mm<1000?(mm/10).toFixed(mm<100?1:0)+"cm":mm<1e6?(mm/1000).toFixed(mm<1e4?2:mm<1e5?1:0)+"m":fmt(Math.round(mm/1e6))+"km";
 const ctTop=()=>{let b=-1;for(let t=0;t<GEMS.length;t++)if(S.ct[t]>0&&(b<0||S.ct[t]>S.ct[b]))b=t;return b;};
 function updatePed(){
-  if(!ped.G)return;const t=ctTop();ped.G.visible=t>=0;if(t<0)return;const c=S.ct[t];if(t===ped.t&&c===ped.c)return;
+  if(!ped.G)return;const t=ctSel>=0&&S.ct[ctSel]>0?ctSel:ctTop();ped.G.visible=t>=0;if(t<0)return;const c=S.ct[t];if(t===ped.t&&c===ped.c)return;
   if(t!==ped.t){ped.gem.material.map=tex("gem_"+GEMS[t].key+"_cut.png");ped.gem.material.needsUpdate=true;ped.halo.material.color.set(GEMS[t].color);}
   ped.t=t;ped.c=c;
-  const D=Math.min(6,Math.max(.5,ctMm(c)/1000)),B=Math.max(1.1,D*1.25),y=PD.top+D/2+.04;
+  const D=Math.min(1.6,Math.max(.5,ctMm(c)/1000)),B=Math.max(1.1,D*1.25),y=PD.top+D/2+.04;
   ped.gem.scale.set(D,D,1);ped.gem.position.set(0,y,0);ped.halo.scale.set(D*2,D*2,1);ped.halo.position.set(0,y,-.01);
   ped.glass.scale.set(B,D+.15,B);ped.glass.position.set(0,PD.top+(D+.15)/2,0);ped.edge.scale.copy(ped.glass.scale);ped.edge.position.copy(ped.glass.position);
   const x=ped.cv.getContext("2d");x.clearRect(0,0,512,128);x.fillStyle="rgba(30,18,10,.85)";x.fillRect(0,0,512,128);x.strokeStyle="#ffd58a";x.lineWidth=6;x.strokeRect(3,3,506,122);
@@ -1772,6 +1774,27 @@ function updatePed(){
   x.font="bold 36px sans-serif";x.fillStyle="#fff";x.fillText(fmtCt(c)+"ct　"+fmtLen(ctMm(c)),256,104);ped.lt.needsUpdate=true;
 }
 updatePed();
+
+// ---- 召喚 (ひげ 2026-12-10): outside, tapping a gem in the ショーケース tab puts it in front of you at its real size
+// (at least 30cm so a small one can be found). Tap the same gem again to put it away. Place is kept outside the save.
+const smn={};
+if(O){smn.gem=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.05}));smn.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex(),transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
+  smn.gem.visible=smn.halo.visible=false;scene.add(smn.halo,smn.gem);}
+function summonShow(t,x,y,z){
+  if(!smn.gem)return;if(t<0||!(S.ct[t]>0)){smn.gem.visible=smn.halo.visible=false;return;}
+  const D=Math.min(1200,Math.max(.3,ctMm(S.ct[t])/1000));
+  smn.gem.material.map=tex("gem_"+GEMS[t].key+"_cut.png");smn.gem.material.needsUpdate=true;smn.halo.material.color.set(GEMS[t].color);
+  smn.gem.scale.set(D,D,1);smn.gem.position.set(x,y+D/2,z);smn.halo.scale.set(D*2.2,D*2.2,1);smn.halo.position.set(x,y+D/2,z);smn.gem.visible=smn.halo.visible=true;}
+function summon(t){
+  if(t<0){summonShow(-1);try{localStorage.removeItem("gem-mine-summon");}catch(_){}return;}
+  // in front of you if the ground there is clear; otherwise (facing the mountain) out on the open plain away from it
+  const D=Math.min(1200,Math.max(.3,ctMm(S.ct[t])/1000)),fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
+  const top=(cx,cz)=>{let h=gHt(cx,cz);for(let i=0;i<8;i++){const a=i*Math.PI/4;h=Math.max(h,gHt(cx+Math.cos(a)*D*.35,cz+Math.sin(a)*D*.35));}return h;};
+  let x=P.x+fx*(D/2+2.5),z=P.z+fz*(D/2+2.5),y=top(x,z);
+  if(y>P.y+0.3){const r=Math.hypot(P.x,P.z),ux=r>1?P.x/r:fx,uz=r>1?P.z/r:fz;
+    for(let k=D/2+2.5;k<2000;k+=Math.max(1,D/4)){x=P.x+ux*k;z=P.z+uz*k;y=top(x,z);if(y<=0.5)break;}}
+  summonShow(t,x,y,z);try{localStorage.setItem("gem-mine-summon",JSON.stringify({t,x,y,z}));}catch(_){}}
+if(O)try{const m=JSON.parse(localStorage.getItem("gem-mine-summon")||"null");if(m&&m.t===ctSel)summonShow(m.t,+m.x,+m.y,+m.z);}catch(_){}
 updateShelf();
 {const r=new THREE.Mesh(new THREE.RingGeometry(FM.r-0.1,FM.r,40),new THREE.MeshBasicMaterial({color:0xbff7ff,transparent:true,opacity:.35}));r.rotation.x=-Math.PI/2;r.position.set(FM.x,0.02,FM.z);scene.add(r);}
 const DEPOSIT_R=3.2;
@@ -2249,11 +2272,14 @@ function renderCases(){
   $("cases").innerHTML=ts.map((t,i)=>{const c=S.ct[t],mm=ctMm(c),top=i===0,H=top?104:68;
     let ref=CT_REF[0];for(const r of CT_REF)if(Math.abs(Math.log(r[1]/mm))<Math.abs(Math.log(ref[1]/mm)))ref=r;
     const big=Math.max(mm,ref[1]),gp=Math.max(6,H*mm/big),rp=Math.max(6,H*ref[1]/big);
-    return `<div class="case${top?" top":""}"><i class="rk">${top?"👑":i+1}</i><div class="stage"><img loading="lazy" src="assets/gem_${GEMS[t].key}_cut.png?v=${AV}" alt="" style="width:${gp}px;height:${gp}px"><span style="font-size:${rp*0.86}px">${ref[0]}</span></div>`+
-      `<div class="tx"><b>${GEMS[t].name}</b><em>${fmtCt(c)}ct</em><small>${fmtLen(mm)}</small></div></div>`;}).join("");
+    return `<button type="button" data-ct="${t}" class="case${top?" top":""}${t===ctSel?" sel":""}"><i class="rk">${top?"👑":i+1}</i><div class="stage"><img loading="lazy" src="assets/gem_${GEMS[t].key}_cut.png?v=${AV}" alt="" style="width:${gp}px;height:${gp}px"><span style="font-size:${rp*0.86}px">${ref[0]}</span></div>`+
+      `<div class="tx"><b>${GEMS[t].name}</b><em>${fmtCt(c)}ct</em><small>${fmtLen(mm)}</small></div>${t===ctSel?`<i class="pick">${O?"召喚中":"展示中"}</i>`:""}</button>`;}).join("");
 }
 function showColTab(n){colTab=n;document.querySelectorAll("#colTabs button").forEach(b=>b.classList.toggle("on",+b.dataset.ctab===n));
   $("colPane").hidden=n!==0;$("cases").hidden=n!==1;if(n===1)renderCases();else renderCol();}
+$("cases").addEventListener("click",e=>{const b=e.target.closest("[data-ct]");if(!b)return;const t=+b.dataset.ct;
+  ctSel=ctSel===t?-1:t;try{if(ctSel<0)localStorage.removeItem("gem-mine-ctSel");else localStorage.setItem("gem-mine-ctSel",ctSel);}catch(_){}
+  updatePed();if(O){summon(ctSel);if(ctSel>=0){$("col").hidden=true;return;}}renderCases();});
 $("colTabs").addEventListener("click",e=>{const b=e.target.closest("[data-ctab]");if(b){showColTab(+b.dataset.ctab);const sc=$("col").querySelector(".sheet");if(sc)sc.scrollTop=0;}});
 colBtn.addEventListener("click",()=>{colNew=false;openModal("col");showColTab(colTab);});
 document.querySelectorAll(".modal").forEach(m=>{
