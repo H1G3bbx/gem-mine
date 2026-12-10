@@ -874,10 +874,14 @@ const RATE_MAX=20;
 const rateMult=lv=>1+0.1*lv;                 // max x3 (ひげ: the old uncapped rate was too strong)
 const speedOf=lv=>lv<=10?4.5+0.3*lv:7.5+0.5*(lv-10);   // cave max 7.5 m/s; outside up to Lv25 = 15 m/s
 const lvCost=(c0,lv)=>Math.floor(c0*Math.pow(1.45,lv));
+// ひげ 2026-12-10: maxing ダーク加速ヤスリ should cost a fortune. Its level prices get an extra ×10^(6·(lv/9)^3):
+// about ×1 early, ×10 at Lv5→6, ×600 at Lv7→8, ×1,000,000 for the last level.
+const darkCostM=lv=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark"?Math.pow(10,6*Math.pow(lv/9,3)):1;
+const toolCost=(i,lv)=>Math.floor(lvCost(TOOLS[S.tool].c[i]||0,lv)*darkCostM(lv));
 const cost={
-  spd:()=>lvCost(TOOLS[S.tool].c[0],S.spdLv),
-  yld:()=>lvCost(TOOLS[S.tool].c[1],S.yldLv),
-  sp:()=>lvCost(TOOLS[S.tool].c[2]||0,S.spLv),
+  spd:()=>toolCost(0,S.spdLv),
+  yld:()=>toolCost(1,S.yldLv),
+  sp:()=>toolCost(2,S.spLv),
   bag:()=>lvCost(BAGS[S.bagT].cost,S.bagLv),
   comp:()=>Math.floor(3000*Math.pow(1.7,S.compLv||0)),
   shoe:()=>lvCost(40,S.shoeLv)*(1+S.shoeLv),
