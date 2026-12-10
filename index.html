@@ -2283,11 +2283,14 @@ function removeBatch(kill){
 // A cell at 0 has nothing holding it: it falls with everything resting on it. A fall of 5m or more (ひげ 2026-12-08: 2m was too easy) shatters it into stones.
 const SUP=100,SPAN_M=10,SHATTER=10;   // SHATTER: cells (0.5m each) a cell must fall to break
 const costG=new Uint8Array(128);for(let g=0;g<128;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
+// outside (ひげ 2026-12-10): the mountain is a solid mass you tunnel into, so rock is held from beside and from above too
+// (it can hang under rock that is held), and it reaches much further than the cave's: SPAN_O cells (8m) from rock that
+// stands on the ground. A tunnel or a hall up to ~16m wide keeps its roof; a huge slab with nothing under it still falls.
+const SPAN_O=16;if(O)costG.fill(Math.floor(SUP/SPAN_O));
 const stBk=[];for(let v=0;v<=SUP;v++)stBk.push([]);
 const D4=[[1,0],[-1,0],[0,1],[0,-1]];
 function stabCalc(i0,i1,k0,k1){
   i0=Math.max(0,i0);k0=Math.max(0,k0);i1=Math.min(NX-1,i1);k1=Math.min(NZ-1,k1);
-  if(O)return oStab(i0,i1,k0,k1);
   const push=(q,v)=>{if(v>stab[q]){stab[q]=v;stBk[v].push(q);}};
   for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const b=ci(i,k)*NY;stab.fill(0,b,b+NY);}
   for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c=ci(i,k);if(!colH[c])continue;
@@ -2297,60 +2300,16 @@ function stabCalc(i0,i1,k0,k1){
   for(let v=SUP;v>0;v--){const B=stBk[v];while(B.length){const q=B.pop();if(stab[q]!==v)continue;
     const c=(q/NY)|0,l=q-c*NY,i=c%NX,k=(c/NX)|0;
     if(l+1<colH[c]&&!air[q+1])push(q+1,v);
+    if(O&&l>0&&!air[q-1]){const w=v-costG[grade[q-1]];if(w>0)push(q-1,w);}   // outside: rock hanging under held rock
     for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<i0||ii>i1||kk<k0||kk>k1)continue;const n=ci(ii,kk);if(l>=colH[n])continue;const nq=n*NY+l;if(air[nq])continue;
       const w=v-costG[grade[nq]];if(w>0)push(nq,w);}}}
-}
-// ---- 外の山のトンネル (ひげ 2026-12-10) ----
-// Outside the mountain is one solid mass you dig into, not a pile of grains: rock stays up as long as it is joined
-// (beside, above or below) to rock that reaches the ground, so tunnels and overhangs hold. Only pieces cut off from
-// everything fall. stab is 1 (held) or 0 (cut off). Ground: the window's bottom layer, its side edges (the mountain
-// goes on past them) and its top layer where rock goes on above.
-const oAnchor=(c,l)=>{if(l===0)return true;const i=c%NX,k=(c/NX)|0;return i===0||k===0||i===NX-1||k===NZ-1||(l===NY-1&&!topIn(c));};
-const visO=O?new Int32Array(N):null,oQ=O?new Int32Array(N):null,OB=[];for(let l=0;l<NY;l++)OB.push([]);
-let visN=0;const oFl={i0:0,i1:-1,k0:0,k1:-1};   // the columns holding rock found cut off by the last oStab
-const O_BUDGET=30000;   // a search that walks this much rock without reaching ground calls it held (keeps a phone frame short)
-function oStab(i0,i1,k0,k1){
-  oFl.i0=NX;oFl.i1=-1;oFl.k0=NZ;oFl.k1=-1;
-  if((i1-i0+1)*(k1-k0+1)*4>NC){   // whole window: flood out from the ground, what it can't reach is cut off
-    stab.fill(0);let h=0,t=0;
-    for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++){const q=c*NY+l;if(!air[q]&&oAnchor(c,l)){stab[q]=1;oQ[t++]=q;}}
-    while(h<t){const q=oQ[h++],c=(q/NY)|0,l=q-c*NY,i=c%NX,k=(c/NX)|0;
-      if(l>0&&!air[q-1]&&!stab[q-1]){stab[q-1]=1;oQ[t++]=q-1;}
-      if(l+1<colH[c]&&!air[q+1]&&!stab[q+1]){stab[q+1]=1;oQ[t++]=q+1;}
-      for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ)continue;const n=ci(ii,kk);if(l>=colH[n])continue;const nq=n*NY+l;if(!air[nq]&&!stab[nq]){stab[nq]=1;oQ[t++]=nq;}}}
-    for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++){const q=c*NY+l;if(!air[q]&&!stab[q]){const i=c%NX,k=(c/NX)|0;oFl.i0=Math.min(oFl.i0,i);oFl.i1=Math.max(oFl.i1,i);oFl.k0=Math.min(oFl.k0,k);oFl.k1=Math.max(oFl.k1,k);}}
-    return;}
-  // a few columns changed: from each of their cells look for a way to the ground, lowest rock first (it is usually
-  // straight down a wall). Rock already shown held or cut off this time isn't walked again.
-  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c=ci(i,k);for(let l=0;l<colH[c];l++)stab[c*NY+l]=1;}
-  // a piece that was just cut off touches the air, so only rock next to air starts a search
-  const base=visN+1,res=[];let id=0,ok=false,lo=NY,t=0;
-  const add=q=>{visO[q]=id;oQ[t++]=q;const l=q%NY;OB[l].push(q);if(l<lo)lo=l;};
-  const nb=q=>{if(air[q])return;const v=visO[q];if(v===id)return;if(v>=base){if(res[v-base])ok=true;return;}add(q);};
-  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const c0=ci(i,k),H=colH[c0];for(let l0=0;l0<H;l0++){const s=c0*NY+l0;
-    if(air[s]||visO[s]>=base)continue;
-    if(!(l0>0&&air[s-1])&&!(l0+1<H&&air[s+1])){let open=false;
-      for(const [a,b] of D4){const ii=i+a,kk=k+b;if(ii<0||ii>=NX||kk<0||kk>=NZ)continue;const m=ci(ii,kk);if(l0>=colH[m]||air[m*NY+l0]){open=true;break;}}
-      if(!open)continue;}
-    id=++visN;ok=false;lo=NY;t=0;let n=0;
-    add(s);
-    while(!ok){while(lo<NY&&!OB[lo].length)lo++;if(lo>=NY)break;const q=OB[lo].pop(),c=(q/NY)|0,l=q-c*NY;
-      if(oAnchor(c,l)||++n>O_BUDGET){ok=true;break;}
-      if(l>0)nb(q-1);if(l+1<colH[c])nb(q+1);
-      const i2=c%NX,k2=(c/NX)|0;
-      for(const [a,b] of D4){const ii=i2+a,kk=k2+b;if(ii<0||ii>=NX||kk<0||kk>=NZ)continue;const m=ci(ii,kk);if(l<colH[m])nb(m*NY+l);}}
-    for(let l=Math.min(lo,NY);l<NY;l++)OB[l].length=0;
-    res[id-base]=ok;
-    if(!ok)for(let j=0;j<t;j++){const q=oQ[j],c=(q/NY)|0,i2=c%NX,k2=(c/NX)|0;stab[q]=0;
-      oFl.i0=Math.min(oFl.i0,i2);oFl.i1=Math.max(oFl.i1,i2);oFl.k0=Math.min(oFl.k0,k2);oFl.k1=Math.max(oFl.k1,k2);}}}
 }
 // i0..k1: columns that changed. Unheld rock drops down its own column onto the rock below; repeat until all of it rests.
 function collapse(i0,i1,k0,k1){
   const gains=new Map();let dust=0;
   for(let it=0;it<8&&i1>=i0;it++){
-    const M=O?1:SPAN_M;let a0=Math.max(0,i0-M),a1=Math.min(NX-1,i1+M),b0=Math.max(0,k0-M),b1=Math.min(NZ-1,k1+M);
+    const M=O?SPAN_O:SPAN_M;let a0=Math.max(0,i0-M),a1=Math.min(NX-1,i1+M),b0=Math.max(0,k0-M),b1=Math.min(NZ-1,k1+M);
     stabCalc(a0,a1,b0,b1);
-    if(O&&oFl.i1>=0){a0=Math.min(a0,oFl.i0);a1=Math.max(a1,oFl.i1);b0=Math.min(b0,oFl.k0);b1=Math.max(b1,oFl.k1);}   // a cut-off piece can reach past the changed columns
     let n0=NX,n1=-1,m0=NZ,m1=-1;const touched=new Set();
     for(let k=b0;k<=b1;k++)for(let i=a0;i<=a1;i++){const c=ci(i,k),L=colH[c];let any=false;
       for(let l=1;l<L;l++){const q=c*NY+l;if(!air[q]&&!stab[q]){any=true;break;}}
