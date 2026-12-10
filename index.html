@@ -62,6 +62,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #cross{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;border:2px solid rgba(244,238,230,.75);pointer-events:none}
 #hard{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);max-width:86vw;white-space:nowrap;font-size:13px;font-weight:700;color:#ffb3a0;background:rgba(40,12,12,.72);border:1px solid rgba(255,120,100,.5);border-radius:999px;padding:3px 10px;pointer-events:none}
 #cross.hit{border-color:var(--gold);transform:scale(1.5)}
+#cross.ck{animation:ck .25s ease-out}@keyframes ck{0%{transform:scale(2.6);border-color:#fff;box-shadow:0 0 12px #fff}100%{transform:scale(1.5)}}
+#oni{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;pointer-events:none;--p:0%;
+  background:conic-gradient(rgba(255,240,170,.85) var(--p),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(circle,transparent 13px,#000 14px);mask:radial-gradient(circle,transparent 13px,#000 14px)}
+#oni.full{background:#fff3b0;box-shadow:0 0 10px #ffe070}
 #hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 160px);transform:translateX(-50%);width:min(88vw,420px);box-sizing:border-box;text-align:center;font-size:14px;line-height:1.6;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;pointer-events:none;transition:opacity .6s}
 #hint.off{opacity:0}
 #guide{position:absolute;top:46%;font-family:var(--display);font-size:16px;color:var(--gem);background:var(--panel);border:1px solid var(--gem);border-radius:999px;padding:6px 12px;pointer-events:none;text-shadow:0 2px 0 #000;animation:nudge .8s ease-in-out infinite alternate}
@@ -316,6 +320,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <canvas id="c" aria-label="鉱山の中"></canvas>
   <img id="handImg" src="assets/ref_arm_fist_v2.png" alt="">
   <div id="cross"></div>
+  <div id="oni" hidden></div>
   <div id="hard" hidden></div>
   <div class="hud">
     <div class="mrow"><div id="money">0円</div></div>
@@ -421,7 +426,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 // Image version. Change it whenever any file in assets/ is replaced: every image URL gets ?v=AV, so phones (above all
 // the iPhone home-screen app, ひげ 2026-12-08) fetch the new picture instead of keeping the cached one. Changing it
 // also changes this script, so 設定's update check lights up "新しい版あり" even when only pictures changed.
-const AV="20261209b";
+const AV="20261210a";
 document.querySelectorAll('img[src^="assets/"]').forEach(i=>{const s=i.getAttribute("src");if(s.indexOf("?")<0)i.src=s+"?v="+AV;});
 // ================= data =================
 // 16 gems, deeper = rarer. key = image file name (gem_<key>_rough.png). art:false = painted image not made yet (tinted stand-in).
@@ -953,17 +958,27 @@ function FIST(){return !S.outside&&S.tool===0;}
 // in the core each reaches OEFF cells/s at Lv5 (core rock is tougher, see OTF), OIN minutes each. Real pacing is untested (~90 h).
 const ONEW=[["加速ヤスリ","o_yasuri",2.5,6],["追い削りタガネ","o_tagane",1.4,8],["段切りブローチ","o_brooch",1.0,6],["側壁スライダー","o_slider",1.0,8],
   ["坑道ポンチ","o_punch",1.0,8],["残岩ホウキ","o_houki",1.0,8],["部屋プレス","o_press",0.9,8],["鉱脈たどり","o_vein",1.0,10],["延長ドリル","o_drill",2.0,10],["水平断ち","o_hcut",0.7,10]];
+// ひげ 2026-12-10: 8 more (#21-28) for the innermost, much harder zone (grades 100+). [name, key, hits/s, reach]. 対戦車ライフル, ミニガン, ロケットランチャー were ひげ's must-haves; the rest are Claude's pick.
+// 自動で掘る ON: they all work on their own. OFF: カチ鳴り/おにぎり箱/奥咲き/折りたたみ use press and release on 掘る.
+const ONEW3=[["カチ鳴りノミ","o_click",1.4,6],["対戦車ライフル","o_rifle",0.8,20],["ミニガン","o_minigun",12,14],
+  ["採掘のおにぎり箱","o_onigiri",1.6,8],["掘昇リフト","o_lift",1.0,8],["奥咲きピストン","o_piston",1.6,10],
+  ["岩盤の折りたたみ口","o_fold",1.3,10],["ロケットランチャー","o_rocket",0.5,20]];
 // ダーク加速ヤスリ: keep filing without a 1.5 s break and the speed climbs with no ceiling (+50% a second, ×31 after a minute)
 let dkT0=-9,dkLast=-9;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
 const darkM=()=>DARK()&&performance.now()/1000-dkLast<1.5?1+0.5*(performance.now()/1000-dkT0):1;
 const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,45];
-const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(29e6/(a*60));return Array(10).fill(c);})();
+// ひげ 2026-12-10: the core now has two zones: 11-20 dig the next 3/10 of the mountain (~17M cells), 21-28 the innermost 1/5 (~12M)
+const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(17.4e6/(a*60));return Array(10).fill(c);})();
+const OEFF3=k=>60*Math.pow(1.25,k),OIN3=(()=>{let a=0;for(let k=0;k<8;k++)a+=OEFF3(k);const c=Math.round(11.6e6/(a*60));return Array(8).fill(c);})();
 const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
       OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
 {const e8=OUN[9]/OMN[8],e9=e8*250,yk=k=>Math.pow(1.3,k+1);   // what tool 10 (アイロン) earns a minute, then tools 11-20 in the core
   OUN.push(e9*OMN[9]);for(let k=0;k<10;k++){const e=e9*OEFF(k)/383*yk(k);if(k<9)OUN.push(e*OIN[k]);OC.push(e*OIN[k]*0.12);}
-  for(let i=10;i<20;i++){OUN[i]=Math.max(OUN[i],OUN[i-1]*1.5);OC[i]=Math.max(OC[i],OC[i-1]*1.5);}
-  OUN.push(OUN[19]*2);OC.push(OC[19]*2);}
+  // tools 21-28 in the innermost zone: OEFF3 cells/s at Lv5 (much harder than the core: fewer cells, more hits), OIN3 min each
+  let e=e9*OEFF(9)/383*yk(9);OUN.push(e*OIN[9]);
+  for(let k=0;k<8;k++){e=e9*OEFF(9)/383*yk(9)*Math.pow(1.45,k+1);if(k<7)OUN.push(e*OIN3[k]);OC.push(e*OIN3[k]*0.12);}
+  for(let i=10;i<28;i++){OUN[i]=Math.max(OUN[i],OUN[i-1]*1.5);OC[i]=Math.max(OC[i],OC[i-1]*1.5);}
+  OUN.push(OUN[27]*2);OC.push(OC[27]*2);}
 const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[2.0,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
@@ -975,9 +990,14 @@ const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],h
   ONEW.forEach((n,k)=>{const i=10+k,t=tiers[k]+50;
     a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[9].yld*Math.pow(1.3,k+1),reach:n[3],
       unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
-  // ひげ 2026-12-09: ダーク加速ヤスリ, above everything, hidden until all 20 tools are owned and fully upgraded.
-  a.push({name:"ダーク加速ヤスリ",key:"o_dark",sp:"o_dark",arm:"o_dark",tier:97,dmg:2*Math.pow(1.6,99),hz:2.5,yld:a[19].yld*1.5,reach:10,
-    unlock:OUN[20],c:[OC[20],OC[20]*1.5,OC[20]*2],out:1,secret:1});
+  // 21-28 (2026-12-10): the innermost zone, grades 100-149
+  const t3=[0,5,11,18,25,32,40,47];
+  ONEW3.forEach((n,k)=>{const i=20+k,t=t3[k]+100;
+    a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[19].yld*Math.pow(1.3,k+1),reach:n[3],
+      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
+  // ひげ 2026-12-09: ダーク加速ヤスリ, above everything, hidden until all other tools are owned and fully upgraded.
+  a.push({name:"ダーク加速ヤスリ",key:"o_dark",sp:"o_dark",arm:"o_dark",tier:147,dmg:2*Math.pow(1.6,149),hz:2.5,yld:a[27].yld*1.5,reach:10,
+    unlock:OUN[28],c:[OC[28],OC[28]*1.5,OC[28]*2],out:1,secret:1});
   return a;})();
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 // ひげ 2026-12-09: each tool has its own strength in WHERE that volume comes from: くさび fast small hits, プレス deep straight down,
@@ -991,9 +1011,11 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Ma
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
 SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`1発で 約<b>${fmt(v)}</b>個から、止めずに削るほど 速さは<b>青天井</b>・範囲は最大<b>2万</b>個まで広がる`};OSZ.o_dark=()=>1;
+ONEW3.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.min(6000,Math.max(4,Math.round(OVOL(20+k,lv)*0.9/n[2]))),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.min(6000,Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2]))),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff,
-  o_yasuri:0xff9040,o_tagane:0x9fe8ff,o_brooch:0xffd060,o_slider:0x80e0d0,o_punch:0xffc860,o_houki:0xffe8a0,o_press:0xffd040,o_vein:0x60f0d0,o_drill:0xc0d0ff,o_hcut:0x60c0ff,o_dark:0xb040ff});
+  o_yasuri:0xff9040,o_tagane:0x9fe8ff,o_brooch:0xffd060,o_slider:0x80e0d0,o_punch:0xffc860,o_houki:0xffe8a0,o_press:0xffd040,o_vein:0x60f0d0,o_drill:0xc0d0ff,o_hcut:0x60c0ff,o_dark:0xb040ff,
+  o_click:0xfff0a0,o_rifle:0xffe070,o_minigun:0xffb040,o_onigiri:0xfff8e0,o_lift:0xffd020,o_piston:0xff6070,o_fold:0xc0c8d0,o_rocket:0xff8030});
 // Saves keep which tool each index meant (S.tids cave, S.otids outside). When the list changes, everything owned is moved by
 // tool id, never by position. Tools that left a list keep their data in S.legacyTools (by id) and come back if the id returns.
 function remapSide(st,oldIds,newIds){if(!st)return;S.legacyTools=S.legacyTools||{};const legacy=S.legacyTools;
@@ -1011,12 +1033,20 @@ function remapSide(st,oldIds,newIds){if(!st)return;S.legacyTools=S.legacyTools||
   if(!same(cOld,CAVE_IDS)||(os&&!same(oOld,OIDS))){
     try{if(!localStorage.getItem("gem-mine-before-tools60"))localStorage.setItem("gem-mine-before-tools60",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
     if(cs&&!same(cOld,CAVE_IDS))remapSide(cs,cOld,CAVE_IDS);
-    if(os&&!same(oOld,OIDS))remapSide(os,oOld,OIDS);}
+    if(os&&!same(oOld,OIDS)){
+      // ひげ 2026-12-10: tools 21-28 go in front of ダーク加速ヤスリ. Owning it must not hand out the new ones: it is kept aside
+      // (S.out.dkOwn) and joins the owned row again once everything before it is bought.
+      const dOld=oOld.indexOf("o_dark"),hadDk=dOld>=0&&dOld<=(os.toolMax|0);
+      remapSide(os,oOld,OIDS);
+      if(hadDk){const dNew=OIDS.indexOf("o_dark");let m=0;for(let j=0;j<dNew;j++)if(oOld.indexOf(OIDS[j])>=0&&oOld.indexOf(OIDS[j])<=dOld)m=j;
+        if(m<dNew-1){S.out=S.out||{};S.out.dkOwn=1;const wasDk=os.tool===dNew;os.toolMax=m;
+          if(wasDk){S.out.dkUse=1;}}}}}
   S.tids=CAVE_IDS.slice();S.otids=OIDS.slice();}
 if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
   // first load with the outside tools: whatever tool state the outside had belonged to the cave list
   S.out=S.out||{};if(!S.out.ot){Object.assign(S,{tool:0,toolMax:0,tl:[],ex:[],spdLv:0,yldLv:0,spLv:0,spOff:[]});S.out.ot=1;}
-  S.toolMax=Math.min(S.toolMax|0,TOOLS.length-1);S.tool=Math.min(S.tool|0,S.toolMax);
+  S.toolMax=Math.min(S.toolMax|0,TOOLS.length-1);dkFix();S.tool=ownT(S.tool|0)?S.tool|0:Math.min(S.tool|0,S.toolMax);
+  if(S.out.dkUse){delete S.out.dkUse;const d=TOOLS.findIndex(t=>t.secret);if(d>=0&&ownT(d))S.tool=d;}
   // ひげ (2026-12-06): the cave's 図鑑/レート bonuses made outside money absurd (50億 in a moment). The sale×yield×rate
   // multiplier you bring out is recorded once (S.out.pm) and the outside tool prices are raised by it, so tool 1→3 stays quick
   // and the rest stays a time sink for everyone. Gems collected after that still pay off.
@@ -1130,8 +1160,9 @@ function oHardInit(){const nb=Math.ceil(230/ODB)+1,h=new Float64Array(nb);
   for(let k=1;k<GW;k+=3)for(let i=1;i<GW;i+=3){const gc=i+GW*k,H=H0[gc];if(!H)continue;const x=GX0+(i+.5)*CS,z=GZ0+(k+.5)*CS,dIn=Math.max(0,OMT.R-Math.hypot(x-OMT.x,z-OMT.z));
     for(let L=0;L<H;L++)h[Math.min(nb-1,Math.floor(Math.min(dIn,(H-L)*CS)/ODB))]++;}
   let s=0;for(let j=0;j<nb;j++)s+=h[j];const F=new Float64Array(nb);let a=0;for(let j=0;j<nb;j++){a+=h[j];F[j]=a/s;}
-  const old=Float32Array.from(F,(f,j)=>{const t=f<=0.5?2*f:2*f-1;let lo=0,hi=nb-1;while(lo<hi){const m=(lo+hi)>>1;if(F[m]<t)lo=m+1;else hi=m;}return lo*ODB;});
-  oDT={nb,old,inn:Uint8Array.from(F,f=>f>0.5?1:0)};}
+  // ひげ 2026-12-10 (tools 21-28): the innermost fifth by volume is a third, much harder zone (grades 100+)
+  const old=Float32Array.from(F,(f,j)=>{const t=f<=0.5?2*f:f<=0.8?(f-0.5)/0.3:(f-0.8)/0.2;let lo=0,hi=nb-1;while(lo<hi){const m=(lo+hi)>>1;if(F[m]<t)lo=m+1;else hi=m;}return lo*ODB;});
+  oDT={nb,old,inn:Uint8Array.from(F,f=>f>0.8?2:f>0.5?1:0)};}
 function oDMap(d){if(!oDT)oHardInit();const j=Math.min(oDT.nb-1,Math.floor(d/ODB));return [oDT.old[j],oDT.inn[j]];}
 // a cell of the outside mountain, from its column and original layer. Deeper inside = later rock: harder, richer, rarer gems.
 let cT=0,cGr=0,cG=0;
@@ -1140,7 +1171,7 @@ function cellO(gc,L){
   const d=Math.min(dIn,dm),m=oDMap(d),gh=Math.min(466,Math.floor(466*Math.pow(Math.min(1,m[0]/180),2))),g=m[1]?466:gh,st=stageOf(g);
   let r=(Math.imul(gc+1,0x9E3779B1)^Math.imul(L+11,0x85EBCA77))>>>0;
   const rnd=()=>{r=(r+0x6D2B79F5)>>>0;let t=Math.imul(r^(r>>>15),1|r);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
-  const gr=Math.min(49,Math.floor(stageOf(gh))+(dm>3?1:0))+(m[1]?50:0);
+  const gr=Math.min(49,Math.floor(stageOf(gh))+(dm>3?1:0))+50*m[1];
   const top=Math.max(1,Math.min(89,Math.floor(1+1.8*st+Math.min(dm,8)/2.6)));
   let t=oRoll(d,rnd());
   if(t<0&&rnd()<0.12){if(rnd()<0.012)t=Math.min(89,top+1+Math.floor(-Math.log(1-rnd())/0.7));else t=Math.max(1,top-Math.floor(-Math.log(1-rnd())/0.45));}
@@ -2070,9 +2101,12 @@ function anyAffordable(){
   return gemAffordable()||(S.spdLv<LV_MAX&&S.money>=cost.spd())||(TOOLS[S.tool].sp&&S.spLv<LV_MAX&&S.money>=cost.sp())||(S.yldLv<LV_MAX&&S.money>=cost.yld())||(S.bagLv<LV_MAX&&S.money>=cost.bag())||
     (nextToolOpen()&&S.money>=TOOLS[S.toolMax+1].unlock)||(nextBagOpen()&&S.money>=BAGS[S.bagT+1].unlock)||(S.shoeLv<SHOE_MAX&&S.money>=cost.shoe());
 }
+// owned: everything up to toolMax, plus a ダーク加速ヤスリ bought before tools 21-28 existed (S.out.dkOwn)
+function ownT(q){return q<=S.toolMax||(!!S.outside&&!!S.out&&!!S.out.dkOwn&&!!TOOLS[q]&&TOOLS[q].key==="o_dark");}
+function dkFix(){if(!S.outside||!S.out||!S.out.dkOwn)return;const d=TOOLS.findIndex(t=>t.key==="o_dark");if(d>=0&&S.toolMax>=d-1){S.toolMax=Math.max(S.toolMax,d);delete S.out.dkOwn;}}
 const nextToolOpen=()=>!!TOOLS[S.toolMax+1]&&(!TOOLS[S.toolMax+1].secret||darkOpen());
 // every other tool owned and its 速さ / 獲得量 / special all at Lv max
-function darkOpen(){if(!O||S.toolMax<19)return false;for(let q=0;q<20;q++){const L=q===S.tool?[S.spdLv,S.yldLv,S.spLv]:(S.tl&&S.tl[q])||[0,0,0];if(!(L[0]>=LV_MAX&&L[1]>=LV_MAX&&L[2]>=LV_MAX))return false;}return true;}
+function darkOpen(){const nd=TOOLS.findIndex(t=>t.secret);if(!O||nd<0||S.toolMax<nd-1)return false;for(let q=0;q<nd;q++){const L=q===S.tool?[S.spdLv,S.yldLv,S.spLv]:(S.tl&&S.tl[q])||[0,0,0];if(!(L[0]>=LV_MAX&&L[1]>=LV_MAX&&L[2]>=LV_MAX))return false;}return true;}
 const nextBagOpen=()=>!!BAGS[S.bagT+1]&&S.bagLv>=LV_MAX;
 const pips=lv=>`<div class="pips">${Array.from({length:LV_MAX},(_,q)=>`<i class="${q<lv?"on":""}"></i>`).join("")}</div>`;
 function row(o){
@@ -2092,8 +2126,8 @@ const gemSort=()=>sortBtn("レアな順","ふつうの順");
 function flipSort(){sortDn=!sortDn;try{localStorage.setItem("gem-mine-sort",sortDn?"dn":"up");}catch(_){}}
 function toolCards(){
   return sortBtn("強い順","弱い順")+`<div class="tgrid">`+ord(TOOLS.map((t,q)=>{
-    if(q>S.toolMax+3||(t.secret&&q>S.toolMax&&!darkOpen()))return "";
-    if(q<=S.toolMax)return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
+    if(!ownT(q)&&(q>S.toolMax+3||(t.secret&&q>S.toolMax&&!darkOpen())))return "";
+    if(ownT(q))return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
     if(q===S.toolMax+1)return `<button type="button" class="tcard buy" data-up="tool" ${S.money<t.unlock?"disabled":""}><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}<small>${fmt(t.unlock)}円</small></button>`;
     return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">？？？</div>`;
   })).join("")+`</div>`;
@@ -2179,12 +2213,12 @@ function buyUp(id){
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
   if(id==="sort"){flipSort();return false;}
-  if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(q<=S.toolMax)equip(q);return false;}
+  if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q))equip(q);return false;}
   const L0=[S.compLv,S.mpol,S.three,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
   if(id==="spd"&&S.spdLv<LV_MAX&&buy(cost.spd()))S.spdLv++;
   if(id==="yld"&&S.yldLv<LV_MAX&&buy(cost.yld()))S.yldLv++;
   if(id==="sp"&&TOOLS[S.tool].sp&&S.spLv<LV_MAX&&buy(cost.sp()))S.spLv++;
-  if(id==="tool"&&nextToolOpen()&&buy(TOOLS[S.toolMax+1].unlock)){S.toolMax++;equip(S.toolMax);}
+  if(id==="tool"&&nextToolOpen()&&buy(TOOLS[S.toolMax+1].unlock)){S.toolMax++;equip(S.toolMax);dkFix();}
   if(id==="bag"&&S.bagLv<LV_MAX&&buy(cost.bag()))S.bagLv++;
   if(id==="bagT"&&nextBagOpen()&&buy(BAGS[S.bagT+1].unlock)){S.bagT++;S.bagLv=0;}
   if(id==="comp"&&(S.compLv||0)<COMP_MAX&&buy(cost.comp()))S.compLv=(S.compLv||0)+1;
@@ -2393,7 +2427,7 @@ function removeBatch(kill){
 // rock that carries it costs 100/span. Soft rock spans 4 cells (an overhang of 1.5m, a 3m wide room), the hardest 10.
 // A cell at 0 has nothing holding it: it falls with everything resting on it. A fall of 5m or more (ひげ 2026-12-08: 2m was too easy) shatters it into stones.
 const SUP=100,SPAN_M=10,SHATTER=10;   // SHATTER: cells (0.5m each) a cell must fall to break
-const costG=new Uint8Array(128);for(let g=0;g<128;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
+const costG=new Uint8Array(256);for(let g=0;g<256;g++)costG[g]=Math.ceil(SUP/(4+6*Math.min(1,g/Math.max(1,CAVE_GMAX))));
 // outside (ひげ 2026-12-10): the mountain is a solid mass you tunnel into, so rock is held from beside and from above too
 // (it can hang under rock that is held), and it reaches much further than the cave's: SPAN_O cells (8m) from rock that
 // stands on the ground. A tunnel or a hall up to ~16m wide keeps its roof; a huge slab with nothing under it still falls.
@@ -2740,10 +2774,15 @@ const OSP={
 // ---- 外の山 tools 11-20 (ひげ 2026-12-09, picked from 50 ideas). All aim at the reticle, two thumbs only, no camera motion.
 // They work on the real cells around you (the cell window), so tunnels and undercuts let the rock above fall (崩落).
 // In the core (grade 50+) a hit takes less: OTF = how much tougher each core layer is, so tools 11-20 dig it at OEFF cells/s.
-const ONK=Object.fromEntries(ONEW.map(n=>[n[1],1]).concat([["o_dark",1]])),OCAP=6000,DCAP=20000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
+const ONK=Object.fromEntries(ONEW.concat(ONEW3).map(n=>[n[1],1]).concat([["o_dark",1]])),OCAP=6000,DCAP=20000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
 const OTF=ONEW.map((n,k)=>Math.max(1,OVOL(10+k,5)*0.9*1.5/OEFF(k)));
+// innermost zone (grade 100+, ひげ 2026-12-10 "もっと固くていい"): OTF3 sets tools 21-28 to OEFF3 cells/s there. ONM = how many
+// cells one press really takes on average with each tool's mechanics (×SPECIAL), measured/estimated.
+const ONM={o_click:2,o_rifle:1,o_minigun:1,o_onigiri:1.2,o_lift:1,o_piston:1,o_fold:2.2,o_rocket:1};
+const OTF3=ONEW3.map((n,k)=>Math.max(1,Math.min(6000,OVOL(20+k,5)*0.9/n[2])*n[2]*ONM[n[1]]*1.5/OEFF3(k)));
 function oTough(H){if(!O||!H||H.c<0||H.l<0||H.l>=colH[H.c])return 1;const g=grade[idx(H.c,H.l)];if(g<50)return 1;
-  let k=0;while(k<9&&OTOOLS[10+k].tier+GRACE<g)k++;return OTF[k];}
+  let k=0;if(g>=100){while(k<7&&OTOOLS[20+k].tier+GRACE<g)k++;return OTF3[k];}
+  while(k<9&&OTOOLS[10+k].tier+GRACE<g)k++;return OTF[k];}
 function oHit(list,o,p){if(list.length>OCAP)list.length=OCAP;const gain={},at=hitCells(list,o.d,gain,o.mu,false),q=p||at;if(q)oGain(gain,q);
   if(at){if(at.n>20)vib(Math.min(40,at.n/10));progPop();}return at;}
 // hit a list in a few waves (near → far by key), so a long shape opens up instead of vanishing at once
@@ -2825,6 +2864,107 @@ Object.assign(OSP,{
     // the band comes down from the bottom of the cut upward, so it reads as the rock above sliding off
     oWaves(L,o,e=>e.l,5,0.5,at=>burst(at.x,at.y,at.z,16,2));},
 });
+// ---- 外の山 tools 21-28 (ひげ 2026-12-10). The innermost zone is much harder: every tool gets through it by the number of
+// hits, not by one big crumble. No camera motion: shots, rockets and thrown rock only fly away from you.
+// 自動で掘る ON: each tool works on its own. OFF: the 掘る button's press and release matter (OHOLD below).
+let oPress=0,oX=null,digPrev=false;
+const MAN=()=>!S.autoDig;
+const oSphV=(x,y,z,V)=>cellsInSphere(x,y,z,Math.max(0.5,Math.cbrt(V*CS*CS*CS*2*3/(4*Math.PI))));
+const oSolid=e=>e.l>=0&&e.l<colH[e.c]&&!air[idx(e.c,e.l)];
+function oMuzzle(o){const ey=EYE();return [P.x+o.rx*0.35+fwd.x*0.7,ey-0.3+fwd.y*0.7,P.z+o.rz*0.35+fwd.z*0.7];}
+function oGradeAt(H){return H&&H.c>=0&&H.l>=0&&H.l<colH[H.c]?grade[idx(H.c,H.l)]:0;}
+// カチ鳴りノミ: the click comes CK_AT s after you press. Auto: every strike lands on the click (×2). Manual: let go on the click ×3.
+const CK_AT=0.55,CK_WIN=0.13;let ckT0=-9,ckDone=false;
+function crossPulse(){crossEl.classList.remove("ck");void crossEl.offsetWidth;crossEl.classList.add("ck");}
+// 採掘のおにぎり箱: ONI_N hits fill it
+const ONI_N=8;let oniE=0;
+// 奥咲きピストン: the bore so far
+const pis={n:0,e:null,d:null,t:-9};
+// 岩盤の折りたたみ口: the rock you hold
+let fold=null,foldMesh=null;
+function foldShow(on){if(on&&!foldMesh){foldMesh=new THREE.Mesh(new THREE.DodecahedronGeometry(0.22,0),new THREE.MeshLambertMaterial({color:0x8a7a68}));
+    foldMesh.position.set(0.32,-0.3,-0.75);camera.add(foldMesh);}if(foldMesh)foldMesh.visible=!!on;}
+// ミニガン: spins up while you keep firing
+let mgT0=-9,mgLast=-9;
+const mgSpin=()=>{const t=clock();return t-mgLast<0.3?Math.min(1,0.3+0.7*(t-mgT0)/1.0):0.3;};
+// 掘昇リフト: the platform under you
+let lift=null;
+function liftEnd(){if(lift){oDrop(lift.m);lift=null;}}
+Object.assign(OSP,{
+  o_click(o){const m=oX&&oX.m||2,V=o.v*m;oHit(oSphV(o.hx,o.hy,o.hz,V),o);
+    flash(o.hx,o.hy,o.hz,0.5+0.3*m,m>=3?0xffffff:0xfff0a0,0.18);burst(o.hx,o.hy,o.hz,5*m,0.7+0.35*m);if(!MAN())crossPulse();vib(m>=3?30:12);},
+  // 対戦車ライフル: a medium crater where it hits, then a thin hole straight on through the rock, as deep as the shot's power goes
+  o_rifle(o){const V=o.v,[gx,gy,gz]=oMuzzle(o);
+    zap([[gx,gy,gz],[o.hx,o.hy,o.hz]],0xfff0b0,0.1);flash(gx,gy,gz,0.3,0xffe070,0.06);flash(o.hx,o.hy,o.hz,1.4,0xffe070,0.2);vib(20);
+    oHit(oSphV(o.hx,o.hy,o.hz,V*0.45),o);
+    const seen=new Set(),line=[];for(const e of lineCells(o.hx,o.hy,o.hz,fwd.x,fwd.y,fwd.z,40,0.55)){const q=idx(e.c,e.l);if(seen.has(q)||!oSolid(e))continue;seen.add(q);line.push(e);}
+    const p=e=>{const w=cellW(e.c,e.l);return (w[0]-o.hx)*fwd.x+(w[1]-o.hy)*fwd.y+(w[2]-o.hz)*fwd.z;};
+    line.sort((a,b)=>p(a)-p(b));if(line.length>V*0.55)line.length=Math.max(1,Math.round(V*0.55));if(!line.length)return;
+    const end=cellW(line[line.length-1].c,line[line.length-1].l);
+    later(0.05,()=>zap([[o.hx,o.hy,o.hz],end],0xffe070,0.25));
+    oWaves(line,o,p,3,0.2,at=>burst(at.x,at.y,at.z,6,1));later(0.2,()=>flash(end[0],end[1],end[2],0.8,0xffe070,0.2));},
+  // ミニガン: small bullets; plain rock takes about 3 of them, so hard rock wears down under the stream rather than crumbling
+  o_minigun(o){const t=clock();if(t-mgLast>=0.3)mgT0=t;mgLast=t;const j=0.3,x=o.hx+(Math.random()-.5)*j,y=o.hy+(Math.random()-.5)*j,z=o.hz+(Math.random()-.5)*j;
+    const g=oGradeAt(o.H),pv=Math.max(1e-30,powerVs(g)),d=Math.min(o.d,cellHp(0,g)*0.36/pv),[gx,gy,gz]=oMuzzle(o);
+    oHit(oSphV(x,y,z,o.v*3),Object.assign({},o,{d}));
+    zap([[gx,gy,gz],[x,y,z]],0xffd070,0.04);burst(x,y,z,2,0.6);if(Math.random()<0.3)flash(x,y,z,0.35,0xffb040,0.06);},
+  // 採掘のおにぎり箱: plain small hits fill the box; full, it lets everything out in one big blast
+  o_onigiri(o){if((oX&&oX.blast)||(!MAN()&&oniE>=ONI_N)){if(oniE<ONI_N)return;oniE=0;const V=Math.min(DCAP,o.v*ONI_N*0.85);
+      flash(o.hx,o.hy,o.hz,2.5,0xfff8e0,0.4);vib(40);
+      oWaves(oSphV(o.hx,o.hy,o.hz,V),o,e=>{const w=cellW(e.c,e.l);return Math.hypot(w[0]-o.hx,w[1]-o.hy,w[2]-o.hz);},3,0.3,at=>burst(at.x,at.y,at.z,20,2));return;}
+    oHit(oSphV(o.hx,o.hy,o.hz,o.v*0.5),o);if(oniE<ONI_N)oniE++;burst(o.hx,o.hy,o.hz,4,0.8);},
+  // 掘昇リフト: aimed up, it cuts a wide shaft over your head and a platform lifts you up into it. Otherwise a plain hit.
+  o_lift(o){if(P.pitch<0.6){oHit(oSphV(o.hx,o.hy,o.hz,o.v),o);burst(o.hx,o.hy,o.hz,6,1);return;}
+    const V=o.v*CS*CS*CS,R=Math.min(3,Math.max(1,Math.cbrt(V/(Math.PI*2)))),H=Math.min(8,Math.max(1,V/(Math.PI*R*R))),y0=P.y+1.2,y1=P.y+2.2+H,L=[];
+    colsWithin(P.x,P.z,R,(c,x,z)=>{for(let l=Math.max(0,lY(y0));l<=Math.min(colH[c]-1,lY(y1));l++)if(!air[idx(c,l)])L.push({c,l});});
+    oWaves(L,o,e=>e.l,3,0.25,at=>burst(at.x,at.y,at.z,10,1.4));
+    if(!lift||Math.hypot(P.x-lift.x,P.z-lift.z)>1.2){liftEnd();const m=oAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,0.12,20),oMat(0xffd020,0x806000,0.3)));lift={x:P.x,z:P.z,y:P.y,tgt:P.y,m};}
+    lift.tgt=Math.max(lift.y,P.y)+H;},
+  // 奥咲きピストン: a thin bore goes on into the rock; then a round room opens at its far end. Rooms wider than 8 m bring
+  // their roof down (崩落).
+  o_piston(o){const t=clock();
+    if((oX&&oX.bloom)||o.bloomNow){if(!pis.n||!pis.e)return;const [ex,ey,ez]=pis.e,V=Math.min(DCAP,o.v*0.9*(pis.n+1)),R=Math.max(0.8,Math.cbrt(V*CS*CS*CS*3/(4*Math.PI)));
+      pis.n=0;pis.e=null;vib(35);for(let j=0;j<6;j++){const a=j/6*Math.PI*2;flash(ex+Math.cos(a)*R*0.5,ey,ez+Math.sin(a)*R*0.5,R*0.4,0xff6070,0.3);}
+      oWaves(cellsInSphere(ex,ey,ez,R),o,e=>{const w=cellW(e.c,e.l);return Math.hypot(w[0]-ex,w[1]-ey,w[2]-ez);},4,0.4,at=>burst(at.x,at.y,at.z,16,1.8));return;}
+    let x=o.hx-fwd.x*0.3,y=o.hy-fwd.y*0.3,z=o.hz-fwd.z*0.3;
+    if(pis.e&&t-pis.t<2.5&&fwd.x*pis.d[0]+fwd.y*pis.d[1]+fwd.z*pis.d[2]>0.85&&Math.hypot(pis.e[0]-P.x,pis.e[2]-P.z)<30)[x,y,z]=pis.e;else pis.n=0;
+    const r=0.6,len=Math.min(6,Math.max(1,o.v*0.3*CS*CS*CS/(Math.PI*r*r)));
+    oHit(lineCells(x,y,z,fwd.x,fwd.y,fwd.z,len,r),o);pis.e=[x+fwd.x*len,y+fwd.y*len,z+fwd.z*len];pis.d=[fwd.x,fwd.y,fwd.z];pis.t=t;pis.n=Math.min(10,pis.n+1);
+    zap([[x,y,z],pis.e],0xff6070,0.12);burst(pis.e[0],pis.e[1],pis.e[2],5,0.8);
+    if(!MAN()&&pis.n>=4)later(0.3,()=>{if(pis.n>=4)OSP.o_piston(Object.assign({},o,{bloomNow:1}));});},
+  // 岩盤の折りたたみ口: bite off a lump and hold it; the next hit throws it. Harder rock hits harder.
+  o_fold(o){if(!fold){const L=oSphV(o.hx,o.hy,o.hz,o.v*0.6);let gs=0,gn=0;for(const e of L)if(oSolid(e)){gs+=grade[idx(e.c,e.l)];gn++;}
+      const at=oHit(L,o);if(!at)return;fold={n:at.n,g:gn?gs/gn:0,p:oPress};foldShow(true);burst(o.hx,o.hy,o.hz,10,1.2);return;}
+    if(MAN()&&oPress===fold.p)return;   // manual: the throw takes a fresh press
+    const hm=1+2*Math.min(1,fold.g/149),V=Math.min(DCAP,fold.n*2.4*hm),[gx,gy,gz]=oMuzzle(o),dd=Math.hypot(o.hx-gx,o.hy-gy,o.hz-gz);fold=null;foldShow(false);
+    proj(gx,gy,gz,o.hx,o.hy,o.hz,0.15+dd/30,0x8a7a68,0.45,0.5,()=>{flash(o.hx,o.hy,o.hz,1.5+hm*0.5,0xc0c8d0,0.3);vib(30);
+      oWaves(oSphV(o.hx,o.hy,o.hz,V),o,e=>{const w=cellW(e.c,e.l);return Math.hypot(w[0]-o.hx,w[1]-o.hy,w[2]-o.hz);},3,0.25,at=>burst(at.x,at.y,at.z,16,1.8));});},
+  // ロケットランチャー: flies off and scoops a wide bowl out of the slope: deep in the middle, shallow at the rim
+  o_rocket(o){const V=o.v*CS*CS*CS,R=Math.max(1.5,Math.cbrt(V/(0.3*Math.PI))),D=R*0.45,[gx,gy,gz]=oMuzzle(o),dd=Math.hypot(o.hx-gx,o.hy-gy,o.hz-gz),hx=o.hx,hy=o.hy,hz=o.hz;
+    flash(gx,gy,gz,0.5,0xff8030,0.1);
+    proj(gx,gy,gz,hx,hy,hz,0.1+dd/28,0xff8030,0.3,0,()=>{const L=[];
+      colsWithin(hx,hz,R,(c,x,z)=>{const q=((x-hx)**2+(z-hz)**2)/(R*R);if(q>1)return;const h=D*Math.sqrt(1-q);
+        for(let l=Math.max(0,lY(hy-h));l<=Math.min(colH[c]-1,lY(hy+h));l++)if(!air[idx(c,l)])L.push({c,l,k:Math.sqrt(q)});});
+      flash(hx,hy,hz,R*0.8,0xffa040,0.45);flash(hx,hy+1,hz,R*0.5,0xffffff,0.2);vib(45);burst(hx,hy,hz,40,2.6);
+      oWaves(L,o,e=>e.k,3,0.35,at=>burst(at.x,at.y,at.z,20,2.2));});},
+});
+// 自動で掘る OFF: what pressing and letting go of 掘る does with these tools
+function oFire(x){oX=x;try{dig();}finally{oX=null;}}
+const OHOLD={
+  o_click:{noFire:1,down(){ckT0=clock();ckDone=false;},held(){const t=clock()-ckT0;if(!ckDone&&t>=CK_AT){ckDone=true;crossPulse();vib(8);}
+      if(t>CK_AT+0.6){oFire({m:1});ckT0=clock();ckDone=false;}},up(){const t=clock()-ckT0;oFire({m:Math.abs(t-CK_AT)<=CK_WIN?3:1});}},
+  o_onigiri:{up(){if(oniE>=ONI_N)oFire({blast:1});}},
+  o_piston:{up(){if(pis.n>0)oFire({bloom:1});}},
+};
+function oDigInput(){const sa=spAct(),h=O&&MAN()?OHOLD[sa]:null;
+  if(digHeld&&!digPrev){oPress++;if(h&&h.down)h.down();}
+  else if(digHeld&&h&&h.held)h.held();
+  else if(!digHeld&&digPrev&&h&&h.up)h.up();
+  digPrev=digHeld;
+  if(fold&&sa!=="o_fold"){fold=null;foldShow(false);}
+  if(lift&&sa!=="o_lift"&&Math.hypot(P.x-lift.x,P.z-lift.z)>1.2)liftEnd();
+  const g=$("oni");if(g){const on=O&&sa==="o_onigiri";g.hidden=!on;if(on)g.style.setProperty("--p",(oniE/ONI_N*100).toFixed(0)+"%");g.classList.toggle("full",oniE>=ONI_N);}
+  return !!(h&&h.noFire);}
 let streak=0,lastQ=-1,wheelA=0,stopL=[],pet=null,tornado=null;
 function dig(){
   const T=TOOLS[S.tool],SPA=spAct(),v=SPA?spVal():0,d=T.dmg*exM.dmg*digMul,mu=digMul,col=FXC[T.sp]||0xffe0a0;swing=1;
@@ -3057,6 +3197,10 @@ function oMove(dx,dz,dt){
     for(let l=Math.max(0,Math.floor(P.y/CS));l<=NY+HEADC;l++){g=groundAtY(P.x,P.z,l*CS);if(g<1e8)break;}
     if(g>=1e8)g=P.y;if(P.y<g){P.y=g;P.vy=0;}}
   if(climb&&solidAtWorld(P.x,P.y+HEADC*CS+0.05,P.z))climb=false;   // no climbing up through a tunnel roof
+  if(lift){if(Math.hypot(P.x-lift.x,P.z-lift.z)>1.2&&spAct()!=="o_lift")liftEnd();
+    else if(Math.hypot(P.x-lift.x,P.z-lift.z)<=1.2){   // 掘昇リフト: rises at climbing speed into the space it cut, never into rock
+      if(lift.y<lift.tgt&&!solidAtWorld(P.x,lift.y+HEADC*CS+0.1,P.z))lift.y=Math.min(lift.tgt,lift.y+O_CLIMB*dt);else lift.tgt=Math.min(lift.tgt,lift.y);
+      lift.y=Math.max(lift.y,g);g=lift.y;lift.m.position.set(lift.x,lift.y-0.06,lift.z);}}
   if(climb&&moving){P.y+=O_CLIMB*dt;P.vy=0;}                        // pushing into a wall: climb it slowly
   else if(P.y<g){P.y=g;P.vy=0;}
   else if(P.y>g){P.vy=Math.max(-7,(P.vy||0)-14*dt);P.y=Math.max(g,P.y+P.vy*dt);if(P.y===g)P.vy=0;}
@@ -3201,8 +3345,9 @@ function step(dt){
   hardLabel(target);
 
   digT-=dt;
-  if((digHeld||(S.autoDig&&target))&&digT<=0){
-    const hz=toolHz()*(fever>0?(superF?11:1.5):1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
+  const noFire=oDigInput();
+  if(!noFire&&(digHeld||(S.autoDig&&target))&&digT<=0){
+    const hz=toolHz()*(fever>0?(superF?11:1.5):1)*(spAct()==="o_minigun"?mgSpin():1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
   batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0)batchN=0;}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
