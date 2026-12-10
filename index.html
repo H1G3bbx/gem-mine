@@ -1024,8 +1024,8 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Ma
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
 SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`1発で 約<b>${fmt(v)}</b>個から、止めずに削るほど 速さは<b>青天井</b>・範囲は最大<b>2万</b>個まで広がる`};OSZ.o_dark=()=>1;
-ONEW3.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.min(6000,Math.max(4,Math.round(OVOL(20+k,lv)*0.9/n[2]))),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
-ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.min(6000,Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2]))),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
+ONEW3.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(20+k,lv)*0.9/n[2])),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
+ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2])),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff,
   o_yasuri:0xff9040,o_tagane:0x9fe8ff,o_brooch:0xffd060,o_slider:0x80e0d0,o_punch:0xffc860,o_houki:0xffe8a0,o_press:0xffd040,o_vein:0x60f0d0,o_drill:0xc0d0ff,o_hcut:0x60c0ff,o_dark:0xb040ff,
   o_click:0xfff0a0,o_rifle:0xffe070,o_minigun:0xffb040,o_onigiri:0xfff8e0,o_lift:0xffd020,o_piston:0xff6070,o_fold:0xc0c8d0,o_rocket:0xff8030});
@@ -2790,16 +2790,21 @@ const OSP={
 // ---- 外の山 tools 11-20 (ひげ 2026-12-09, picked from 50 ideas). All aim at the reticle, two thumbs only, no camera motion.
 // They work on the real cells around you (the cell window), so tunnels and undercuts let the rock above fall (崩落).
 // In the core (grade 50+) a hit takes less: OTF = how much tougher each core layer is, so tools 11-20 dig it at OEFF cells/s.
-const ONK=Object.fromEntries(ONEW.concat(ONEW3).map(n=>[n[1],1]).concat([["o_dark",1]])),OCAP=6000,DCAP=20000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
+const ONK=Object.fromEntries(ONEW.concat(ONEW3).map(n=>[n[1],1]).concat([["o_dark",1]])),OCAP=150000,OCHUNK=5000,DCAP=20000,ONF={o_brooch:1.3,o_punch:1.6,o_houki:1.5};   // ONF: shapes that run partly through air aim a bit higher
 const OTF=ONEW.map((n,k)=>Math.max(1,OVOL(10+k,5)*0.9*1.5/OEFF(k)));
 // innermost zone (grade 100+, ひげ 2026-12-10 "もっと固くていい"): OTF3 sets tools 21-28 to OEFF3 cells/s there. ONM = how many
 // cells one press really takes on average with each tool's mechanics (×SPECIAL), measured/estimated.
 const ONM={o_click:2,o_rifle:1,o_minigun:1,o_onigiri:1.2,o_lift:1,o_piston:1,o_fold:2.2,o_rocket:1};
-const OTF3=ONEW3.map((n,k)=>Math.max(1,Math.min(6000,OVOL(20+k,5)*0.9/n[2])*n[2]*ONM[n[1]]*1.5/OEFF3(k)));
+const OTF3=ONEW3.map((n,k)=>Math.max(1,OVOL(20+k,5)*0.9/n[2]*n[2]*ONM[n[1]]*1.5/OEFF3(k)));
 function oTough(H){if(!O||!H||H.c<0||H.l<0||H.l>=colH[H.c])return 1;const g=grade[idx(H.c,H.l)];if(g<50)return 1;
   let k=0;if(g>=100){while(k<7&&OTOOLS[20+k].tier+GRACE<g)k++;return OTF3[k];}
   while(k<9&&OTOOLS[10+k].tier+GRACE<g)k++;return OTF[k];}
-function oHit(list,o,p){if(list.length>OCAP)list.length=OCAP;const gain={},at=hitCells(list,o.d,gain,o.mu,false),q=p||at;if(q)oGain(gain,q);
+// ひげ 2026-12-10: no 6000-cell cap per hit any more (upgrades must count). For the phone, a big hit is broken in chunks of
+// OCHUNK cells over the next frames; OCAP (150000, about a third of the loaded rock) only guards against runaway sizes.
+function oHit(list,o,p){if(list.length>OCAP)list.length=OCAP;
+  if(list.length>OCHUNK){for(let i=OCHUNK,j=1;i<list.length;i+=OCHUNK,j++){const part=list.slice(i,i+OCHUNK);later(j*0.03,()=>oHit1(part,o,p));}list=list.slice(0,OCHUNK);}
+  return oHit1(list,o,p);}
+function oHit1(list,o,p){const gain={},at=hitCells(list,o.d,gain,o.mu,false),q=p||at;if(q)oGain(gain,q);
   if(at){if(at.n>20)vib(Math.min(40,at.n/10));progPop();}return at;}
 // hit a list in a few waves (near → far by key), so a long shape opens up instead of vanishing at once
 function oWaves(list,o,key,n,T,fx){const b=[];for(let j=0;j<n;j++)b.push([]);let lo=1e9,hi=-1e9;for(const e of list){e.k=key(e);lo=Math.min(lo,e.k);hi=Math.max(hi,e.k);}
@@ -2925,7 +2930,7 @@ Object.assign(OSP,{
     oHit(oSphV(x,y,z,o.v*3),Object.assign({},o,{d}));
     zap([[gx,gy,gz],[x,y,z]],0xffd070,0.04);burst(x,y,z,2,0.6);if(Math.random()<0.3)flash(x,y,z,0.35,0xffb040,0.06);},
   // 採掘のおにぎり箱: plain small hits fill the box; full, it lets everything out in one big blast
-  o_onigiri(o){if((oX&&oX.blast)||(!MAN()&&oniE>=ONI_N)){if(oniE<ONI_N)return;oniE=0;const V=Math.min(DCAP,o.v*ONI_N*0.85);
+  o_onigiri(o){if((oX&&oX.blast)||(!MAN()&&oniE>=ONI_N)){if(oniE<ONI_N)return;oniE=0;const V=Math.min(OCAP,o.v*ONI_N*0.85);
       flash(o.hx,o.hy,o.hz,2.5,0xfff8e0,0.4);vib(40);
       oWaves(oSphV(o.hx,o.hy,o.hz,V),o,e=>{const w=cellW(e.c,e.l);return Math.hypot(w[0]-o.hx,w[1]-o.hy,w[2]-o.hz);},3,0.3,at=>burst(at.x,at.y,at.z,20,2));return;}
     oHit(oSphV(o.hx,o.hy,o.hz,o.v*0.5),o);if(oniE<ONI_N)oniE++;burst(o.hx,o.hy,o.hz,4,0.8);},
@@ -2939,7 +2944,7 @@ Object.assign(OSP,{
   // 奥咲きピストン: a thin bore goes on into the rock; then a round room opens at its far end. Rooms wider than 8 m bring
   // their roof down (崩落).
   o_piston(o){const t=clock();
-    if((oX&&oX.bloom)||o.bloomNow){if(!pis.n||!pis.e)return;const [ex,ey,ez]=pis.e,V=Math.min(DCAP,o.v*0.9*(pis.n+1)),R=Math.max(0.8,Math.cbrt(V*CS*CS*CS*3/(4*Math.PI)));
+    if((oX&&oX.bloom)||o.bloomNow){if(!pis.n||!pis.e)return;const [ex,ey,ez]=pis.e,V=Math.min(OCAP,o.v*0.9*(pis.n+1)),R=Math.max(0.8,Math.cbrt(V*CS*CS*CS*3/(4*Math.PI)));
       pis.n=0;pis.e=null;vib(35);for(let j=0;j<6;j++){const a=j/6*Math.PI*2;flash(ex+Math.cos(a)*R*0.5,ey,ez+Math.sin(a)*R*0.5,R*0.4,0xff6070,0.3);}
       oWaves(cellsInSphere(ex,ey,ez,R),o,e=>{const w=cellW(e.c,e.l);return Math.hypot(w[0]-ex,w[1]-ey,w[2]-ez);},4,0.4,at=>burst(at.x,at.y,at.z,16,1.8));return;}
     let x=o.hx-fwd.x*0.3,y=o.hy-fwd.y*0.3,z=o.hz-fwd.z*0.3;
@@ -2952,7 +2957,7 @@ Object.assign(OSP,{
   o_fold(o){if(!fold){const L=oSphV(o.hx,o.hy,o.hz,o.v*0.6);let gs=0,gn=0;for(const e of L)if(oSolid(e)){gs+=grade[idx(e.c,e.l)];gn++;}
       const at=oHit(L,o);if(!at)return;fold={n:at.n,g:gn?gs/gn:0,p:oPress};foldShow(true);burst(o.hx,o.hy,o.hz,10,1.2);return;}
     if(MAN()&&oPress===fold.p)return;   // manual: the throw takes a fresh press
-    const hm=1+2*Math.min(1,fold.g/149),V=Math.min(DCAP,fold.n*2.4*hm),[gx,gy,gz]=oMuzzle(o),dd=Math.hypot(o.hx-gx,o.hy-gy,o.hz-gz);fold=null;foldShow(false);
+    const hm=1+2*Math.min(1,fold.g/149),V=Math.min(OCAP,fold.n*2.4*hm),[gx,gy,gz]=oMuzzle(o),dd=Math.hypot(o.hx-gx,o.hy-gy,o.hz-gz);fold=null;foldShow(false);
     proj(gx,gy,gz,o.hx,o.hy,o.hz,0.15+dd/30,0x8a7a68,0.45,0.5,()=>{flash(o.hx,o.hy,o.hz,1.5+hm*0.5,0xc0c8d0,0.3);vib(30);
       oWaves(oSphV(o.hx,o.hy,o.hz,V),o,e=>{const w=cellW(e.c,e.l);return Math.hypot(w[0]-o.hx,w[1]-o.hy,w[2]-o.hz);},3,0.25,at=>burst(at.x,at.y,at.z,16,1.8));});},
   // ロケットランチャー: flies off and scoops a wide bowl out of the slope: deep in the middle, shallow at the rim
