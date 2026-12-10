@@ -826,7 +826,8 @@ const padG=a=>{if(!Array.isArray(a))return GEMS.map(()=>0);while(a.length<GEMS.l
 if(Array.isArray(S.colBk)&&S.colBk.length===GEMS.length&&Array.isArray(S.col)&&S.col.length<GEMS.length){
   const sum=a=>a.slice(0,100).reduce((x,y)=>x+(+y||0),0),bk=S.colBk;
   S.col=sum(S.col)<sum(bk)*0.5?bk.map((n,t)=>n+(+S.col[t]||0)):padG(S.col).map((n,t)=>t>=100?bk[t]:n);}
-S.bag=padG(S.bag);S.col=padG(S.col);if(Array.isArray(S.found))S.found=padG(S.found);
+S.bag=padG(S.bag);S.col=padG(S.col);S.bagCt=padG(S.bagCt).map(c=>isFinite(+c)&&+c>0?+c:0);   // biggest dug stone per kind in the bag
+if(Array.isArray(S.found))S.found=padG(S.found);
 // ---- カラット (ひげ 2026-12-10): every gem through the machine (sold or polished) rolls a size; the biggest per type is kept
 // in S.ct for the showcase. Real-ish small sizes, uncapped heavy tail. A batch of n is one draw of "the max of n".
 const CT_BASE=t=>3*Math.pow(0.775,t<100?Math.floor(t/10):Math.floor((t-100)/10));   // ★1 ~3ct … ★10 ~0.3ct
@@ -839,6 +840,13 @@ function ctDraw(t,n){
   const u=Math.min(1-1e-16,Math.max(1e-300,Math.random())),sv=Math.min(1-1e-16,Math.max(1e-300,-Math.expm1(Math.log(u)/Math.max(1,n))));   // survival of the max of n
   return CT_BASE(t)*Math.exp(CT_SIG*zUp(sv));}
 const ctJackpot=t=>CT_BASE(t)*30/Math.max(1e-12,Math.random());
+// でた！ (ひげ 2026-12-10): each dig drop, per gem kind, may hold one stone bigger than the base size — 1/300: 2×·u^-½
+// (1/10 of them past 6×), plus the 1/50000 jackpot. It falls as its own big glowing stone; its size becomes the gem's carat.
+const CT_BIG=1/300;
+function ctDigBig(t){const r=Math.random();if(r<CT_JP)return ctJackpot(t);if(r<CT_BIG)return CT_BASE(t)*2/Math.sqrt(Math.max(1e-12,Math.random()));return 0;}
+const ctVis=s=>s.ct>0?Math.min(8,1+0.7*Math.log2(Math.max(1,s.ct/CT_BASE(s.t)))):1;
+function bigDrop(t,c,x,y,z,vx,vy,vz,np){const st=spawnStone(t,1,x,y,z,vx,vy,vz,np);if(st&&c>(st.ct||0))st.ct=c;
+  burst(x,y+0.4,z,c>=10*CT_BASE(t)?60:24,c>=10*CT_BASE(t)?2.6:1.6);try{navigator.vibrate&&navigator.vibrate(c>=10*CT_BASE(t)?[40,40,120]:50);}catch(_){}}
 const ctMm=c=>6.5*Math.cbrt(c);   // diameter in mm (a 1ct round diamond is ~6.5mm)
 // Old saves: one roll per type from what is already collected. A copy outside the save (max-merged) survives an old tab saving over it.
 {const fresh=!Array.isArray(S.ct)||S.ctV!==2;S.ct=padG(S.ct).map(c=>isFinite(+c)&&+c>0?+c:0);   // ctV 2: v1 records rolled again
@@ -1071,7 +1079,7 @@ const sidePick=()=>JSON.parse(JSON.stringify(SIDE_KEYS.reduce((o,k)=>(o[k]=S[k],
 function outReset(){
   try{localStorage.setItem("gem-mine-before-out",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
   S.caveSt=sidePick();   // the cave's strength, given back when you go inside again
-  Object.assign(S,{toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
+  Object.assign(S,{toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
   S.out=S.out||{};S.out.ng=1;S.out.v2=1;S.out.v3=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
 }
 if(O&&!(S.out&&S.out.ng))outReset();   // saves that were already outside before this rule
@@ -1080,7 +1088,7 @@ if(O&&!(S.out&&S.out.ng))outReset();   // saves that were already outside before
 if(S.out&&!S.out.v2){
   try{localStorage.setItem("gem-mine-before-out-redo",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
   const shoe=O&&S.caveSt&&S.caveSt.shoeLv!=null?S.caveSt.shoeLv:S.shoeLv;
-  const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
+  const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
   if(O)Object.assign(S,fresh);else S.outSt=fresh;
   S.out={ng:1,ot:1,v2:1,v3:1,intro:S.out.intro,d:""};
   S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
@@ -1090,7 +1098,7 @@ if(S.out&&!S.out.v2){
 if(S.out&&S.out.ng&&!S.out.v3){
   try{localStorage.setItem("gem-mine-before-out-redo3",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
   const shoe=O&&S.caveSt&&S.caveSt.shoeLv!=null?S.caveSt.shoeLv:S.shoeLv;
-  const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
+  const fresh={toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),bagT:4,bagLv:0,shoeLv:Math.min(10,shoe|0),feverG:0,spOff:[]};
   if(O)Object.assign(S,fresh);else S.outSt=fresh;
   S.out={ng:1,ot:1,v2:1,v3:1,intro:S.out.intro,d:""};
   S.resetAt=S.savedAt=Date.now();
@@ -1656,7 +1664,7 @@ function chuteUpd(dt){if(!chute)return;
 function chuteSweep(){const R=nextR()+0.5;   // stones on the new mountain's spot are taken in now
   for(const st of stones){if(!st.alive||Math.hypot(st.x-MT.x,st.z-MT.z)>R)continue;
     if(S.col[st.t]===0){collect(st.t,1);if(--st.n<=0){st.alive=false;continue;}}
-    if(S.pmark&&S.pmark[st.t]){collect(st.t,st.n);st.alive=false;continue;}
+    if(S.pmark&&S.pmark[st.t]){collect(st.t,st.n,st.ct);st.alive=false;continue;}
     sell(st);}}
 function refill(){
   GEN++;const rnd=seeded(GEN);
@@ -1837,7 +1845,7 @@ const DEPOSIT_R=3.2;
 {const r=new THREE.Mesh(new THREE.RingGeometry(DEPOSIT_R-0.12,DEPOSIT_R,48),new THREE.MeshBasicMaterial({color:0x46e0c8,transparent:true,opacity:.45}));
  r.rotation.x=-Math.PI/2;r.position.set(M.x,0.02,M.z);scene.add(r);}
 // ---------- stones: each physical stone is a chunk holding n stones ----------
-const R=0.2, MAX=500;
+const R=0.1, MAX=500;   // ひげ 2026-12-10: stones were too big → half (was 0.2)
 const stoneGeo=new THREE.PlaneGeometry(R*2.6,R*2.6);
 // stand-in art: the quartz cluster recoloured (crystal pixels only) until the painted image exists
 const baseRough=new Image();baseRough.src="assets/gem_quartz_rough.png?v="+AV;
@@ -1870,7 +1878,7 @@ const fxColor=(t,time)=>{const g=GEMS[t];
 const stones=[];for(let i=0;i<MAX;i++)stones.push({alive:false});
 const gemColors=GEMS.map(g=>new THREE.Color(g.color));
 const chunkScale=n=>Math.min(3,1+0.35*Math.log10(Math.max(1,n)));
-function mergeInto(a,b){b.n+=a.n;a.alive=false;}
+function mergeInto(a,b){b.n+=a.n;if(a.ct>(b.ct||0))b.ct=a.ct;a.alive=false;}
 function freeSlot(){ // merge the two closest same-gem resting piles
   let bi=null,bj=null,bd=1e9;
   for(let i=0;i<MAX;i++){const a=stones[i];if(!a.alive||!a.sleep)continue;for(let j=i+1;j<MAX;j++){const b=stones[j];if(!b.alive||!b.sleep||b.t!==a.t)continue;const d=(a.x-b.x)**2+(a.z-b.z)**2;if(d<bd){bd=d;bi=a;bj=b;}}}
@@ -1885,7 +1893,7 @@ function spawnStone(t,n,x,y,z,vx,vy,vz,noPick){
     s=freeSlot();
     if(!s){if(best){best.n+=n;return best;}S.bag[t]+=n;return null;}
   }
-  Object.assign(s,{alive:true,t,n,x,y,z,vx,vy,vz,rx:Math.random()*6,ry:Math.random()*6,sleep:false,noPick:noPick||0});
+  Object.assign(s,{alive:true,ct:0,t,n,x,y,z,vx,vy,vz,rx:Math.random()*6,ry:Math.random()*6,sleep:false,noPick:noPick||0});
   return s;
 }
 
@@ -2274,7 +2282,7 @@ $("ngBtn").addEventListener("click",async e=>{
     catch(_){e.target.textContent="今はつながらん。あとでもう一回";setTimeout(()=>{e.target.textContent="強くてニューゲーム（2回押す）";},3000);return;}}
   const keep={sens:S.sens,hfov:S.hfov,panini:S.panini,autoDig:S.autoDig,ougi:S.ougi||0,three:!!S.three,mpol:!!S.mpol,found:S.found.slice(),
     ngBak:(S.ngBak||[]).concat(bak?[bak]:[]).slice(-3),loop:S.loop+1};
-  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,goal2:false,outside:false,out:null},keep);
+  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,goal2:false,outside:false,out:null},keep);
   S.resetAt=S.savedAt=Date.now();   // a deliberate restart: the cloud copy of the old run must not win over it
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());});
@@ -2335,7 +2343,7 @@ digBtn.hidden=!!S.autoDig;
 let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
-  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
+  Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
   S.ct=GEMS.map(()=>0);try{localStorage.removeItem("gem-mine-ct2");}catch(_){}
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
@@ -2391,7 +2399,8 @@ function spawnGain(gain,at){
   // the rock above the dug cell has already dropped into its place: start the stones outside the rock, toward you
   let sx=at.x+dx/l*0.5,sz=at.z+dz/l*0.5;const sy=Math.max(0.5,at.y);
   for(let k=0;k<16&&solidAtWorld(sx,sy,sz);k++){sx+=dx/l*0.25;sz+=dz/l*0.25;}
-  for(const t in gain){spawnStone(+t,gain[t],sx,sy,sz,dx/l*2+(Math.random()-.5),2.5+Math.random(),dz/l*2+(Math.random()-.5),0.12);}
+  for(const t in gain){let n=gain[t];const c=n>0?ctDigBig(+t):0;if(c){bigDrop(+t,c,sx,sy,sz,dx/l*1.6,3.2,dz/l*1.6,0.12);n--;}
+    spawnStone(+t,n,sx,sy,sz,dx/l*2+(Math.random()-.5),2.5+Math.random(),dz/l*2+(Math.random()-.5),0.12);}
 }
 // damage a set of cells; removes broken ones top-down per column so indices stay valid
 function hitCells(list,dmg,gain,mult,force){
@@ -2623,7 +2632,9 @@ function oSinkNow(g,d,mu,opt,all){
 // They pop out where the rock broke (a few piles per gem, spread a little) instead of being thrown at your face.
 function oGain(gain,p){
   feedRate(gain);
-  for(const k in gain){const t=+k,n=gain[k];if(n<=0)continue;const m=Math.min(3,n);
+  for(const k in gain){const t=+k;let n=gain[k];if(n<=0)continue;
+    {const c=ctDigBig(t);if(c){const a=Math.random()*Math.PI*2;bigDrop(t,c,p.x+Math.cos(a),Math.max(0.5,p.y)+0.3,p.z+Math.sin(a),Math.cos(a)*1.5,4,Math.sin(a)*1.5,0.25);if(--n<=0)continue;}}
+    const m=Math.min(3,n);
     for(let j=0;j<m;j++){const a=Math.random()*Math.PI*2,r=Math.random()*1.2;
       spawnStone(t,Math.floor(n/m)+(j<n%m?1:0),p.x+Math.cos(a)*r,Math.max(0.5,p.y)+0.3,p.z+Math.sin(a)*r,Math.cos(a)*1.5,3+Math.random()*2,Math.sin(a)*1.5,0.25);}}}
 // ひげ: efficiency is the dopamine → the 削った bar jumps a little every time a big hit lands
@@ -3113,7 +3124,7 @@ function gemVal(t){if(!O||t<80)return GEMS[t].value;const ref=GEMS[Math.max(1,(S
   if(t<90)return Math.min(GEMS[t].value,ref*20);if(t<100)return ref*100;if(t<170)return ref*30*Math.pow(1.041,t-100);
   return t===199?ref*1e6:ref*1000*Math.pow(1.22,t-170);}
 function sell(s){
-  ctRoll(s.t,s.n);
+  ctRoll(s.t,s.n,s.ct);
   batchN+=s.n;batchT=0;
   const frac=Math.min(1,batchN/batchRef());batchBonus=1+0.5*frac*frac;
   if(frac>=1)endBatch();
@@ -3244,7 +3255,7 @@ $("pols").addEventListener("click",e=>{
   const k=e.target.closest("[data-pk]");if(k){const g=polGroup(k.dataset.pk),on=!g.every(t=>S.pmark&&S.pmark[t]);S.pmark=S.pmark||[];g.forEach(t=>{S.pmark[t]=on;});save();renderPol();return;}
   const b=e.target.closest("[data-pol]");if(!b)return;const t=+b.dataset.pol;
   if(bagDef().direct){S.pmark=S.pmark||[];S.pmark[t]=!S.pmark[t];}
-  else if(S.bag[t]>0){const n=S.bag[t];S.bag[t]=0;collect(t,n);}
+  else if(S.bag[t]>0){const n=S.bag[t];S.bag[t]=0;collect(t,n,S.bagCt[t]);S.bagCt[t]=0;}
   save();renderPol();hud();});
 polBtn.addEventListener("click",()=>{drOpen(false);renderPol();openModal("pol");});
 // first time a gem type is found: it pops up with its look, rarity and what it boosts. Short for most; long only for the rarest.
@@ -3287,16 +3298,16 @@ function nextReveal(){
   const close=()=>{if(el._t){clearTimeout(el._t);el._t=0;}if(el._m){clearTimeout(el._m);el._m=0;}el.onclick=null;if(revealQ.length){nextReveal();return;}el.classList.add("out");setTimeout(()=>{el.classList.remove("out");nextReveal();},400);};
   if(!big&&!stay)el._t=setTimeout(close,dur);el.onclick=null;cb.onclick=e=>{e.stopPropagation();cb.hidden=true;img.classList.remove("charge");close();};
 }
-function collect(t,n){
+function collect(t,n,ext){
   if(t>=100&&!oOwn[t-100]){oOwn[t-100]=1;oCn=0;if(O){for(let q=0;q<N;q++)if(ctype[q]===t)hpMax[q]=hp[q]=cellHp(t,grade[q]);oPend=oPend.filter(o=>o.t!==t);}}
-  ctRoll(t,n||1);
+  ctRoll(t,n||1,ext);
   const first=S.col[t]===0;if(first&&!S.found[t])reveal(t);if(!S.found[t])S.found[t]=S.loop;S.col[t]+=n||1;computeColMul();updateShelf();flashT=0.4;
   burst(FM.x,1.6,FM.z,first?40:10,first?2.2:1);
   if(first){try{navigator.vibrate&&navigator.vibrate([30,30,60]);}catch(_){} colNew=true;}
 }
 let colNew=false;
-function ctRoll(t,n){
-  if(!(n>0)||!S.ct)return;const c=Math.random()<CT_JP?ctJackpot(t):ctDraw(t,n);if(!(c>S.ct[t]))return;
+function ctRoll(t,n,ext){
+  if(!(n>0)||!S.ct)return;const c=Math.max(ctDraw(t,n),+ext||0);if(!(c>S.ct[t]))return;
   S.ct[t]=c;updatePed();if(c>=10*CT_BASE(t))ctPop(t,c);}
 // a record 10× past the real-ish size: a small 👑 chip under the 宝石 button for a moment (no banner)
 let ctPopT=0;
@@ -3372,7 +3383,7 @@ function step(dt){
     types.forEach(t=>{
       const n=dumpAll?avail(t):Math.min(hand?per:Math.max(1,Math.ceil(capacity()/10/gemW(t))),avail(t));
       S.bag[t]-=n;
-      spawnStone(t,n,sx,y0,sz,(tx-sx)/ft,vy,(tz-sz)/ft,9);
+      const st=spawnStone(t,n,sx,y0,sz,(tx-sx)/ft,vy,(tz-sz)/ft,9);if(st&&S.bagCt[t]>0){st.ct=Math.max(st.ct||0,S.bagCt[t]);S.bagCt[t]=0;}
     });
     throwT=dumpAll?0.4:hand?0.05:0.08;if(md>=DEPOSIT_R&&types.length)swing=Math.max(swing,.6);
   }
@@ -3383,9 +3394,9 @@ function step(dt){
   for(const s of stones){
     if(!s.alive)continue;
     if(s.noPick>0)s.noPick-=dt;
-    if(O&&s.alive&&solidAtWorld(s.x,s.y,s.z)){let y=Math.floor(s.y/CS)*CS+CS*0.5;for(let n=0;n<80&&solidAtWorld(s.x,y,s.z);n++)y+=CS;s.y=Math.min(y,gHt(s.x,s.z)+0.2);s.sleep=false;}
+    if(O&&s.alive&&solidAtWorld(s.x,s.y,s.z)){let y=Math.floor(s.y/CS)*CS+CS*0.5;for(let n=0;n<80&&solidAtWorld(s.x,y,s.z);n++)y+=CS;s.y=Math.min(y,gHt(s.x,s.z)+R);s.sleep=false;}
     else if(s.alive&&s.y<H-1&&solidAtWorld(s.x,s.y,s.z)){const d=Math.hypot(s.x,s.z)||1;for(let k=0;k<60&&solidAtWorld(s.x,s.y,s.z);k++){s.x+=s.x/d*0.25;s.z+=s.z/d*0.25;}s.sleep=false;}
-    const r=R*chunkScale(s.n);
+    const r=R*chunkScale(s.n)*ctVis(s);
     if(!s.sleep){
       s.vy-=20*dt;
       const ox=s.x,oy=s.y,oz=s.z;
@@ -3403,9 +3414,9 @@ function step(dt){
     }else if(!solidAtWorld(s.x,s.y-r-.02,s.z)&&s.y>r+.001){s.sleep=false;}
     if(s.noPick<=0){
       const B=bagDef(),space=cap-bagTotal(),hand=handIn();
-      if(B.all){s.allT=(s.allT||0)+dt;if(s.allT>0.35){s.allT=0;if(S.col[s.t]===0||(S.pmark&&S.pmark[s.t])){collect(s.t,s.n);s.alive=false;continue;}
+      if(B.all){s.allT=(s.allT||0)+dt;if(s.allT>0.35){s.allT=0;if(S.col[s.t]===0||(S.pmark&&S.pmark[s.t])){collect(s.t,s.n,s.ct);s.alive=false;continue;}
         if(!hand){sell(s);continue;}
-        const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take>0){S.bag[s.t]+=take;s.n-=take;if(s.n<=0){s.alive=false;continue;}}}}
+        const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take>0){S.bag[s.t]+=take;if(s.ct){S.bagCt[s.t]=Math.max(S.bagCt[s.t]||0,s.ct);s.ct=0;}s.n-=take;if(s.n<=0){s.alive=false;continue;}}}}
       if(space>0){const dx=s.x-P.x,dz=s.z-P.z,dy=s.y-P.y-1,d=Math.hypot(dx,dz);
         const pr=pickRadius();
         if(B.suck&&d<pr&&d>(O?2:1.2)){ // vacuum pull
@@ -3414,8 +3425,8 @@ function step(dt){
         }
         if(d<(B.suck?(O?2.1:1.3):pr)&&Math.abs(dy)<1.6){
           if(S.col[s.t]===0){collect(s.t,1);if(--s.n<=0){s.alive=false;continue;}} // a new kind of gem goes straight to the collection
-          if(B.direct){if(S.pmark&&S.pmark[s.t]){collect(s.t,s.n);s.alive=false;continue;}if(!hand){sell(s);continue;}}
-          const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take<=0)continue;S.bag[s.t]+=take;s.n-=take;if(s.n<=0)s.alive=false;}}
+          if(B.direct){if(S.pmark&&S.pmark[s.t]){collect(s.t,s.n,s.ct);s.alive=false;continue;}if(!hand){sell(s);continue;}}
+          const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take<=0)continue;S.bag[s.t]+=take;if(s.ct){S.bagCt[s.t]=Math.max(S.bagCt[s.t]||0,s.ct);s.ct=0;}s.n-=take;if(s.n<=0)s.alive=false;}}
     }
   }
   for(const s of stones)if(s.alive&&GEMS[s.t].fx>=2&&Math.random()<dt*3){const p=sp.find(p=>p.life<=0);if(p)Object.assign(p,{life:.7,x:s.x+(Math.random()-.5)*.4,y:s.y+.1,z:s.z+(Math.random()-.5)*.4,vx:(Math.random()-.5)*.6,vy:1.5+Math.random(),vz:(Math.random()-.5)*.6});}
@@ -3437,10 +3448,10 @@ function draw(){
   const cnt=GEMS.map(()=>0),time=performance.now()/1000;let h=0;
   o.quaternion.copy(camera.quaternion);
   for(const s of stones){if(!s.alive)continue;
-    const fx=GEMS[s.t].fx,sc=chunkScale(s.n);
+    const fx=s.ct>0?Math.max(2,GEMS[s.t].fx):GEMS[s.t].fx,sc=chunkScale(s.n)*ctVis(s);
     o.position.set(s.x,s.y,s.z);o.scale.setScalar(sc*(fx>=2?1.25+0.1*Math.sin(time*5+s.rx*3):1));o.updateMatrix();
     sm(s.t).setMatrixAt(cnt[s.t]++,o.matrix);
-    if(fx&&h<HALO_MAX){o.scale.setScalar(sc*(fx>=2?1.1+0.25*Math.sin(time*4+s.ry*3):0.75));o.position.set(s.x,s.y,s.z);o.translateZ(-.05);o.updateMatrix();
+    if(fx&&h<HALO_MAX){o.scale.setScalar(sc*R/0.2*(fx>=2?1.1+0.25*Math.sin(time*4+s.ry*3):0.75));o.position.set(s.x,s.y,s.z);o.translateZ(-.05);o.updateMatrix();
       haloMesh.setMatrixAt(h,o.matrix);haloMesh.setColorAt(h,fxColor(s.t,time+s.rx));h++;}}
   for(const c of lists.vein){if(h>=HALO_MAX)break;const t=ctype[c];if(GEMS[t].fx<2)continue;
     cellPos(c,o.position);const dx=o.position.x-P.x,dz=o.position.z-P.z;if(dx*dx+dz*dz>400)continue;
