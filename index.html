@@ -166,6 +166,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 .ougi .next i{position:absolute;left:0;bottom:0;height:2px;width:var(--p);background:var(--gold)}
 .ougiv{font-size:12px;color:var(--muted);margin:0 0 8px}.ougiv b{color:#fff}
 .ougic{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin:0 0 8px}.ougic span{padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}.ougic .ok{color:#9ff3ff;border-color:rgba(159,243,255,.45)}#goalTx{font-size:11px;margin-top:3px;opacity:.85}
+#colTabs{display:flex;gap:6px;margin:0 0 8px}#colTabs button{flex:1;background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:7px 0;font-size:13px}#colTabs button.on{background:rgba(255,213,138,.2);border-color:#ffd58a;color:#ffe9c0;font-weight:bold}
+#cases[hidden]{display:none}
+#cases{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+#cases .case{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,213,138,.25);border-radius:12px;padding:6px 10px}
+#cases .case.top{border-color:#ffd58a;background:linear-gradient(180deg,rgba(255,213,138,.16),rgba(255,255,255,.03))}
+#cases .stage{flex:0 0 132px;height:76px;display:flex;align-items:flex-end;justify-content:center;gap:6px;border-bottom:2px solid rgba(255,213,138,.45)}
+#cases .case.top .stage{flex-basis:168px;height:112px}
+#cases .stage img{object-fit:contain;display:block}#cases .stage span{line-height:1;display:block}
+#cases .tx{min-width:0;flex:1}#cases .tx b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cases .tx em{display:block;font-style:normal;font-size:18px;font-weight:bold;color:#ffe9c0}#cases .case.top .tx em{font-size:24px}
+#cases .tx small{opacity:.7;font-size:11px}#cases .rk{font-size:12px;opacity:.6;width:22px;text-align:center}
 #cols h4{grid-column:1/-1;margin:8px 0 0;font-size:12px;color:var(--gold);letter-spacing:2px}
 #cols .colall{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
 #cols .colall button{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 12px;font-size:12px}
@@ -246,6 +257,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 #cols .gem.no img{filter:brightness(0) opacity(.55)}
 .colnote{font-size:12px;opacity:.8;margin:0 0 8px}
 #colBtn.ready{box-shadow:0 0 0 2px #9ff3ff}
+#ctPop{position:fixed;z-index:90;display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(40,26,8,.82);border:1px solid #ffd58a;color:#ffe9c0;font:bold 13px sans-serif;opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .2s;pointer-events:none}#ctPop.on{opacity:1;transform:none}#ctPop img{width:20px;height:20px;object-fit:contain}
 /* landscape (横画面): short screen -> taller sheets, wider grids, smaller HUD, buttons stacked on the right */
 @media (orientation:landscape) and (max-height:600px){
   #handImg{height:calc(60vh*var(--hk,1));right:-2vw;bottom:-8vh}
@@ -346,9 +358,13 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div id="col" class="modal" hidden>
     <div class="sheet" role="dialog" aria-label="宝石コレクション">
       <h2>宝石コレクション <button class="close" type="button">閉じる</button></h2>
+      <div id="colTabs"><button type="button" data-ctab="0" class="on">図鑑</button><button type="button" data-ctab="1">👑 ショーケース</button></div>
+      <div id="colPane">
       <p class="colnote"><span id="colHead"></span>　飾った宝石は恩恵をくれる。レアな宝石ほど強い</p>
       <p class="colnote" id="colSum"></p>
       <div id="cols"></div>
+      </div>
+      <div id="cases" hidden></div>
     </div>
   </div>
   <div id="settings" class="modal" hidden>
@@ -805,6 +821,20 @@ if(Array.isArray(S.colBk)&&S.colBk.length===GEMS.length&&Array.isArray(S.col)&&S
   const sum=a=>a.slice(0,100).reduce((x,y)=>x+(+y||0),0),bk=S.colBk;
   S.col=sum(S.col)<sum(bk)*0.5?bk.map((n,t)=>n+(+S.col[t]||0)):padG(S.col).map((n,t)=>t>=100?bk[t]:n);}
 S.bag=padG(S.bag);S.col=padG(S.col);if(Array.isArray(S.found))S.found=padG(S.found);
+// ---- カラット (ひげ 2026-12-10): every gem through the machine (sold or polished) rolls a size; the biggest per type is kept
+// in S.ct for the showcase. Real-ish small sizes, uncapped heavy tail. A batch of n is one draw of "the max of n".
+const CT_BASE=t=>3*Math.pow(0.775,t<100?Math.floor(t/10):Math.floor((t-100)/10));   // ★1 ~3ct … ★10 ~0.3ct
+const CT_TAIL=0.04,CT_A=1.2;   // P(size > k×base) = 0.04·(2/k)^1.2 for k≥2 (10× ~1/170, 100× ~1/2700, 1000× ~1/44000)
+function ctDraw(t,n){
+  const u=Math.min(1-1e-16,Math.max(1e-300,Math.random())),sv=Math.max(1e-300,-Math.expm1(Math.log(u)/Math.max(1,n)));   // survival of the max
+  let k;if(sv<CT_TAIL)k=2*Math.pow(sv/CT_TAIL,-1/CT_A);
+  else{const p=(1-sv)/(1-CT_TAIL),q=0.5-Math.sin(Math.asin(1-2*p)/3);k=Math.pow(2,2*q-1);}   // body: 0.5×–2×, bunched near 1×
+  return CT_BASE(t)*k;}
+const ctMm=c=>6.5*Math.cbrt(c);   // diameter in mm (a 1ct round diamond is ~6.5mm)
+// Old saves: one roll per type from what is already collected. A copy outside the save (max-merged) survives an old tab saving over it.
+{const fresh=!Array.isArray(S.ct);S.ct=padG(S.ct).map(c=>isFinite(+c)&&+c>0?+c:0);
+  if(fresh)for(let t=0;t<GEMS.length;t++){const n=Math.max(+S.col[t]||0,S.found&&S.found[t]?1:0);if(n>0)S.ct[t]=ctDraw(t,n);}
+  try{const b=JSON.parse(localStorage.getItem("gem-mine-ct")||"null");if(Array.isArray(b))b.forEach((c,t)=>{if(t<GEMS.length&&isFinite(+c)&&+c>S.ct[t])S.ct[t]=+c;});}catch(_){}}
 const MYTH=t=>t>=90&&t<100,OUTG=t=>t>=100,OTOP=t=>t>=170;
 // ひげ: the outside gems are not shown at all until you have been outside
 const outOpen=()=>!!S.outside||!!(S.out&&S.out.ng),gemSeen=t=>t<100||outOpen();   // cave mythic / outside-only / outside top 30
@@ -1405,6 +1435,7 @@ for(let c=0;c<NC;c++)for(let l=0;l<colH[c];l++)if(!air[idx(c,l)])cellsNow++;
 if(O)TOTAL=1;else{TOTAL=S.mtnSize||cellsNow;S.mtnSize=TOTAL;}
 function copyCell(a,b){air[b]=air[a];stab[b]=stab[a];ctype[b]=ctype[a];hp[b]=hp[a];hpMax[b]=hpMax[a];grade[b]=grade[a];orig[b]=orig[a];dropY[b]=dropY[a];cgen[b]=cgen[a];}
 function save(){
+  try{localStorage.setItem("gem-mine-ct",JSON.stringify(S.ct));}catch(_){}
   S.colBk=S.col.slice();
   try{S.gen=GEN;if(O){if(outDug!==outPacked||oHolesDirty){S.out.d=packOut();outPacked=outDug;S.out.h=packHoles();oHolesDirty=false;}}else S.mtn=packMountain();S.savedAt=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}
   cloudDirty=true;
@@ -1704,6 +1735,43 @@ function updateShelf(){
     else{x.fillStyle="rgba(0,0,0,.35)";x.beginPath();x.arc(cx,cy+30,26,0,Math.PI*2);x.fill();}});
   shelfTex.needsUpdate=true;
 }
+// ---- ショーケース台座 (ひげ 2026-12-10): the biggest gem ever found, at its real size (6.5mm·ct^⅓), in a glass case that
+// grows with it. Below 50cm it is shown at 50cm so it can be seen; above 6m it stops growing (the hall is 28m high).
+const PD={x:-10,z:21.5,top:0.95};
+const ped={t:-1,c:0};
+if(!O){
+  const G=new THREE.Group();G.position.set(PD.x,0,PD.z);G.rotation.y=Math.atan2(P0x()-PD.x,P0z()-PD.z);scene.add(G);ped.G=G;
+  const brass=stdMat({color:0xffd58a,emissive:0x2a1a04,metalness:.4,roughness:.35}),dark=stdMat({color:0x2a1c26,roughness:.5,metalness:.2});
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);G.add(m);return m;};
+  add(new THREE.CylinderGeometry(.85,1.0,.18,24),brass,0,.09,0);
+  add(new THREE.CylinderGeometry(.6,.7,PD.top-.3,20),dark,0,.18+(PD.top-.3)/2,0);
+  add(new THREE.CylinderGeometry(.82,.72,.12,24),brass,0,PD.top-.06,0);
+  ped.glass=add(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0xcff6ff,transparent:true,opacity:.16,roughness:.05,metalness:.1,depthWrite:false}),0,0,0);
+  ped.edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0xffe0a0,transparent:true,opacity:.7}));G.add(ped.edge);
+  ped.gem=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.05}));G.add(ped.gem);
+  ped.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex(),color:0xffffff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));G.add(ped.halo);
+  ped.cv=document.createElement("canvas");ped.cv.width=512;ped.cv.height=128;ped.lt=new THREE.CanvasTexture(ped.cv);ped.lt.colorSpace=THREE.SRGBColorSpace;
+  ped.label=add(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:ped.lt,transparent:true}),0,PD.top-.32,.72);
+  ped.label.rotation.x=-0.15;
+}
+function P0x(){return 0;}function P0z(){return 27.5;}
+function haloTex(){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d"),r=g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,"rgba(255,255,255,.8)");r.addColorStop(.4,"rgba(255,255,255,.2)");r.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
+const fmtCt=c=>c<10?c.toFixed(2):c<1e4?c.toFixed(c<1000?1:0):fmt(c);
+const fmtLen=mm=>mm<10?mm.toFixed(1)+"mm":mm<1000?(mm/10).toFixed(mm<100?1:0)+"cm":mm<1e6?(mm/1000).toFixed(mm<1e4?2:mm<1e5?1:0)+"m":fmt(Math.round(mm/1e6))+"km";
+const ctTop=()=>{let b=-1;for(let t=0;t<GEMS.length;t++)if(S.ct[t]>0&&(b<0||S.ct[t]>S.ct[b]))b=t;return b;};
+function updatePed(){
+  if(!ped.G)return;const t=ctTop();ped.G.visible=t>=0;if(t<0)return;const c=S.ct[t];if(t===ped.t&&c===ped.c)return;
+  if(t!==ped.t){ped.gem.material.map=tex("gem_"+GEMS[t].key+"_cut.png");ped.gem.material.needsUpdate=true;ped.halo.material.color.set(GEMS[t].color);}
+  ped.t=t;ped.c=c;
+  const D=Math.min(6,Math.max(.5,ctMm(c)/1000)),B=Math.max(1.1,D*1.25),y=PD.top+D/2+.04;
+  ped.gem.scale.set(D,D,1);ped.gem.position.set(0,y,0);ped.halo.scale.set(D*2,D*2,1);ped.halo.position.set(0,y,-.01);
+  ped.glass.scale.set(B,D+.15,B);ped.glass.position.set(0,PD.top+(D+.15)/2,0);ped.edge.scale.copy(ped.glass.scale);ped.edge.position.copy(ped.glass.position);
+  const x=ped.cv.getContext("2d");x.clearRect(0,0,512,128);x.fillStyle="rgba(30,18,10,.85)";x.fillRect(0,0,512,128);x.strokeStyle="#ffd58a";x.lineWidth=6;x.strokeRect(3,3,506,122);
+  x.fillStyle="#ffe9c0";x.textAlign="center";x.font="bold 40px sans-serif";x.fillText(GEMS[t].name,256,52);
+  x.font="bold 36px sans-serif";x.fillStyle="#fff";x.fillText(fmtCt(c)+"ct　"+fmtLen(ctMm(c)),256,104);ped.lt.needsUpdate=true;
+}
+updatePed();
 updateShelf();
 {const r=new THREE.Mesh(new THREE.RingGeometry(FM.r-0.1,FM.r,40),new THREE.MeshBasicMaterial({color:0xbff7ff,transparent:true,opacity:.35}));r.rotation.x=-Math.PI/2;r.position.set(FM.x,0.02,FM.z);scene.add(r);}
 const DEPOSIT_R=3.2;
@@ -2171,7 +2239,23 @@ $("cols").addEventListener("click",e=>{if(e.target.closest("[data-sort]")){flipS
   else if(v==="open"||v==="shut")new Set(GEMS.map((_,t)=>GRP(t))).forEach(r=>{sh[r]=v==="shut"?1:0;});
   else{const r=+v,ts=GEMS.map((_,t)=>t).filter(t=>GRP(t)===r),now=r in sh?!!sh[r]:ts.every(t=>S.col[t]>0);sh[r]=now?0:1;}
   renderCol();save();});
-colBtn.addEventListener("click",()=>{colNew=false;renderCol();openModal("col");});
+// ---- ショーケース tab: biggest record first. Every gem is drawn at a readable size; next to it the thing closest to its
+// real size (1円玉 → 手 → 人 → 家 → タワー → 山 → …) is drawn to the same scale, so the size reads without any text.
+const CT_REF=[["🪙",20],["✋",180],["🧍",1700],["🏠",8000],["🗼",333000],["🗻",3776000],["🌏",1.27e10],["☀️",1.39e12]];
+let colTab=0;
+function renderCases(){
+  const ts=GEMS.map((_,t)=>t).filter(t=>S.ct[t]>0&&gemSeen(t)).sort((a,b)=>S.ct[b]-S.ct[a]);
+  if(!ts.length){$("cases").innerHTML=`<div class="case"><div class="stage"><span style="font-size:40px;opacity:.4">💎</span></div></div>`;return;}
+  $("cases").innerHTML=ts.map((t,i)=>{const c=S.ct[t],mm=ctMm(c),top=i===0,H=top?104:68;
+    let ref=CT_REF[0];for(const r of CT_REF)if(Math.abs(Math.log(r[1]/mm))<Math.abs(Math.log(ref[1]/mm)))ref=r;
+    const big=Math.max(mm,ref[1]),gp=Math.max(6,H*mm/big),rp=Math.max(6,H*ref[1]/big);
+    return `<div class="case${top?" top":""}"><i class="rk">${top?"👑":i+1}</i><div class="stage"><img loading="lazy" src="assets/gem_${GEMS[t].key}_cut.png?v=${AV}" alt="" style="width:${gp}px;height:${gp}px"><span style="font-size:${rp*0.86}px">${ref[0]}</span></div>`+
+      `<div class="tx"><b>${GEMS[t].name}</b><em>${fmtCt(c)}ct</em><small>${fmtLen(mm)}</small></div></div>`;}).join("");
+}
+function showColTab(n){colTab=n;document.querySelectorAll("#colTabs button").forEach(b=>b.classList.toggle("on",+b.dataset.ctab===n));
+  $("colPane").hidden=n!==0;$("cases").hidden=n!==1;if(n===1)renderCases();else renderCol();}
+$("colTabs").addEventListener("click",e=>{const b=e.target.closest("[data-ctab]");if(b){showColTab(+b.dataset.ctab);const sc=$("col").querySelector(".sheet");if(sc)sc.scrollTop=0;}});
+colBtn.addEventListener("click",()=>{colNew=false;openModal("col");showColTab(colTab);});
 document.querySelectorAll(".modal").forEach(m=>{
   m.addEventListener("pointerdown",e=>{if(e.target===m)m.hidden=true;});
   m.querySelector(".close").addEventListener("click",()=>{m.hidden=true;});
@@ -2187,6 +2271,7 @@ let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
   Object.assign(S,{toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
+  S.ct=GEMS.map(()=>0);try{localStorage.removeItem("gem-mine-ct");}catch(_){}
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
   location.reload();
@@ -2857,6 +2942,7 @@ function gemVal(t){if(!O||t<80)return GEMS[t].value;const ref=GEMS[Math.max(1,(S
   if(t<90)return Math.min(GEMS[t].value,ref*20);if(t<100)return ref*100;if(t<170)return ref*30*Math.pow(1.041,t-100);
   return t===199?ref*1e6:ref*1000*Math.pow(1.22,t-170);}
 function sell(s){
+  ctRoll(s.t,s.n);
   batchN+=s.n;batchT=0;
   const frac=Math.min(1,batchN/batchRef());batchBonus=1+0.5*frac*frac;
   if(frac>=1)endBatch();
@@ -3028,11 +3114,21 @@ function nextReveal(){
 }
 function collect(t,n){
   if(t>=100&&!oOwn[t-100]){oOwn[t-100]=1;oCn=0;if(O){for(let q=0;q<N;q++)if(ctype[q]===t)hpMax[q]=hp[q]=cellHp(t,grade[q]);oPend=oPend.filter(o=>o.t!==t);}}
+  ctRoll(t,n||1);
   const first=S.col[t]===0;if(first&&!S.found[t])reveal(t);if(!S.found[t])S.found[t]=S.loop;S.col[t]+=n||1;computeColMul();updateShelf();flashT=0.4;
   burst(FM.x,1.6,FM.z,first?40:10,first?2.2:1);
   if(first){try{navigator.vibrate&&navigator.vibrate([30,30,60]);}catch(_){} colNew=true;}
 }
 let colNew=false;
+function ctRoll(t,n){
+  if(!(n>0)||!S.ct)return;const c=ctDraw(t,n);if(!(c>S.ct[t]))return;
+  S.ct[t]=c;updatePed();if(c>=10*CT_BASE(t))ctPop(t,c);}
+// a record 10× past the real-ish size: a small 👑 chip under the 宝石 button for a moment (no banner)
+let ctPopT=0;
+function ctPop(t,c){let e=$("ctPop");if(!e){e=document.createElement("div");e.id="ctPop";document.body.appendChild(e);}
+  const r=colBtn.getBoundingClientRect();e.style.top=(r.bottom+6)+"px";e.style.right=Math.max(4,innerWidth-r.right)+"px";
+  e.innerHTML=`👑<img src="assets/gem_${GEMS[t].key}_cut.png?v=${AV}" alt="">${fmtCt(c)}ct`;e.classList.add("on");
+  clearTimeout(ctPopT);ctPopT=setTimeout(()=>e.classList.remove("on"),1400);}
 const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.35,.6,40,16,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
 pillar.visible=false;scene.add(pillar);
 const getBtn=$("getBtn");let mythT=0,mythHere=null;
