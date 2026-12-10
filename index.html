@@ -112,6 +112,9 @@ body.out #prog .bar{background:rgba(0,0,0,.3)}
 .act span{font-size:12px;line-height:1}
 #throwBtn.far{border-color:var(--bad);background:rgba(122,111,132,.18);box-shadow:none}
 #throwBtn.far span{color:var(--muted)}
+#foldRock{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;
+  background:radial-gradient(circle at 34% 28%,rgba(255,240,220,.45),rgba(255,240,220,0) 40%,rgba(0,0,0,.6) 90%),url(assets/tex_rock_deep.jpg) center/220%;
+  clip-path:polygon(18% 6%,52% 0,84% 12%,100% 44%,92% 78%,62% 100%,26% 94%,4% 70%,0 34%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 #handImg{position:absolute;right:-3vw;bottom:-4vh;height:calc(min(35vh,78vw)*var(--hk,1));width:auto;pointer-events:none;transform-origin:85% 100%;will-change:transform;filter:brightness(.92)}
 .up{grid-template-columns:auto 1fr auto}
 .up .ic{grid-row:1 / span 4;grid-column:1;width:40px;height:40px;align-self:center}
@@ -204,7 +207,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gem);outline-of
 .dr.off{opacity:.55;text-decoration:line-through}
 /* ひげ: with ポンプ直結 nothing is thrown any more, so 磨く takes the 投げる button's place */
 .gtile.mk{border:2px solid #9ff3ff}
-body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.intro #cross,body.intro .act,body.intro #drawer{visibility:hidden}
+body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.intro #foldRock,body.intro #cross,body.intro .act,body.intro #drawer{visibility:hidden}
 .pks{grid-column:1/-1;display:flex;gap:6px}
 .pk{flex:1;font:700 13px var(--body);color:var(--fg);background:#211a29;border:1px solid #2f2639;border-radius:10px;padding:8px 4px}
 .pk.on{border:2px solid #9ff3ff;color:#9ff3ff}
@@ -318,6 +321,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 
 <div id="app">
   <canvas id="c" aria-label="鉱山の中"></canvas>
+  <div id="foldRock" hidden></div>
   <img id="handImg" src="assets/ref_arm_fist_v2.png" alt="">
   <div id="cross"></div>
   <div id="oni" hidden></div>
@@ -2902,9 +2906,15 @@ const ONI_N=8;let oniE=0;
 // 奥咲きピストン: the bore so far
 const pis={n:0,e:null,d:null,t:-9};
 // 岩盤の折りたたみ口: the rock you hold
-let fold=null,foldMesh=null;
-function foldShow(on){if(on&&!foldMesh){foldMesh=new THREE.Mesh(new THREE.DodecahedronGeometry(0.22,0),new THREE.MeshLambertMaterial({color:0x8a7a68}));
-    foldMesh.position.set(0.32,-0.3,-0.75);camera.add(foldMesh);}if(foldMesh)foldMesh.visible=!!on;}
+let fold=null,foldOn=null;
+// ひげ 2026-12-10: it was a bare 3D block that the headlamp lit skin-coloured and the wide-angle view blew up, floating
+// beside the arm. Now it is drawn flat, as rock, between the jaws of the arm picture, and moves with it.
+const foldEl=document.getElementById("foldRock");
+function foldShow(on){foldOn=!!on;foldEl.hidden=!on;if(on)foldPlace();}
+function foldPlace(){if(!foldOn)return;const r=handImg.getBoundingClientRect(),a=document.getElementById("app").getBoundingClientRect();
+  const d=Math.max(24,r.width*0.38);   // the lump sticks out of the teeth at about (5%, 17%) of the picture
+  foldEl.style.width=foldEl.style.height=d.toFixed(0)+"px";
+  foldEl.style.transform=`translate(${(r.left-a.left+r.width*0.05-d/2).toFixed(1)}px,${(r.top-a.top+r.height*0.17-d/2).toFixed(1)}px)`;}
 // ミニガン: spins up while you keep firing
 let mgT0=-9,mgLast=-9;
 const mgSpin=()=>{const t=clock();return t-mgLast<0.3?Math.min(1,0.3+0.7*(t-mgT0)/1.0):0.3;};
@@ -3447,6 +3457,7 @@ function step(dt){
   const shk=["spin","wide","jet","laser","rapid","wheel","bore"].includes(spAct())&&swing>0?(Math.random()-.5)*1.2:0;
   upFx=Math.max(0,upFx-dt);const up=upFx>0?Math.sin(upFx/0.35*Math.PI):0;
   handImg.style.transform=`translate(${(-sw*9+bx+shk).toFixed(2)}%,${(-sw*7+by+shk-up*40).toFixed(2)}%) rotate(${(-sw*16-up*25).toFixed(2)}deg)`;
+  foldPlace();
 }
 const o=new THREE.Object3D();
 function draw(){
