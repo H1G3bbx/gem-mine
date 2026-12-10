@@ -409,7 +409,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 // Image version. Change it whenever any file in assets/ is replaced: every image URL gets ?v=AV, so phones (above all
 // the iPhone home-screen app, ひげ 2026-12-08) fetch the new picture instead of keeping the cached one. Changing it
 // also changes this script, so 設定's update check lights up "新しい版あり" even when only pictures changed.
-const AV="20261209b";
+const AV="20261210a";
 document.querySelectorAll('img[src^="assets/"]').forEach(i=>{const s=i.getAttribute("src");if(s.indexOf("?")<0)i.src=s+"?v="+AV;});
 // ================= data =================
 // 16 gems, deeper = rarer. key = image file name (gem_<key>_rough.png). art:false = painted image not made yet (tinted stand-in).
@@ -927,12 +927,11 @@ function FIST(){return !S.outside&&S.tool===0;}
 // in the core each reaches OEFF cells/s at Lv5 (core rock is tougher, see OTF), OIN minutes each. Real pacing is untested (~90 h).
 const ONEW=[["加速ヤスリ","o_yasuri",2.5,6],["追い削りタガネ","o_tagane",1.4,8],["段切りブローチ","o_brooch",1.0,6],["側壁スライダー","o_slider",1.0,8],
   ["坑道ポンチ","o_punch",1.0,8],["残岩ホウキ","o_houki",1.0,8],["部屋プレス","o_press",0.9,8],["鉱脈たどり","o_vein",1.0,10],["延長ドリル","o_drill",2.0,10],["水平断ち","o_hcut",0.7,10]];
-// ひげ 2026-12-10: 8 more (#21-28) for the innermost, much harder zone (grades 100+). [name, key, hits/s, reach, stand-in art
-// until ひげ's pictures arrive]. 対戦車ライフル, ミニガン, ロケットランチャー were ひげ's must-haves; the rest are Claude's pick.
+// ひげ 2026-12-10: 8 more (#21-28) for the innermost, much harder zone (grades 100+). [name, key, hits/s, reach]. 対戦車ライフル, ミニガン, ロケットランチャー were ひげ's must-haves; the rest are Claude's pick.
 // 自動で掘る ON: they all work on their own. OFF: カチ鳴り/おにぎり箱/奥咲き/折りたたみ use press and release on 掘る.
-const ONEW3=[["カチ鳴りノミ","o_click",1.4,6,"o_tagane"],["対戦車ライフル","o_rifle",0.8,20,"o_skip"],["ミニガン","o_minigun",12,14,"o_saw"],
-  ["採掘のおにぎり箱","o_onigiri",1.6,8,"o_balloon"],["掘昇リフト","o_lift",1.0,8,"o_drill"],["奥咲きピストン","o_piston",1.6,10,"o_punch"],
-  ["岩盤の折りたたみ口","o_fold",1.3,10,"o_winch"],["ロケットランチャー","o_rocket",0.5,20,"o_skip"]];
+const ONEW3=[["カチ鳴りノミ","o_click",1.4,6],["対戦車ライフル","o_rifle",0.8,20],["ミニガン","o_minigun",12,14],
+  ["採掘のおにぎり箱","o_onigiri",1.6,8],["掘昇リフト","o_lift",1.0,8],["奥咲きピストン","o_piston",1.6,10],
+  ["岩盤の折りたたみ口","o_fold",1.3,10],["ロケットランチャー","o_rocket",0.5,20]];
 // ダーク加速ヤスリ: keep filing without a 1.5 s break and the speed climbs with no ceiling (+50% a second, ×31 after a minute)
 let dkT0=-9,dkLast=-9;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
 const darkM=()=>DARK()&&performance.now()/1000-dkLast<1.5?1+0.5*(performance.now()/1000-dkT0):1;
@@ -963,7 +962,7 @@ const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],h
   // 21-28 (2026-12-10): the innermost zone, grades 100-149
   const t3=[0,5,11,18,25,32,40,47];
   ONEW3.forEach((n,k)=>{const i=20+k,t=t3[k]+100;
-    a.push({name:n[0],key:n[1],sp:n[1],arm:n[4],ico:n[4],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[19].yld*Math.pow(1.3,k+1),reach:n[3],
+    a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[19].yld*Math.pow(1.3,k+1),reach:n[3],
       unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
   // ひげ 2026-12-09: ダーク加速ヤスリ, above everything, hidden until all other tools are owned and fully upgraded.
   a.push({name:"ダーク加速ヤスリ",key:"o_dark",sp:"o_dark",arm:"o_dark",tier:147,dmg:2*Math.pow(1.6,149),hz:2.5,yld:a[27].yld*1.5,reach:10,
