@@ -426,7 +426,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 // Image version. Change it whenever any file in assets/ is replaced: every image URL gets ?v=AV, so phones (above all
 // the iPhone home-screen app, ひげ 2026-12-08) fetch the new picture instead of keeping the cached one. Changing it
 // also changes this script, so 設定's update check lights up "新しい版あり" even when only pictures changed.
-const AV="20261210a";
+const AV="20261210b";
 document.querySelectorAll('img[src^="assets/"]').forEach(i=>{const s=i.getAttribute("src");if(s.indexOf("?")<0)i.src=s+"?v="+AV;});
 // ================= data =================
 // 16 gems, deeper = rarer. key = image file name (gem_<key>_rough.png). art:false = painted image not made yet (tinted stand-in).
