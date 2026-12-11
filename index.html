@@ -257,6 +257,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 .pnm{font-size:12px}.pnm u{text-decoration:none;color:var(--gold);font-size:10px;margin-left:3px}.pnm s{text-decoration:none;color:var(--muted);font-size:10px;margin-left:3px}
 .pud{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.25}
 .pud i{font-style:normal;white-space:nowrap}.pud .pu{color:#7fe08a}.pud .pu.dead{color:var(--muted);text-decoration:line-through}.pud .pd{color:#ff8a7a}
+.pcost{grid-column:1/-1;display:flex;gap:14px;justify-content:flex-end;font-size:12px;color:var(--muted);margin:4px 2px}.pcost b{color:var(--gold)}.pcost .no b{color:#ff8a7a}
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 @media (orientation:landscape){.pgrid{grid-template-columns:repeat(4,1fr)}}
 .pcard{display:flex;flex-direction:column;background:#211a29;border:1px solid #2f2639;border-radius:12px;overflow:hidden}
@@ -948,8 +949,12 @@ const pSide=()=>S.outside?"o":"c";
 function pSt(){S.parts=S.parts&&typeof S.parts==="object"?S.parts:{};const k=pSide();
   const s=S.parts[k]=S.parts[k]&&typeof S.parts[k]==="object"?S.parts[k]:{};s.own=s.own||{};s.sl=s.sl||{};return s;}
 const pU=(t,lv)=>(0.25+1.0*t/(GEMS.length-1))*(1+0.2*lv);          // the plus: ×1.25 (水晶) .. ×2.25 (rarest), +20% of it per level
-const pCraftC=()=>3;                                                  // gems to make a part (the last one on the shelf stays)
-const pLvC=lv=>Math.ceil(3*Math.pow(1.6,lv+1));                       // gems for the next level
+// ひげ 2026-12-11: 3 gems was far too cheap. Parts are an end goal: each one costs a pile of gems AND money on the scale
+// of the next tool you'd unlock (×3 more per level), so making and raising them is real work.
+const pCraftC=()=>1000;                                               // gems to make a part (the last one on the shelf stays)
+const pLvC=lv=>Math.ceil(1000*Math.pow(4,lv+1));                      // gems for the next level: 4000, 16000, 64000...
+const pMBase=()=>{const T=TOOLS[Math.min(S.toolMax+1,TOOLS.length-1)];return T?Math.max(1e4,T.unlock):1e4;};
+const pMoney=lv=>Math.floor(pMBase()*Math.pow(3,lv));                 // money: make = pMoney(0), level n→n+1 = pMoney(n+1)
 const pSlots=()=>pSt().s3?3:2;
 const pKey=()=>TOOLS[S.tool]?TOOLS[S.tool].key:"";
 const pEq=()=>{const s=pSt(),a=s.sl[pKey()];return Array.isArray(a)?a:[];};
@@ -2352,9 +2357,11 @@ function pPickHtml(){
 function pGemHtml(){
   const s=pSt(),p=PK[pKind],o=s.own[pKind];
   let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button>${pBadge(pKind,o)}<b>${p.name}</b><span class="pud">${pArrows(pKind,o)}</span></div>`;
+  const mUp=o?pMoney(o.lv+1):0,mNew=pMoney(0);
+  h+=`<div class="pcost">${o?`<span class="${S.money<mUp?"no":""}">強化 <b>${fmt(mUp)}円</b></span>`:""}<span class="${S.money<mNew?"no":""}">${o?"作り直し":"作る"} <b>${fmt(mNew)}円</b></span></div>`;
   h+=`<div class="ggrid">`+gemSort();
-  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const have=S.col[t]-1,same=o&&o.t===t,c=same?pLvC(o.lv):pCraftC(),nv=pUpTxt(pKind,t,same?o.lv+1:0);
-    h+=`<button type="button" class="gtile${same?" mk":""}" data-up="${same?"pg":"pr"}${t}" ${have<c?"disabled":""}>${pGemImg(t)}<i>↑${nv}</i>${same?`<u>Lv${o.lv}</u>`:o?`<u>↺</u>`:""}<em>${fmt(have)}/${fmt(c)}</em></button>`;});
+  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const have=S.col[t]-1,same=o&&o.t===t,c=same?pLvC(o.lv):pCraftC(),nv=pUpTxt(pKind,t,same?o.lv+1:0),m=same?mUp:mNew;
+    h+=`<button type="button" class="gtile${same?" mk":""}" data-up="${same?"pg":"pr"}${t}" ${have<c||S.money<m?"disabled":""}>${pGemImg(t)}<i>↑${nv}</i>${same?`<u>Lv${o.lv}</u>`:o?`<u>↺</u>`:""}<em>${fmt(have)}/${fmt(c)}</em></button>`;});
   return h+`</div>`;}
 function pBuy(id){const s=pSt();
   if(id==="pback"){shopView=shopView==="pgem"?"parts":"detail";return false;}
@@ -2364,10 +2371,10 @@ function pBuy(id){const s=pSt();
     for(let i=0;i<a.length;i++)if(a[i]===k)a[i]=null;a[pSlotI]=k;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
   if(id.startsWith("pk")){pKind=id.slice(2);shopView="pgem";return false;}
   const t=+id.slice(2);if(!GEMS[t]||!PK[pKind])return false;
-  if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(o.lv);if(S.col[t]-1<c)return false;
-    S.col[t]-=c;o.lv++;pVer++;computeColMul();updateShelf();return true;}
-  if(id.startsWith("pr")){const c=pCraftC();if(S.col[t]-1<c)return false;const was=s.own[pKind];
-    S.col[t]-=c;s.own[pKind]={t,lv:0};pVer++;computeColMul();updateShelf();
+  if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(o.lv),m=pMoney(o.lv+1);if(S.col[t]-1<c||S.money<m)return false;
+    S.col[t]-=c;S.money-=m;o.lv++;pVer++;computeColMul();updateShelf();return true;}
+  if(id.startsWith("pr")){const c=pCraftC(),m=pMoney(0);if(S.col[t]-1<c||S.money<m)return false;const was=s.own[pKind];
+    S.col[t]-=c;S.money-=m;s.own[pKind]={t,lv:0};pVer++;computeColMul();updateShelf();
     if(!was){const a=pEq().slice();if(!a[pSlotI]&&!a.includes(pKind)){a[pSlotI]=pKind;s.sl[pKey()]=a;}}   // a new part goes straight into the slot you came from
     return true;}
   return false;}
