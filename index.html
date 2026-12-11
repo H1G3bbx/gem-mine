@@ -951,10 +951,15 @@ function pSt(){S.parts=S.parts&&typeof S.parts==="object"?S.parts:{};const k=pSi
 const pU=(t,lv)=>(0.25+1.0*t/(GEMS.length-1))*(1+0.2*lv);          // the plus: ×1.25 (水晶) .. ×2.25 (rarest), +20% of it per level
 // ひげ 2026-12-11: 3 gems was far too cheap. Parts are an end goal: each one costs a pile of gems AND money on the scale
 // of the next tool you'd unlock (×3 more per level), so making and raising them is real work.
-const pCraftC=()=>1000;                                               // gems to make a part (the last one on the shelf stays)
-const pLvC=lv=>Math.ceil(1000*Math.pow(4,lv+1));                      // gems for the next level: 4000, 16000, 64000...
+// ひげ: late in the game you hold 恒河沙 of a gem, so a fixed count is free. The gems you pay are worth (at sale price)
+// as much as the money you pay, so both grow with your progress; 1000×4^lv is only the floor for the very start.
 const pMBase=()=>{const T=TOOLS[Math.min(S.toolMax+1,TOOLS.length-1)];return T?Math.max(1e4,T.unlock):1e4;};
 const pMoney=lv=>Math.floor(pMBase()*Math.pow(3,lv));                 // money: make = pMoney(0), level n→n+1 = pMoney(n+1)
+// outside gems have no cave price: in the cave they count as the best cave stone (a bit more for rarer ones)
+const pUnitV=t=>{const v=!O&&t>=100?GEMS[89].value*Math.pow(1.05,t-100):gemVal(t),u=v*rateMult(S.rateLv)*colMul.sale*loopMul();return u>0&&isFinite(u)?u:1;};
+const pGemC=(t,lv)=>Math.ceil(Math.max(1000*Math.pow(4,lv),pMoney(lv)/pUnitV(t)));
+const pCraftC=t=>pGemC(t,0);                                          // gems to make a part (the last one on the shelf stays)
+const pLvC=(t,lv)=>pGemC(t,lv+1);                                     // gems for the next level
 const pSlots=()=>pSt().s3?3:2;
 const pKey=()=>TOOLS[S.tool]?TOOLS[S.tool].key:"";
 const pEq=()=>{const s=pSt(),a=s.sl[pKey()];return Array.isArray(a)?a:[];};
@@ -2360,7 +2365,7 @@ function pGemHtml(){
   const mUp=o?pMoney(o.lv+1):0,mNew=pMoney(0);
   h+=`<div class="pcost">${o?`<span class="${S.money<mUp?"no":""}">強化 <b>${fmt(mUp)}円</b></span>`:""}<span class="${S.money<mNew?"no":""}">${o?"作り直し":"作る"} <b>${fmt(mNew)}円</b></span></div>`;
   h+=`<div class="ggrid">`+gemSort();
-  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const have=S.col[t]-1,same=o&&o.t===t,c=same?pLvC(o.lv):pCraftC(),nv=pUpTxt(pKind,t,same?o.lv+1:0),m=same?mUp:mNew;
+  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const have=S.col[t]-1,same=o&&o.t===t,c=same?pLvC(t,o.lv):pCraftC(t),nv=pUpTxt(pKind,t,same?o.lv+1:0),m=same?mUp:mNew;
     h+=`<button type="button" class="gtile${same?" mk":""}" data-up="${same?"pg":"pr"}${t}" ${have<c||S.money<m?"disabled":""}>${pGemImg(t)}<i>↑${nv}</i>${same?`<u>Lv${o.lv}</u>`:o?`<u>↺</u>`:""}<em>${fmt(have)}/${fmt(c)}</em></button>`;});
   return h+`</div>`;}
 function pBuy(id){const s=pSt();
@@ -2371,9 +2376,9 @@ function pBuy(id){const s=pSt();
     for(let i=0;i<a.length;i++)if(a[i]===k)a[i]=null;a[pSlotI]=k;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
   if(id.startsWith("pk")){pKind=id.slice(2);shopView="pgem";return false;}
   const t=+id.slice(2);if(!GEMS[t]||!PK[pKind])return false;
-  if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(o.lv),m=pMoney(o.lv+1);if(S.col[t]-1<c||S.money<m)return false;
+  if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(t,o.lv),m=pMoney(o.lv+1);if(S.col[t]-1<c||S.money<m)return false;
     S.col[t]-=c;S.money-=m;o.lv++;pVer++;computeColMul();updateShelf();return true;}
-  if(id.startsWith("pr")){const c=pCraftC(),m=pMoney(0);if(S.col[t]-1<c||S.money<m)return false;const was=s.own[pKind];
+  if(id.startsWith("pr")){const c=pCraftC(t),m=pMoney(0);if(S.col[t]-1<c||S.money<m)return false;const was=s.own[pKind];
     S.col[t]-=c;S.money-=m;s.own[pKind]={t,lv:0};pVer++;computeColMul();updateShelf();
     if(!was){const a=pEq().slice();if(!a[pSlotI]&&!a.includes(pKind)){a[pSlotI]=pKind;s.sl[pKey()]=a;}}   // a new part goes straight into the slot you came from
     return true;}
