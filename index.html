@@ -1080,12 +1080,19 @@ const ONEW3=[["カチ鳴りノミ","o_click",1.4,6],["対戦車ライフル","o_
   ["採掘のおにぎり箱","o_onigiri",1.6,8],["掘昇リフト","o_lift",1.0,8],["奥咲きピストン","o_piston",1.6,10],
   ["岩盤の折りたたみ口","o_fold",1.3,10],["ロケットランチャー","o_rocket",0.5,20]];
 // ダーク加速ヤスリ: keep filing without a 1.5 s break and the speed climbs with no ceiling (+50% a second, ×31 after a minute)
-// ダーク加速ヤスリ's build-up: dkS = seconds of filing banked. Gaps up to 1.5s between strokes count as filing;
-// after stopping, the speed holds for DK_GRACE s, then halves every DK_HALF s (so a short pause, a jump or a look
-// around doesn't throw it all away; it is back to ×1 only after about 40s+ of not filing)
-let dkS=0,dkLast=-99;const DK_GRACE=6,DK_HALF=6;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
-const dkNow=t=>{const g=t-dkLast;return g<=DK_GRACE?dkS:dkS*Math.pow(0.5,(g-DK_GRACE)/DK_HALF);};
-const darkM=()=>DARK()?1+0.5*dkNow(performance.now()/1000):1;
+// ダーク加速ヤスリ's build-up (ひげ 2026-12-11: grow slowly, start weaker than 素手 with one cell at a time, end at very long range).
+// dkS = seconds of filing banked (only strokes that hit rock count; gaps up to 1.5s between them count as filing).
+// Power dkP = 2^(dkS/DK_DBL): it doubles every DK_DBL s of filing. From it:
+//   cells per stroke = dkP (1 at first; capped by the 削る量 level, see o_dark), strokes/s = 1·√dkP (no ceiling),
+//   reach = 2.5m·dkP^(1/3) up to DK_RMAX. So: 1 min → 8 cells, 2.8/s, 5m; 2 min → 64, 8/s, 10m; 3 min → 512, 23/s, 20m;
+//   4 min → 4096, 64/s, 40m; 5 min → 32768 (cap), 180/s, 80m; 5.5 min → 120m (cap).
+// After stopping it holds for DK_GRACE s, then the banked time drains DK_DRAIN× as fast as it was built
+// (power halves every DK_DBL/DK_DRAIN s), so a pause costs a little, not everything.
+let dkS=0,dkLast=-99;const DK_GRACE=10,DK_DRAIN=1.5,DK_DBL=20,DK_RMAX=120,DK_SMAX=600;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
+const dkNow=t=>{const g=t-dkLast;return g<=DK_GRACE?dkS:Math.max(0,dkS-DK_DRAIN*(g-DK_GRACE));};
+const dkP=()=>Math.pow(2,dkNow(performance.now()/1000)/DK_DBL);
+const darkM=()=>DARK()?0.4*Math.sqrt(dkP()):1;   // T.hz 2.5 × 0.4 = 1 stroke/s at first (素手 2.5/s)
+const dkReach=()=>Math.min(DK_RMAX,2.5*Math.cbrt(dkP()));
 const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,45];
 // ひげ 2026-12-10: the core now has two zones: 11-20 dig the next 3/10 of the mountain (~17M cells), 21-28 the innermost 1/5 (~12M)
 const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(17.4e6/(a*60));return Array(10).fill(c);})();
@@ -1131,7 +1138,7 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Ma
   o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(2,CS*OVOL(6,lv)/16),
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
-SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`1発で 約<b>${fmt(v)}</b>個から、削り続けるほど 速さは<b>青天井</b>（手を止めても<b>6秒</b>はそのまま、そこからゆっくり戻る）・範囲は最大<b>2万</b>個まで広がる`};OSZ.o_dark=()=>1;
+SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`最初は<b>1個ずつ</b>・ゆっくり・届くのは<b>2.5m</b>。削り続けるほど 量・速さ・届く距離が<b>ジワジワ</b>伸びる（量は最大 約<b>${fmt(Math.min(DCAP,v*60))}</b>個、距離は最大<b>${DK_RMAX}m</b>、速さは青天井）。手を止めても<b>${DK_GRACE}秒</b>はそのまま、そこからゆっくり戻る`};OSZ.o_dark=()=>1;
 ONEW3.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(20+k,lv)*0.9/n[2])),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2])),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff,
@@ -2273,7 +2280,7 @@ function hud(){
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
   {const b=$("sellTog");b.hidden=!bagDef().direct;setText(b,S.manual?"自動納品 OFF":"自動納品 ON");b.classList.toggle("off",!!S.manual);}
   drawerHud();
-  {const h=toolHz();setText(toolTx,`1秒に${h<100?h.toFixed(1):fmt(Math.round(h))}回\n獲得量×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:""));fitEl(toolEl);}
+  {const h=toolHz();setText(toolTx,`1秒に${h<100?h.toFixed(1):fmt(Math.round(h))}回\n獲得量×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:"")+(DARK()?` 届く${dkReach().toFixed(dkReach()<10?1:0)}m`:""));fitEl(toolEl);}
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
   if(O&&S.out)S.out.pct=pct;
@@ -2783,7 +2790,7 @@ const fistWind=()=>{const L=fistL(),o=S.ougi||0;return {
   fan:o>=4?Math.max(3,3+Math.floor((L-8)/1.5)):1,       // number of blades
   spread:o>=4?Math.min(Math.PI*0.9,0.25+0.06*(L-8)):0,  // fan angle
   waves:o>=5?Math.max(1,1+Math.floor((L-16)/2)):0};};   // extra waves after each punch
-const reachOf=()=>(FIST()?fistWind().reach:spAct()==="jet"?Math.max(spVal(),TOOLS[S.tool].reach):TOOLS[S.tool].reach)*pM().reach;
+const reachOf=()=>(DARK()?dkReach():FIST()?fistWind().reach:spAct()==="jet"?Math.max(spVal(),TOOLS[S.tool].reach):TOOLS[S.tool].reach)*pM().reach;
 function checkOugi(){
   if(!FIST()||S.spdLv<LV_MAX||S.yldLv<LV_MAX)return;
   const o=S.ougi||0;if(o<OUGI.length&&exM.dmg>=OUGI[o].need){S.ougi=o+1;revealQ.push({ougi:o});if(!revealOn)nextReveal();save();}
@@ -2904,9 +2911,11 @@ function hardLabel(target){let msg="",lt=target;   // ひげ 2026-12-08: the lab
      msg=`硬さ${g+1}：`+(e>=1?`いつもの${Math.round(e)}%の力`:"硬すぎてほぼ削れない")+(nt?`　${nt.name}なら全力`:!O?"　宝石で威力を上げれば掘れる":"");}}
    if(hardEl.textContent!==msg){hardEl.textContent=msg;hardEl.hidden=!msg;}}
 function freeAim(reach){camera.getWorldDirection(fwd);const ey=EYE();let s=0.2;
-  for(;s<reach;s+=0.1)if(solidAtWorld(P.x+fwd.x*s,ey+fwd.y*s,P.z+fwd.z*s))break;s=Math.min(s,reach);
+  for(;s<reach;s+=s<20?0.1:0.25)if(solidAtWorld(P.x+fwd.x*s,ey+fwd.y*s,P.z+fwd.z*s))break;const rock=s<reach;s=Math.min(s,reach);
   const x=P.x+fwd.x*s,y=Math.max(0.05,ey+fwd.y*s),z=P.z+fwd.z*s,c=colAt(x,z),l=Math.floor(y/CS)-(O?WY:0);
-  return {x,y,z,c,l,ok:c>=0&&l>=0&&l<NY};}
+  return {x,y,z,c,l,ok:c>=0&&l>=0&&l<NY,rock};}
+// ダーク加速ヤスリ reaches past the cell window: rock out there is found on the height map (dkFar = the stroke aims at it)
+let dkFar=false;const dkFarAim=()=>{if(!O||!DARK()||dkReach()<15)return null;const f=freeAim(reachOf());return f.rock&&!f.ok?f:null;};
 function footUpd(target){const sp=spAct();
   if(!O||!OAREA[sp]){footLine.visible=false;return;}
   if(target)cellPos(idx(target.c,target.l),tmpV);else if(!S.autoDig){const f=freeAim(reachOf());tmpV.set(f.x,f.y,f.z);}else{footLine.visible=false;return;}
@@ -3045,9 +3054,20 @@ let yasN=0,yasT=-9,odE=null,odD=null,odT=-9;
 Object.assign(OSP,{
   // ダーク加速ヤスリ: like 加速ヤスリ, but nothing stops it: speed has no ceiling (darkM), the reach of each stroke grows
   // with it up to about 20000 cells (DCAP, for the phone's sake)
-  o_dark(o){const t=clock(),g=t-dkLast;dkS=g<1.5?dkS+g:dkNow(t);if(dkS<0.05)dkS=0;dkLast=t;const m=1+0.5*dkS,V=Math.min(DCAP,o.v*Math.min(m,60)),r=Math.max(0.5,Math.cbrt(V*CS*CS*CS*2*3/(4*Math.PI)));
-    const L=cellsInSphere(o.hx,o.hy,o.hz,r);if(L.length>DCAP)L.length=DCAP;const gain={},at=hitCells(L,o.d,gain,o.mu,false);if(at){oGain(gain,at);progPop();if(at.n>20)vib(Math.min(40,at.n/10));}
-    burst(o.hx,o.hy,o.hz,8+Math.min(30,m),1+Math.min(2,m*0.05));if(m>3)flash(o.hx,o.hy,o.hz,r*0.9,0xb040ff,0.15);},
+  o_dark(o){const t=clock(),P0=dkP(),V=Math.max(1,Math.min(DCAP,o.v*60,P0)),m=Math.log2(P0)+1;let cut=false;
+    if(o.H&&o.H.c>=0){   // in the cell window: the V cells nearest the aim (1 at first)
+      const small=V<500,r=Math.max(0.3,Math.cbrt(V*CS*CS*CS*(small?2:1)*3/(4*Math.PI)));let L=cellsInSphere(o.hx,o.hy,o.hz,r);
+      if(V<1.5)L=[o.H];
+      else if(small&&L.length>V){const A=L.map(e=>{cellPos(idx(e.c,e.l),tmpV);return [(tmpV.x-o.hx)**2+(tmpV.y-o.hy)**2+(tmpV.z-o.hz)**2,e];});
+        A.sort((p,q)=>p[0]-q[0]);L=A.slice(0,Math.ceil(V)).map(p=>p[1]);}
+      else if(L.length>DCAP)L.length=DCAP;
+      const gain={},at=hitCells(L,o.d,gain,o.mu,false);if(at){cut=true;oGain(gain,at);progPop();if(at.n>20)vib(Math.min(40,at.n/10));}
+      if(m>4)flash(o.hx,o.hy,o.hz,r*0.9,0xb040ff,0.15);}
+    else if(dkFar){   // far beyond the cell window (long reach): carve the mountain's height map there, from the aimed height down
+      const R=Math.max(0.6,Math.min(30,CS*Math.sqrt(V/(2*Math.PI))));cut=true;
+      oSink(o.hx,o.hz,R,(x,z)=>Math.hypot(x-o.hx,z-o.hz)<=R?[2,0]:null,o.d,o.mu,{V,yMax:o.hy+1,at:{x:o.hx,y:o.hy+0.5,z:o.hz}});flash(o.hx,o.hy,o.hz,R*1.1,0xb040ff,0.2);}
+    if(cut){const g=t-dkLast;dkS=Math.min(DK_SMAX,g<1.5?dkS+g:dkNow(t));dkLast=t;}   // only strokes that took rock build it up
+    burst(o.hx,o.hy,o.hz,3+Math.min(30,m*2),0.6+Math.min(2,m*0.1));},
   // 加速ヤスリ: the longer you keep filing (any rock, as long as you don't stop), the more each stroke takes (up to ×3)
   o_yasuri(o){const t=clock();yasN=t-yasT<1.5?Math.min(10,yasN+1):0;yasT=t;const m=1+0.2*yasN,r=Math.max(0.5,Math.cbrt(oVol(o)*m*2*3/(4*Math.PI)));
     oHit(cellsInSphere(o.hx,o.hy,o.hz,r),o);burst(o.hx,o.hy,o.hz,5+yasN*2,0.8+yasN*0.12);if(yasN>=4)flash(o.hx,o.hy,o.hz,r*(0.8+yasN*0.05),0xff9040,0.12);},
@@ -3233,8 +3253,8 @@ function digCore(){
   // ひげ 2026-12-08: with 自動で掘る OFF, 掘る fires at any time, straight at the reticle, even at air or at rock that is
   // out of reach / too high (then it just flies there). With 自動で掘る ON it still waits for rock under the reticle.
   const hit=findTarget(reachOf());
-  if(!hit&&S.autoDig)return;
-  const fa=hit?null:freeAim(reachOf());
+  const fa=hit?null:freeAim(reachOf());dkFar=!!(fa&&fa.rock&&!fa.ok&&DARK());
+  if(!hit&&S.autoDig&&!dkFar)return;
   if(SPA==="jet"||SPA==="laser"){ // a beam straight along the view that pierces N cells (rock breaks from any side now)
     const reach=reachOf(),pierce=SPA==="jet"?Math.round(3+v-7):v,ey=EYE(),list=[];let end=reach;
     rayCells(reach,(c,l,t)=>{list.push({c,l});end=t;return list.length>=pierce;});
@@ -3596,12 +3616,12 @@ function step(dt){
   scanMyth(dt);updFx(dt);checkOugi();
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):findTarget(reachOf());
-  crossEl.classList.toggle("hit",!!target);footUpd(target);
+  const dkT=target?null:dkFarAim();crossEl.classList.toggle("hit",!!(target||dkT));footUpd(target);
   hardLabel(target);
 
   digT-=dt;
   const noFire=oDigInput();
-  if(!noFire&&(digHeld||(S.autoDig&&target))&&digT<=0){
+  if(!noFire&&(digHeld||(S.autoDig&&(target||dkT)))&&digT<=0){
     const hz=toolHz()*(fever>0?(superF?11:1.5):1)*(spAct()==="o_minigun"?mgSpin():1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
   batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0)batchN=0;}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
