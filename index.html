@@ -2359,14 +2359,22 @@ function pPickHtml(){
       `${pBadge(p.k,o)}<span class="pnm">${p.name}${o&&o.lv?`<u>Lv${o.lv}</u>`:""}${other?`<s>使用中</s>`:""}</span><span class="pud">${pArrows(p.k,o)}</span></button>`+
       `<button type="button" class="pgemb" data-up="pk${p.k}">${o?"強化":"作る"}</button></div>`;}
   return h+`</div>`;}
+// ひげ 2026-12-11: tapping another gem used to remake the part at once and the old one was gone. Now the gem is chosen
+// only when the part is made (tap a gem = pick it, then 作る), and a made part only shows its own gem to level up.
+let pSel=-1;
 function pGemHtml(){
   const s=pSt(),p=PK[pKind],o=s.own[pKind];
   let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button>${pBadge(pKind,o)}<b>${p.name}</b><span class="pud">${pArrows(pKind,o)}</span></div>`;
-  const mUp=o?pMoney(o.lv+1):0,mNew=pMoney(0);
-  h+=`<div class="pcost">${o?`<span class="${S.money<mUp?"no":""}">強化 <b>${fmt(mUp)}円</b></span>`:""}<span class="${S.money<mNew?"no":""}">${o?"作り直し":"作る"} <b>${fmt(mNew)}円</b></span></div>`;
+  const gemTx=(t,c)=>`<br>${pGemImg(t).replace("<img ",'<img style="width:18px;height:18px;vertical-align:middle" ')} <b>${fmt(Math.max(0,S.col[t]-1))}</b> / ${fmt(c)}個`;
+  if(o){const t=o.t,c=pLvC(t,o.lv),m=pMoney(o.lv+1);
+    h+=row({id:"pg"+t,icon:`gem_${GEMS[t].key}_cut`,name:"強化",lv:o.lv,eff:`↑${P_STAT[p.up]} <b>${pUpTxt(pKind,t,o.lv)}</b> → <b>${pUpTxt(pKind,t,o.lv+1)}</b>`+gemTx(t,c),price:m,dis:S.col[t]-1<c||S.money<m});
+    return h;}
+  if(pSel>=0&&!S.col[pSel])pSel=-1;
+  if(pSel>=0){const t=pSel,c=pCraftC(t),m=pMoney(0);
+    h+=row({id:"pr"+t,icon:`gem_${GEMS[t].key}_cut`,name:"作る",eff:`↑${P_STAT[p.up]} <b>${pUpTxt(pKind,t,0)}</b>`+gemTx(t,c),price:m,dis:S.col[t]-1<c||S.money<m,cls:"next"});}
   h+=`<div class="ggrid">`+gemSort();
-  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const have=S.col[t]-1,same=o&&o.t===t,c=same?pLvC(t,o.lv):pCraftC(t),nv=pUpTxt(pKind,t,same?o.lv+1:0),m=same?mUp:mNew;
-    h+=`<button type="button" class="gtile${same?" mk":""}" data-up="${same?"pg":"pr"}${t}" ${have<c||S.money<m?"disabled":""}>${pGemImg(t)}<i>↑${nv}</i>${same?`<u>Lv${o.lv}</u>`:o?`<u>↺</u>`:""}<em>${fmt(have)}/${fmt(c)}</em></button>`;});
+  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;
+    h+=`<button type="button" class="gtile${t===pSel?" mk":""}" data-up="psel${t}">${pGemImg(t)}<i>↑${pUpTxt(pKind,t,0)}</i></button>`;});
   return h+`</div>`;}
 function pBuy(id){const s=pSt();
   if(id==="pback"){shopView=shopView==="pgem"?"parts":"detail";return false;}
@@ -2374,11 +2382,12 @@ function pBuy(id){const s=pSt();
   if(id==="poff"){const a=pEq().slice();a[pSlotI]=null;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
   if(id.startsWith("pon")){const k=id.slice(3);if(!s.own[k])return false;const a=pEq().slice();
     for(let i=0;i<a.length;i++)if(a[i]===k)a[i]=null;a[pSlotI]=k;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
-  if(id.startsWith("pk")){pKind=id.slice(2);shopView="pgem";return false;}
+  if(id.startsWith("pk")){pKind=id.slice(2);pSel=-1;shopView="pgem";return false;}
+  if(id.startsWith("psel")){pSel=+id.slice(4);return false;}
   const t=+id.slice(2);if(!GEMS[t]||!PK[pKind])return false;
   if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(t,o.lv),m=pMoney(o.lv+1);if(S.col[t]-1<c||S.money<m)return false;
     S.col[t]-=c;S.money-=m;o.lv++;pVer++;computeColMul();updateShelf();return true;}
-  if(id.startsWith("pr")){const c=pCraftC(t),m=pMoney(0);if(S.col[t]-1<c||S.money<m)return false;const was=s.own[pKind];
+  if(id.startsWith("pr")){const c=pCraftC(t),m=pMoney(0);if(s.own[pKind]||S.col[t]-1<c||S.money<m)return false;const was=s.own[pKind];
     S.col[t]-=c;S.money-=m;s.own[pKind]={t,lv:0};pVer++;computeColMul();updateShelf();
     if(!was){const a=pEq().slice();if(!a[pSlotI]&&!a.includes(pKind)){a[pSlotI]=pKind;s.sl[pKey()]=a;}}   // a new part goes straight into the slot you came from
     return true;}
@@ -2467,7 +2476,7 @@ function buyUp(id){
   if(id.startsWith("ex")){const t=+id.slice(2),lv=exLv(S.tool,t),c=exCost(t,lv);if(S.col[t]-1<c||exFull(t))return false;
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
-  if(/^p(s\d|on|k|g\d|r\d|back|off)/.test(id))return pBuy(id);
+  if(/^p(s\d|sel|on|k|g\d|r\d|back|off)/.test(id))return pBuy(id);
   if(id==="s3"){const s=pSt();if(s.s3||!buy(s3Price()))return false;s.s3=1;pVer++;return true;}
   if(id==="sort"){flipSort();return false;}
   if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q))equip(q);return false;}
