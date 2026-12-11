@@ -981,8 +981,12 @@ const ONEW3=[["カチ鳴りノミ","o_click",1.4,6],["対戦車ライフル","o_
   ["採掘のおにぎり箱","o_onigiri",1.6,8],["掘昇リフト","o_lift",1.0,8],["奥咲きピストン","o_piston",1.6,10],
   ["岩盤の折りたたみ口","o_fold",1.3,10],["ロケットランチャー","o_rocket",0.5,20]];
 // ダーク加速ヤスリ: keep filing without a 1.5 s break and the speed climbs with no ceiling (+50% a second, ×31 after a minute)
-let dkT0=-9,dkLast=-9;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
-const darkM=()=>DARK()&&performance.now()/1000-dkLast<1.5?1+0.5*(performance.now()/1000-dkT0):1;
+// ダーク加速ヤスリ's build-up: dkS = seconds of filing banked. Gaps up to 1.5s between strokes count as filing;
+// after stopping, the speed holds for DK_GRACE s, then halves every DK_HALF s (so a short pause, a jump or a look
+// around doesn't throw it all away; it is back to ×1 only after about 40s+ of not filing)
+let dkS=0,dkLast=-99;const DK_GRACE=6,DK_HALF=6;const DARK=()=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark";
+const dkNow=t=>{const g=t-dkLast;return g<=DK_GRACE?dkS:dkS*Math.pow(0.5,(g-DK_GRACE)/DK_HALF);};
+const darkM=()=>DARK()?1+0.5*dkNow(performance.now()/1000):1;
 const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,45];
 // ひげ 2026-12-10: the core now has two zones: 11-20 dig the next 3/10 of the mountain (~17M cells), 21-28 the innermost 1/5 (~12M)
 const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(17.4e6/(a*60));return Array(10).fill(c);})();
@@ -1027,7 +1031,7 @@ const OSZ={o_wedge:lv=>Math.max(1,CS*Math.sqrt(OVOL(0,lv)*0.5/3)),o_stamp:lv=>Ma
   o_balloon:lv=>Math.max(1,0.5*Math.sqrt(OVOL(4,lv)/6)),o_winch:lv=>Math.max(3,CS*OVOL(5,lv)/6),o_saw:lv=>Math.max(2,CS*OVOL(6,lv)/16),
   o_slide:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(7,lv)/3/slideA(lv))),o_pit:lv=>Math.max(1.5,CS*1.5*Math.sqrt(OVOL(8,lv)/2/Math.PI)),o_iron:lv=>Math.max(1.5,CS*Math.sqrt(OVOL(9,lv)/0.55/Math.PI))};
 Object.assign(SPECIAL,{o_wedge:{name:"削る量",val:lv=>Math.max(3,Math.round(OVOL(0,lv)*0.5)),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_stamp:{name:"削る量",val:lv=>OVOL(1,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_skip:{name:"削る量",val:lv=>OVOL(2,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_peel:{name:"削る量",val:lv=>OVOL(3,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_balloon:{name:"削る量",val:lv=>OVOL(4,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_winch:{name:"削る量",val:lv=>OVOL(5,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_saw:{name:"削る量",val:lv=>OVOL(6,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_slide:{name:"削る量",val:lv=>OVOL(7,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_pit:{name:"削る量",val:lv=>OVOL(8,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`},o_iron:{name:"削る量",val:lv=>OVOL(9,lv),txt:v=>`1発で 約<b>${fmt(v)}</b>個`}});
-SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`1発で 約<b>${fmt(v)}</b>個から、止めずに削るほど 速さは<b>青天井</b>・範囲は最大<b>2万</b>個まで広がる`};OSZ.o_dark=()=>1;
+SPECIAL.o_dark={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10,lv)*0.72)),txt:v=>`1発で 約<b>${fmt(v)}</b>個から、削り続けるほど 速さは<b>青天井</b>（手を止めても<b>6秒</b>はそのまま、そこからゆっくり戻る）・範囲は最大<b>2万</b>個まで広がる`};OSZ.o_dark=()=>1;
 ONEW3.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(20+k,lv)*0.9/n[2])),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 ONEW.forEach((n,k)=>{SPECIAL[n[1]]={name:"削る量",val:lv=>Math.max(4,Math.round(OVOL(10+k,lv)*0.9/n[2])),txt:v=>`1発で 約<b>${fmt(v)}</b>個`};OSZ[n[1]]=()=>1;});
 Object.assign(FXC,{o_wedge:0xfff0c0,o_stamp:0xffe0a0,o_skip:0xffc070,o_peel:0xe8c8a0,o_balloon:0xffffff,o_winch:0xd0e0ff,o_saw:0xffa040,o_slide:0xd8c0a0,o_pit:0xf0d8a8,o_iron:0xffffff,
@@ -2889,7 +2893,7 @@ let yasN=0,yasT=-9,odE=null,odD=null,odT=-9;
 Object.assign(OSP,{
   // ダーク加速ヤスリ: like 加速ヤスリ, but nothing stops it: speed has no ceiling (darkM), the reach of each stroke grows
   // with it up to about 20000 cells (DCAP, for the phone's sake)
-  o_dark(o){const t=clock();if(t-dkLast>=1.5)dkT0=t;dkLast=t;const m=1+0.5*(t-dkT0),V=Math.min(DCAP,o.v*Math.min(m,60)),r=Math.max(0.5,Math.cbrt(V*CS*CS*CS*2*3/(4*Math.PI)));
+  o_dark(o){const t=clock(),g=t-dkLast;dkS=g<1.5?dkS+g:dkNow(t);if(dkS<0.05)dkS=0;dkLast=t;const m=1+0.5*dkS,V=Math.min(DCAP,o.v*Math.min(m,60)),r=Math.max(0.5,Math.cbrt(V*CS*CS*CS*2*3/(4*Math.PI)));
     const L=cellsInSphere(o.hx,o.hy,o.hz,r);if(L.length>DCAP)L.length=DCAP;const gain={},at=hitCells(L,o.d,gain,o.mu,false);if(at){oGain(gain,at);progPop();if(at.n>20)vib(Math.min(40,at.n/10));}
     burst(o.hx,o.hy,o.hz,8+Math.min(30,m),1+Math.min(2,m*0.05));if(m>3)flash(o.hx,o.hy,o.hz,r*0.9,0xb040ff,0.15);},
   // 加速ヤスリ: the longer you keep filing (any rock, as long as you don't stop), the more each stroke takes (up to ×3)
