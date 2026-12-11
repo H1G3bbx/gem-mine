@@ -245,6 +245,28 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 .tcard.lock img{filter:brightness(0)}
 .mul{color:var(--gem);letter-spacing:0;font-weight:700}
 .ggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pslots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
+.pslot{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:86px;justify-content:center;font:700 12px var(--body);color:var(--fg);background:#211a29;border:1px dashed #4a3d58;border-radius:12px;padding:6px 4px}
+.pslot>b{font-size:26px;color:var(--muted)}
+.pslot.on{border:2px solid var(--gem);border-style:solid}
+.pslot.buy small{color:var(--gem);font-size:11px}
+.pslot.buy:disabled{opacity:.5}
+.pbadge{position:relative;display:inline-block;width:38px;height:38px;flex:none}
+.pbadge img{width:100%;height:100%;object-fit:contain;opacity:.9}
+.pbadge b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;text-shadow:0 0 4px #000,0 0 8px #000}
+.pnm{font-size:12px}.pnm u{text-decoration:none;color:var(--gold);font-size:10px;margin-left:3px}.pnm s{text-decoration:none;color:var(--muted);font-size:10px;margin-left:3px}
+.pud{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.25}
+.pud i{font-style:normal;white-space:nowrap}.pud .pu{color:#7fe08a}.pud .pu.dead{color:var(--muted);text-decoration:line-through}.pud .pd{color:#ff8a7a}
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+@media (orientation:landscape){.pgrid{grid-template-columns:repeat(4,1fr)}}
+.pcard{display:flex;flex-direction:column;background:#211a29;border:1px solid #2f2639;border-radius:12px;overflow:hidden}
+.pcard.on{border:2px solid var(--gem)}
+.pcard.no .pbadge b{color:var(--muted)}
+.pmain{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;font:700 12px var(--body);color:var(--fg);background:none;border:0}
+.pgemb{font:700 12px var(--body);color:#1a1205;background:var(--gold);border:0;padding:5px}
+.pcard.no .pgemb{background:var(--gem)}
+.target .poff{margin-left:auto;font:700 12px var(--body);color:var(--fg);background:#3a3144;border:0;border-radius:8px;padding:5px 10px}
+.target .pud{margin-left:auto}
 .gtile{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;font:700 11px var(--body);color:var(--fg);background:#211a29;border:1px solid #2f2639;border-radius:10px;padding:6px 2px 5px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .gtile img{width:70%;aspect-ratio:1;object-fit:contain}
 .gtile i{font-style:normal;color:var(--gem);white-space:nowrap}
@@ -275,7 +297,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   .ggrid{grid-template-columns:repeat(8,1fr)}
   #cols{grid-template-columns:repeat(8,minmax(0,1fr))}
   #ups{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
-  #ups>h3,#ups>.tgrid,#ups>.ggrid,#ups>.target,#ups>.exnote{grid-column:1/-1}
+  #ups>h3,#ups>.tgrid,#ups>.ggrid,#ups>.target,#ups>.exnote,#ups>.pslots,#ups>.pgrid{grid-column:1/-1}
   #digBtn{width:88px;height:88px}
   #throwBtn{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 118px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
   #throwBtn.solo{width:80px;height:80px;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
@@ -904,6 +926,62 @@ const exFull=t=>{if(FIST())return false;const k=EX_KIND(t);return k==="all"?["yl
 let exM={yld:1,spd:1,dmg:1};
 function computeEx(){exM={yld:exMul("yld"),spd:exMul("spd"),dmg:exMul("dmg")};}
 computeEx();
+// ---- 改造パーツ (ひげ 2026-12-11): each tool has 2 part slots (3rd slot bought once per side). A part is made from one
+// gem type: rarer gems give a bigger plus, the minus is always the same. Feeding more of that gem raises its level.
+// Any tool can use any part you own; swapping is free. Cave and outside keep their own parts (S.parts.c / S.parts.o).
+// Parts never change how the held tool looks.
+const PARTS=[
+  {k:"wide", name:"広刃",    g:"↔", up:"rng",  dn:"spd",dv:0.7},
+  {k:"fast", name:"速打ち",  g:"≫", up:"spd",  dn:"dmg",dv:0.6},
+  {k:"heavy",name:"重撃",    g:"▼", up:"dmg",  dn:"spd",dv:0.6},
+  {k:"focus",name:"一点集中",g:"◎", up:"dmg2", dn:"rng",dv:0.5},
+  {k:"greed",name:"欲張り",  g:"✚", up:"yld",  dn:"dmg",dv:0.7},
+  {k:"long", name:"長柄",    g:"⟶", up:"reach",dn:"rng",dv:0.8},
+  {k:"eye",  name:"目利き",  g:"◇", up:"rare", dn:"yld",dv:0.6},
+  {k:"chain",name:"誘爆",    g:"✸", up:"chain",dn:"spd",dv:0.5},
+];
+const PK=Object.fromEntries(PARTS.map(p=>[p.k,p]));
+const P_STAT={rng:"範囲",spd:"速さ",dmg:"威力",dmg2:"威力",yld:"原石",reach:"届く",rare:"レア",chain:"誘爆"};
+// cave specials whose number is not a size or a count (a chance, a multiplier...): 範囲 does nothing for them
+const P_NORNG={crit:1,spin:1,rapid:1,magnet:1,freeze:1,timestop:1,dimcut:1};
+const pSide=()=>S.outside?"o":"c";
+function pSt(){S.parts=S.parts&&typeof S.parts==="object"?S.parts:{};const k=pSide();
+  const s=S.parts[k]=S.parts[k]&&typeof S.parts[k]==="object"?S.parts[k]:{};s.own=s.own||{};s.sl=s.sl||{};return s;}
+const pU=(t,lv)=>(0.25+1.0*t/(GEMS.length-1))*(1+0.2*lv);          // the plus: ×1.25 (水晶) .. ×2.25 (rarest), +20% of it per level
+const pCraftC=()=>3;                                                  // gems to make a part (the last one on the shelf stays)
+const pLvC=lv=>Math.ceil(3*Math.pow(1.6,lv+1));                       // gems for the next level
+const pSlots=()=>pSt().s3?3:2;
+const pKey=()=>TOOLS[S.tool]?TOOLS[S.tool].key:"";
+const pEq=()=>{const s=pSt(),a=s.sl[pKey()];return Array.isArray(a)?a:[];};
+const pHasRng=()=>{const sp=spAct();return !!sp&&!P_NORNG[sp];};
+// the plus of one part, as {stat: value}
+function pUpOf(k,t,lv){const u=pU(t,lv),p=PK[k];switch(p.up){
+  case "rng":return {rng:1+u};case "spd":return {spd:1+u};case "dmg":return {dmg:1+2*u};case "dmg2":return {dmg:1+4*u};
+  case "yld":return {yld:1+u};case "reach":return {reach:1+0.5*u};case "rare":return {rare:Math.min(0.6,0.3*u)};case "chain":return {chain:Math.min(0.9,0.25+0.4*u)};}return {};}
+let pVer=0,pCache=null,pCK="";
+function pM(){const ck=S.tool+"|"+pVer+"|"+(S.outside?1:0);if(pCache&&pCK===ck)return pCache;
+  const m={spd:1,dmg:1,yld:1,rng:1,reach:1,rare:0,chain:0},s=pSt();
+  for(const k of pEq().slice(0,pSlots())){const o=s.own[k],p=PK[k];if(!o||!p)continue;const u=pUpOf(k,o.t,o.lv);
+    for(const q in u){if(q==="rare"||q==="chain")m[q]=Math.max(m[q],u[q]);else m[q]*=u[q];}m[p.dn]*=p.dv;}
+  pCK=ck;return pCache=m;}
+const pmTxt=v=>"×"+(v<10?v.toFixed(2):fmt(v));
+const pUpTxt=(k,t,lv)=>{const u=pUpOf(k,t,lv),q=Object.keys(u)[0],v=u[q];return q==="rare"||q==="chain"?Math.round(v*100)+"%":pmTxt(v);};
+const s3Price=()=>{const T=TOOLS[Math.min(TOOLS.length-1,S.outside?10:12)];return T?T.unlock*3:1e10;};
+// 目利き: part of every haul moves up one gem (only inside its own group: cave / cave mythic / outside / outside top)
+const gBand=t=>t<90?0:t<100?1:t<170?2:3;
+function pRare(gain){const f=pM().rare;if(!f)return gain;const out={};
+  for(const k in gain){const t=+k,n=gain[k];if(n<=0){out[t]=(out[t]||0)+n;continue;}
+    if(t+1>=GEMS.length||gBand(t+1)!==gBand(t)){out[t]=(out[t]||0)+n;continue;}
+    let m=n*f,up=Math.floor(m);if(Math.random()<m-up)up++;out[t]=(out[t]||0)+n-up;if(up)out[t+1]=(out[t+1]||0)+up;}
+  return out;}
+// 誘爆: after a hit, sometimes a second blast goes off where it landed
+function pChain(at,d,mu,V){
+  if(!at)return;
+  later(0.22,()=>{const col=0xff8a30;
+    if(O){const R=Math.min(30,Math.max(1.2,CS*Math.sqrt(Math.max(8,V)/(2*Math.PI))));
+      oSink(at.x,at.z,R,(x,z)=>Math.hypot(x-at.x,z-at.z)<=R?[2,0]:null,d,mu,{V:Math.max(8,V)});flash(at.x,at.y+0.5,at.z,R*1.1,col,0.35);}
+    else{const R=Math.min(4,1.2+0.6*V);smashAt(cellsInSphere(at.x,at.y,at.z,R),d,mu);flash(at.x,at.y,at.z,R*1.2,col,0.35);}
+    burst(at.x,at.y+0.3,at.z,24,2);vib(15);});}
 
 // ひげ: a new tool fell to 20% too soon to enjoy it. Each tool now digs at full power up to 2 grades above its own
 // (its whole first mountain, core included); past that it drops to 50%, then 1/5 per further grade.
@@ -921,8 +999,8 @@ const fullG=()=>fullTier(S.tool)+Math.min(exBreak(),breakRoom());   // hardest g
 const powerVs=g=>FIST()||fullG()>=g?1:0.5*Math.pow(0.2,g-fullG()-1);   // dig efficiency against a grade
 const hzF=v=>v<1e4?v.toFixed(1):fmt(v);
 const spdC=()=>S.outside&&S.out&&S.out.ps>0?colMul.spd/S.out.ps:colMul.spd;   // outside: only what you collected after going out counts
-const toolHz=()=>TOOLS[S.tool].hz*darkM()*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd;
-const toolYld=()=>TOOLS[S.tool].yld*(1+0.2*S.yldLv)*colMul.yld*exM.yld;
+const toolHz=()=>TOOLS[S.tool].hz*darkM()*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd*pM().spd;
+const toolYld=()=>TOOLS[S.tool].yld*(1+0.2*S.yldLv)*colMul.yld*exM.yld*pM().yld;
 const capOf=(t,lv)=>BAGS[t].c===Infinity?Infinity:Math.floor(BAGS[t].c*(1+0.2*lv));
 const handCap=()=>{const a=BAGS[S.bagT].all;return Math.floor(Math.max(a?1e6:1e5,mRate()*(a?600:300))*(1+0.2*S.bagLv));};
 const capacity=()=>handIn()?handCap():capOf(S.bagT,S.bagLv);
@@ -1110,6 +1188,7 @@ function outReset(){
   try{localStorage.setItem("gem-mine-before-out",localStorage.getItem(SAVE_KEY)||JSON.stringify(S));}catch(_){}
   S.caveSt=sidePick();   // the cave's strength, given back when you go inside again
   Object.assign(S,{pl:{},toolMax:0,tl:[],ex:[],tool:0,spdLv:0,yldLv:0,spLv:0,money:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),bagT:4,bagLv:0,feverG:0});
+  if(S.parts&&typeof S.parts==="object")delete S.parts.o;   // the outside starts with no parts
   S.out=S.out||{};S.out.ng=1;S.out.v2=1;S.out.v3=1;S.resetAt=S.savedAt=Date.now();   // a deliberate restart: an older cloud copy must not win
 }
 if(O&&!(S.out&&S.out.ng))outReset();   // saves that were already outside before this rule
@@ -2240,6 +2319,51 @@ function toolCards(){
     return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">？？？</div>`;
   })).join("")+`</div>`;
 }
+// ---- 改造パーツの画面: the tool page shows the slots; tap one → the 8 parts; tap a part's gem button → pick the gem ----
+let pSlotI=0,pKind="wide";
+const pGemImg=t=>`<img src="assets/gem_${GEMS[t].key}_cut.png?v=${AV}" alt="">`;
+const pBadge=(k,o)=>`<span class="pbadge">${o?pGemImg(o.t):""}<b>${PK[k].g}</b></span>`;
+function pArrows(k,o){const p=PK[k],dead=(p.up==="rng"&&!pHasRng());
+  return `<i class="pu${dead?" dead":""}">↑${P_STAT[p.up]}${o?" "+pUpTxt(k,o.t,o.lv):""}</i><i class="pd">↓${P_STAT[p.dn]} ×${p.dv}</i>`;}
+function pSlotsHtml(){
+  const s=pSt(),eq=pEq(),n=pSlots();let h=`<h3>パーツ</h3><div class="pslots">`;
+  for(let i=0;i<3;i++){
+    if(i>=n){h+=`<button type="button" class="pslot buy" data-up="s3" ${S.money<s3Price()?"disabled":""}><b>＋</b><small>${fmt(s3Price())}円</small></button>`;continue;}
+    const k=eq[i],o=k&&s.own[k];
+    h+=o?`<button type="button" class="pslot on" data-up="ps${i}">${pBadge(k,o)}<span class="pnm">${PK[k].name}${o.lv?`<u>Lv${o.lv}</u>`:""}</span><span class="pud">${pArrows(k,o)}</span></button>`
+       :`<button type="button" class="pslot" data-up="ps${i}"><b>＋</b></button>`;}
+  return h+`</div>`;}
+function pPickHtml(){
+  const s=pSt(),eq=pEq();
+  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button><img src="assets/${toolIcon(S.tool)}.png?v=${AV}" alt=""><b>パーツ ${pSlotI+1}</b>${eq[pSlotI]?`<button type="button" class="poff" data-up="poff">外す</button>`:""}</div><div class="pgrid">`;
+  for(const p of PARTS){const o=s.own[p.k],here=eq[pSlotI]===p.k,other=!here&&eq.slice(0,pSlots()).includes(p.k);
+    h+=`<div class="pcard${here?" on":""}${o?"":" no"}">`+
+      (o?`<button type="button" class="pmain" data-up="pon${p.k}">`:`<button type="button" class="pmain" data-up="pk${p.k}">`)+
+      `${pBadge(p.k,o)}<span class="pnm">${p.name}${o&&o.lv?`<u>Lv${o.lv}</u>`:""}${other?`<s>使用中</s>`:""}</span><span class="pud">${pArrows(p.k,o)}</span></button>`+
+      `<button type="button" class="pgemb" data-up="pk${p.k}">${o?"強化":"作る"}</button></div>`;}
+  return h+`</div>`;}
+function pGemHtml(){
+  const s=pSt(),p=PK[pKind],o=s.own[pKind];
+  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button>${pBadge(pKind,o)}<b>${p.name}</b><span class="pud">${pArrows(pKind,o)}</span></div>`;
+  h+=`<div class="ggrid">`+gemSort();
+  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const have=S.col[t]-1,same=o&&o.t===t,c=same?pLvC(o.lv):pCraftC(),nv=pUpTxt(pKind,t,same?o.lv+1:0);
+    h+=`<button type="button" class="gtile${same?" mk":""}" data-up="${same?"pg":"pr"}${t}" ${have<c?"disabled":""}>${pGemImg(t)}<i>↑${nv}</i>${same?`<u>Lv${o.lv}</u>`:o?`<u>↺</u>`:""}<em>${fmt(have)}/${fmt(c)}</em></button>`;});
+  return h+`</div>`;}
+function pBuy(id){const s=pSt();
+  if(id==="pback"){shopView=shopView==="pgem"?"parts":"detail";return false;}
+  if(id.startsWith("ps")){pSlotI=+id.slice(2);shopView="parts";return false;}
+  if(id==="poff"){const a=pEq().slice();a[pSlotI]=null;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
+  if(id.startsWith("pon")){const k=id.slice(3);if(!s.own[k])return false;const a=pEq().slice();
+    for(let i=0;i<a.length;i++)if(a[i]===k)a[i]=null;a[pSlotI]=k;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
+  if(id.startsWith("pk")){pKind=id.slice(2);shopView="pgem";return false;}
+  const t=+id.slice(2);if(!GEMS[t]||!PK[pKind])return false;
+  if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(o.lv);if(S.col[t]-1<c)return false;
+    S.col[t]-=c;o.lv++;pVer++;computeColMul();updateShelf();return true;}
+  if(id.startsWith("pr")){const c=pCraftC();if(S.col[t]-1<c)return false;const was=s.own[pKind];
+    S.col[t]-=c;s.own[pKind]={t,lv:0};pVer++;computeColMul();updateShelf();
+    if(!was){const a=pEq().slice();if(!a[pSlotI]&&!a.includes(pKind)){a[pSlotI]=pKind;s.sl[pKey()]=a;}}   // a new part goes straight into the slot you came from
+    return true;}
+  return false;}
 function renderShop(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===shopTab));
   const T=TOOLS[S.tool],B=BAGS[S.bagT],nb=BAGS[S.bagT+1];
@@ -2247,12 +2371,13 @@ function renderShop(){
   let h="";
   if(shopTab==="tool"&&shopView==="list")h+=toolCards();
   if(shopTab==="tool"&&shopView==="detail"){
-    const hzN=T.hz*(1+0.1*(S.spdLv+1))*spdC()*exM.spd*(spAct()==="spin"?spVal():1),yN=T.yld*(1+0.2*(S.yldLv+1))*colMul.yld*exM.yld;
+    const hzN=T.hz*darkM()*(1+0.1*(S.spdLv+1))*spdC()*exM.spd*(spAct()==="spin"?spVal():1)*pM().spd,yN=T.yld*(1+0.2*(S.yldLv+1))*colMul.yld*exM.yld*pM().yld;
     h+=`<div class="target"><button type="button" class="back" data-up="back">◀</button><img src="assets/${ti}.png?v=${AV}" alt=""><b>${T.name}</b></div>`;
     h+=row({id:"spd",icon:ti,name:"速さ",lv:S.spdLv,max:LV_MAX,pips:pips(S.spdLv),eff:S.spdLv<LV_MAX?`<b>${hzF(toolHz())}</b> → <b>${hzF(hzN)}</b> 回/秒`:`<b>${hzF(toolHz())}</b> 回/秒`,price:S.spdLv<LV_MAX?cost.spd():null});
     h+=row({id:"yld",icon:ti,name:"獲得量",lv:S.yldLv,max:LV_MAX,pips:pips(S.yldLv),eff:S.yldLv<LV_MAX?`<b>×${fmt(toolYld())}</b> → <b>×${fmt(yN)}</b>`:`<b>×${fmt(toolYld())}</b>`,price:S.yldLv<LV_MAX?cost.yld():null});
     if(T.sp){const SP=SPECIAL[T.sp],now=SP.val(S.spLv);
       h+=row({id:"sp",icon:ti,name:SP.name,lv:S.spLv,max:LV_MAX,pips:pips(S.spLv),eff:SP.txt(now),price:S.spLv<LV_MAX?cost.sp():null});}
+    h+=pSlotsHtml();
     const mx=v=>!FIST()&&v>=EX_CAP?"MAX":"×"+(v<100?v.toFixed(2):fmt(v));
     {const b=Math.min(exBreak(),breakRoom());
     h+=`<h3>宝石で強化　<span class="mul">速さ${mx(exM.spd)}　獲得量${mx(exM.yld)}　威力${mx(exM.dmg)}${b?`（硬さ${fullTier(S.tool)+b+1}まで全力）`:""}</span></h3>`;}
@@ -2271,6 +2396,8 @@ function renderShop(){
     {const un=GEMS.filter((_,t)=>gemSeen(t)&&!S.col[t]).length;if(un)h+=`<div class="gtile no"><img src="assets/gem_quartz_cut.png?v=${AV}" alt=""><i>？×${un}</i></div>`;}
     h+=`</div>`;
   }
+  if(shopTab==="tool"&&shopView==="parts")h+=pPickHtml();
+  if(shopTab==="tool"&&shopView==="pgem")h+=pGemHtml();
   if(shopTab==="etc"){
     h+=`<h3>回収：${B.name}</h3>`;
     if(B.direct){const rN=B.r*(1+0.1*(S.bagLv+1));
@@ -2321,6 +2448,8 @@ function buyUp(id){
   if(id.startsWith("ex")){const t=+id.slice(2),lv=exLv(S.tool,t),c=exCost(t,lv);if(S.col[t]-1<c||exFull(t))return false;
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
+  if(/^p(s\d|on|k|g\d|r\d|back|off)/.test(id))return pBuy(id);
+  if(id==="s3"){const s=pSt();if(s.s3||!buy(s3Price()))return false;s.s3=1;pVer++;return true;}
   if(id==="sort"){flipSort();return false;}
   if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q))equip(q);return false;}
   const L0=[S.compLv,S.mpol,S.three,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
@@ -2344,7 +2473,7 @@ let holdUp=null;
 const doBuy=id=>{const r=buyUp(id);save();renderShop();hud();if(r){try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}}return r;};
 ups.addEventListener("pointerdown",e=>{
   const b=e.target.closest("button[data-up]");if(!b||b.disabled)return;
-  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort");
+  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort"||(id[0]==="p"&&!id.startsWith("pg"))||id==="s3");
   holdUp={id,rep,x:e.clientX,y:e.clientY,pid:e.pointerId,t0:performance.now(),next:performance.now()+450,held:false};
 });
 window.addEventListener("pointermove",e=>{if(holdUp&&e.pointerId===holdUp.pid&&!holdUp.held&&Math.hypot(e.clientX-holdUp.x,e.clientY-holdUp.y)>10)holdUp=null;});
@@ -2378,7 +2507,7 @@ $("ngBtn").addEventListener("click",async e=>{
     catch(_){e.target.textContent="今はつながらん。あとでもう一回";setTimeout(()=>{e.target.textContent="強くてニューゲーム（2回押す）";},3000);return;}}
   const keep={sens:S.sens,hfov:S.hfov,panini:S.panini,autoDig:S.autoDig,ougi:S.ougi||0,three:!!S.three,mpol:!!S.mpol,found:S.found.slice(),
     ngBak:(S.ngBak||[]).concat(bak?[bak]:[]).slice(-3),loop:S.loop+1};
-  Object.assign(S,{pl:{},toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,goal2:false,outside:false,out:null},keep);
+  Object.assign(S,{pl:{},parts:{},toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,goal2:false,outside:false,out:null},keep);
   S.resetAt=S.savedAt=Date.now();   // a deliberate restart: the cloud copy of the old run must not win over it
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());});
@@ -2439,7 +2568,7 @@ digBtn.hidden=!!S.autoDig;
 let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
-  Object.assign(S,{pl:{},toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
+  Object.assign(S,{pl:{},parts:{},toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
   S.ct=GEMS.map(()=>0);try{localStorage.removeItem("gem-mine-ct2");}catch(_){}
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
@@ -2488,7 +2617,7 @@ function dropFrom(q,gain,mult){
   gain[t]=(gain[t]||0)+n;
 }
 function spawnGain(gain,at){
-  feedRate(gain);
+  gain=pRare(gain);feedRate(gain);
   let top=-1;for(const t in gain)if(+t>top)top=+t;
   if(top>=0&&GEMS[top].fx>=2){burst(at.x,at.y,at.z,50,2);try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}}
   const dx=P.x-at.x,dz=P.z-at.z,l=Math.hypot(dx,dz)||1;
@@ -2654,7 +2783,7 @@ const fistWind=()=>{const L=fistL(),o=S.ougi||0;return {
   fan:o>=4?Math.max(3,3+Math.floor((L-8)/1.5)):1,       // number of blades
   spread:o>=4?Math.min(Math.PI*0.9,0.25+0.06*(L-8)):0,  // fan angle
   waves:o>=5?Math.max(1,1+Math.floor((L-16)/2)):0};};   // extra waves after each punch
-const reachOf=()=>FIST()?fistWind().reach:spAct()==="jet"?Math.max(spVal(),TOOLS[S.tool].reach):TOOLS[S.tool].reach;
+const reachOf=()=>(FIST()?fistWind().reach:spAct()==="jet"?Math.max(spVal(),TOOLS[S.tool].reach):TOOLS[S.tool].reach)*pM().reach;
 function checkOugi(){
   if(!FIST()||S.spdLv<LV_MAX||S.yldLv<LV_MAX)return;
   const o=S.ougi||0;if(o<OUGI.length&&exM.dmg>=OUGI[o].need){S.ougi=o+1;revealQ.push({ougi:o});if(!revealOn)nextReveal();save();}
@@ -2727,7 +2856,7 @@ function oSinkNow(g,d,mu,opt,all){
 // ひげ: stones falling out of the rock and getting sucked in is half the fun, so outside tools still drop real stones.
 // They pop out where the rock broke (a few piles per gem, spread a little) instead of being thrown at your face.
 function oGain(gain,p){
-  feedRate(gain);
+  gain=pRare(gain);feedRate(gain);
   for(const k in gain){const t=+k;let n=gain[k];if(n<=0)continue;
     {const c=ctDigBig(t);if(c){const a=Math.random()*Math.PI*2;bigDrop(t,c,p.x+Math.cos(a),Math.max(0.5,p.y)+0.3,p.z+Math.sin(a),Math.cos(a)*1.5,4,Math.sin(a)*1.5,0.25);if(--n<=0)continue;}}
     const m=Math.min(3,n);
@@ -3089,8 +3218,11 @@ function oDigInput(){const sa=spAct(),h=O&&MAN()?OHOLD[sa]:null;
   const g=$("oni");if(g){const on=O&&sa==="o_onigiri";g.hidden=!on;if(on)g.style.setProperty("--p",(oniE/ONI_N*100).toFixed(0)+"%");g.classList.toggle("full",oniE>=ONI_N);}
   return !!(h&&h.noFire);}
 let streak=0,lastQ=-1,wheelA=0,stopL=[],pet=null,tornado=null;
-function dig(){
-  const T=TOOLS[S.tool],SPA=spAct(),v=SPA?spVal():0,d=T.dmg*exM.dmg*digMul,mu=digMul,col=FXC[T.sp]||0xffe0a0;swing=1;
+// 誘爆 parts: dig() remembers where the hit landed and how big it was, then maybe sets off a second blast there
+let pAt=null,pV=0;
+function dig(){pAt=null;pV=0;digCore();const pm=pM();if(pm.chain&&pAt&&Math.random()<pm.chain)pChain(pAt,TOOLS[S.tool].dmg*exM.dmg*pm.dmg*digMul,digMul,pV);}
+function digCore(){
+  const T=TOOLS[S.tool],SPA=spAct(),pm=pM(),v=SPA?spVal()*(P_NORNG[SPA]?1:pm.rng):0,d=T.dmg*exM.dmg*pm.dmg*digMul,mu=digMul,col=FXC[T.sp]||0xffe0a0;swing=1;
   camera.getWorldDirection(fwd);
   const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
   if(SPA==="wide"){ // shave a slab in front of you: every cell up to 3m high, width = special
@@ -3106,14 +3238,14 @@ function dig(){
   if(SPA==="jet"||SPA==="laser"){ // a beam straight along the view that pierces N cells (rock breaks from any side now)
     const reach=reachOf(),pierce=SPA==="jet"?Math.round(3+v-7):v,ey=EYE(),list=[];let end=reach;
     rayCells(reach,(c,l,t)=>{list.push({c,l});end=t;return list.length>=pierce;});
-    jetTo.set(P.x+fwd.x*end,ey+fwd.y*end,P.z+fwd.z*end);jetFx=0.12;beam.material.color.set(col);if(list.length)smashAt(list,d,mu);return;
+    jetTo.set(P.x+fwd.x*end,ey+fwd.y*end,P.z+fwd.z*end);pAt={x:jetTo.x,y:jetTo.y,z:jetTo.z};pV=1;jetFx=0.12;beam.material.color.set(col);if(list.length)smashAt(list,d,mu);return;
   }
   let q,hx,hy,hz,H;
   if(hit){q=idx(hit.c,hit.l);cellPos(q,tmpV);hx=tmpV.x;hy=tmpV.y;hz=tmpV.z;H={c:hit.c,l:hit.l};}
   else{hx=fa.x;hy=fa.y;hz=fa.z;H=fa.ok?{c:fa.c,l:fa.l}:{c:-1,l:-1};q=H.c>=0?idx(H.c,H.l):-1;}
-  oAimY=hy;
+  oAimY=hy;pAt={x:hx,y:hy,z:hz};pV=SPA&&!P_NORNG[SPA]?v:0;
   const ball=(x,y,z,r,dm,cl,dur)=>{const L=cellsInSphere(x,y,z,r);const at=smashAt(L,dm,mu);flash(x,y,z,r*1.3,cl||col,dur||0.35);return at;};
-  if(OSP[SPA]){const vv=ONK[SPA]?Math.min(SPA==="o_dark"?1e9:OCAP,v*(ONF[SPA]||1)/oTough(H)):v*(OVK[SPA]||1);OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:vv,s:OSZ[SPA](S.spLv),H});return;}
+  if(OSP[SPA]){const vv=ONK[SPA]?Math.min(SPA==="o_dark"?1e9:OCAP,v*(ONF[SPA]||1)/oTough(H)):v*(OVK[SPA]||1);pV=vv;OSP[SPA]({hx,hy,hz,fx,fz,rx,rz,d,mu,v:vv,s:OSZ[SPA](S.spLv),H});return;}
   switch(SPA){
   case "crit":{let dm=d,m=mu;if(Math.random()<v){dm*=8;m*=3;burst(hx,hy,hz,24,1.8);shake=.12;flash(hx,hy,hz,0.9,col,0.25);}const at=smashAt([H],dm,m);if(at)burst(at.x,at.y,at.z,8,1.2);return;}
   case "area":{const L=cellsInSphere(hx,hy,hz,v);L.push(H);const at=smashAt(L,d,mu);if(at)burst(at.x,at.y,at.z,8+at.n*2,1.2);return;}
