@@ -257,6 +257,11 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 .pnm{font-size:12px}.pnm u{text-decoration:none;color:var(--gold);font-size:10px;margin-left:3px}.pnm s{text-decoration:none;color:var(--muted);font-size:10px;margin-left:3px}
 .pud{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.25}
 .pud i{font-style:normal;white-space:nowrap}.pud .pu{color:#7fe08a}.pud .pu.dead{color:var(--muted);text-decoration:line-through}.pud .pd{color:#ff8a7a}
+.pgemb{display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.pgemb small{font-size:10px;font-weight:700}
+.pcard .pgemb:not(.ok){background:#3a3144!important;color:var(--muted)}
+.pcard .pgemb.ok{background:var(--gold)!important;color:#1a1205}
+.gtile.short{opacity:.55}.gtile.short em{background:#3a3144;color:#ff8a7a}
 .pcost{grid-column:1/-1;display:flex;gap:14px;justify-content:flex-end;font-size:12px;color:var(--muted);margin:4px 2px}.pcost b{color:var(--gold)}.pcost .no b{color:#ff8a7a}
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 @media (orientation:landscape){.pgrid{grid-template-columns:repeat(4,1fr)}}
@@ -2350,6 +2355,10 @@ function pSlotsHtml(){
     h+=o?`<button type="button" class="pslot on" data-up="ps${i}">${pBadge(k,o)}<span class="pnm">${PK[k].name}${o.lv?`<u>Lv${o.lv}</u>`:""}</span><span class="pud">${pArrows(k,o)}</span></button>`
        :`<button type="button" class="pslot" data-up="ps${i}"><b>＋</b></button>`;}
   return h+`</div>`;}
+// ひげ: you couldn't tell whether a part could be made. Every button and gem now shows if you have enough.
+const pGemOk=t=>S.col[t]-1>=pCraftC(t);
+const pCanMake=()=>S.money>=pMoney(0)&&GEMS.some((_,t)=>S.col[t]&&pGemOk(t));
+const pCanLv=k=>{const o=pSt().own[k];return !!o&&S.money>=pMoney(o.lv+1)&&S.col[o.t]-1>=pLvC(o.t,o.lv);};
 function pPickHtml(){
   const s=pSt(),eq=pEq();
   let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button><img src="assets/${toolIcon(S.tool)}.png?v=${AV}" alt=""><b>パーツ ${pSlotI+1}</b>${eq[pSlotI]?`<button type="button" class="poff" data-up="poff">外す</button>`:""}</div><div class="pgrid">`;
@@ -2357,7 +2366,8 @@ function pPickHtml(){
     h+=`<div class="pcard${here?" on":""}${o?"":" no"}">`+
       (o?`<button type="button" class="pmain" data-up="pon${p.k}">`:`<button type="button" class="pmain" data-up="pk${p.k}">`)+
       `${pBadge(p.k,o)}<span class="pnm">${p.name}${o&&o.lv?`<u>Lv${o.lv}</u>`:""}${other?`<s>使用中</s>`:""}</span><span class="pud">${pArrows(p.k,o)}</span></button>`+
-      `<button type="button" class="pgemb" data-up="pk${p.k}">${o?"強化":"作る"}</button></div>`;}
+      (()=>{const ok=o?pCanLv(p.k):pCanMake(),m=o?pMoney(o.lv+1):pMoney(0);
+        return `<button type="button" class="pgemb${ok?" ok":""}" data-up="pk${p.k}">${o?"強化":"作る"} ${fmt(m)}円${ok?"":"<small>足りない</small>"}</button></div>`;})();}
   return h+`</div>`;}
 // ひげ 2026-12-11: tapping another gem used to remake the part at once and the old one was gone. Now the gem is chosen
 // only when the part is made (tap a gem = pick it, then 作る), and a made part only shows its own gem to level up.
@@ -2370,11 +2380,13 @@ function pGemHtml(){
     h+=row({id:"pg"+t,icon:`gem_${GEMS[t].key}_cut`,name:"強化",lv:o.lv,eff:`↑${P_STAT[p.up]} <b>${pUpTxt(pKind,t,o.lv)}</b> → <b>${pUpTxt(pKind,t,o.lv+1)}</b>`+gemTx(t,c),price:m,dis:S.col[t]-1<c||S.money<m});
     return h;}
   if(pSel>=0&&!S.col[pSel])pSel=-1;
+  {const m=pMoney(0);h+=`<div class="pcost"><span class="${S.money<m?"no":""}">お金 <b>${fmt(S.money)}</b> / ${fmt(m)}円</span></div>`;}
   if(pSel>=0){const t=pSel,c=pCraftC(t),m=pMoney(0);
     h+=row({id:"pr"+t,icon:`gem_${GEMS[t].key}_cut`,name:"作る",eff:`↑${P_STAT[p.up]} <b>${pUpTxt(pKind,t,0)}</b>`+gemTx(t,c),price:m,dis:S.col[t]-1<c||S.money<m,cls:"next"});}
   h+=`<div class="ggrid">`+gemSort();
   ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;
-    h+=`<button type="button" class="gtile${t===pSel?" mk":""}" data-up="psel${t}">${pGemImg(t)}<i>↑${pUpTxt(pKind,t,0)}</i></button>`;});
+    const ok=pGemOk(t);
+    h+=`<button type="button" class="gtile${t===pSel?" mk":""}${ok?"":" short"}" data-up="psel${t}">${pGemImg(t)}<i>↑${pUpTxt(pKind,t,0)}</i><em>${fmt(Math.max(0,S.col[t]-1))}/${fmt(pCraftC(t))}</em></button>`;});
   return h+`</div>`;}
 function pBuy(id){const s=pSt();
   if(id==="pback"){shopView=shopView==="pgem"?"parts":"detail";return false;}
