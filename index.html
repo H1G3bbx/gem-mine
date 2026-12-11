@@ -259,6 +259,9 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
 .pud i{font-style:normal;white-space:nowrap}.pud .pu{color:#7fe08a}.pud .pu.dead{color:var(--muted);text-decoration:line-through}.pud .pd{color:#ff8a7a}
 .pgemb{display:flex;flex-direction:column;align-items:center;line-height:1.2}
 .pgemb small{font-size:10px;font-weight:700}
+.pst{font-size:11px;color:var(--muted);margin-top:2px}.pcard.on .pst{color:var(--gem)}
+.pcard.full .pmain{opacity:.5}
+.pcnt{margin-left:auto;font-size:13px;color:var(--muted)}.pcnt b{font-size:15px;color:var(--gem)}.pcnt.full b{color:var(--gold)}
 .pcard .pgemb:not(.ok){background:#3a3144!important;color:var(--muted)}
 .pcard .pgemb.ok{background:var(--gold)!important;color:#1a1205}
 .gtile.short{opacity:.55}.gtile.short em{background:#3a3144;color:#ff8a7a}
@@ -2356,53 +2359,53 @@ function pSlotsHtml(){
        :`<button type="button" class="pslot" data-up="ps${i}"><b>＋</b></button>`;}
   return h+`</div>`;}
 // ひげ: you couldn't tell whether a part could be made. Every button and gem now shows if you have enough.
+// ひげ 2026-12-11: the first version could not be explained. Now it is 3 steps:
+//  1) tap a part slot on the tool page → the 8 parts
+//  2) tap a part = 付ける / 外す (only into free slots; full = greyed "枠がいっぱい"). No part yet → 作る → tap a gem = made.
+//  3) 強化 is the button on the part's card (price and gems shown; gold = you can, grey = not enough).
 const pGemOk=t=>S.col[t]-1>=pCraftC(t);
 const pCanMake=()=>S.money>=pMoney(0)&&GEMS.some((_,t)=>S.col[t]&&pGemOk(t));
 const pCanLv=k=>{const o=pSt().own[k];return !!o&&S.money>=pMoney(o.lv+1)&&S.col[o.t]-1>=pLvC(o.t,o.lv);};
+const pOnN=()=>pEq().slice(0,pSlots()).filter(Boolean).length;
+const pSmallGem=t=>pGemImg(t).replace("<img ",'<img style="width:16px;height:16px;vertical-align:middle" ');
 function pPickHtml(){
-  const s=pSt(),eq=pEq();
-  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button><img src="assets/${toolIcon(S.tool)}.png?v=${AV}" alt=""><b>パーツ ${pSlotI+1}</b>${eq[pSlotI]?`<button type="button" class="poff" data-up="poff">外す</button>`:""}</div><div class="pgrid">`;
-  for(const p of PARTS){const o=s.own[p.k],here=eq[pSlotI]===p.k,other=!here&&eq.slice(0,pSlots()).includes(p.k);
-    h+=`<div class="pcard${here?" on":""}${o?"":" no"}">`+
-      (o?`<button type="button" class="pmain" data-up="pon${p.k}">`:`<button type="button" class="pmain" data-up="pk${p.k}">`)+
-      `${pBadge(p.k,o)}<span class="pnm">${p.name}${o&&o.lv?`<u>Lv${o.lv}</u>`:""}${other?`<s>使用中</s>`:""}</span><span class="pud">${pArrows(p.k,o)}</span></button>`+
-      (()=>{const ok=o?pCanLv(p.k):pCanMake(),m=o?pMoney(o.lv+1):pMoney(0);
-        return `<button type="button" class="pgemb${ok?" ok":""}" data-up="pk${p.k}">${o?"強化":"作る"} ${fmt(m)}円${ok?"":"<small>足りない</small>"}</button></div>`;})();}
+  const s=pSt(),eq=pEq().slice(0,pSlots()),n=pOnN(),full=n>=pSlots();
+  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button><img src="assets/${toolIcon(S.tool)}.png?v=${AV}" alt=""><b>パーツ</b><span class="pcnt${full?" full":""}">付けてる <b>${n} / ${pSlots()}</b></span></div><div class="pgrid">`;
+  for(const p of PARTS){const o=s.own[p.k],on=eq.includes(p.k);
+    let st,cls="",act;
+    if(!o){st="まだ持ってない";cls=" no";act=`pk${p.k}`;}
+    else if(on){st="✓ 付けてる（タップで外す）";cls=" on";act=`ptg${p.k}`;}
+    else if(full){st="枠がいっぱい";cls=" full";act="";}
+    else{st="タップで付ける";act=`ptg${p.k}`;}
+    h+=`<div class="pcard${cls}"><button type="button" class="pmain" ${act?`data-up="${act}"`:"disabled"}>${pBadge(p.k,o)}<span class="pnm">${p.name}${o?`<u>Lv${o.lv}</u>`:""}</span><span class="pud">${pArrows(p.k,o)}</span><span class="pst">${st}</span></button>`;
+    if(o){const ok=pCanLv(p.k),c=pLvC(o.t,o.lv);
+      h+=`<button type="button" class="pgemb${ok?" ok":""}" data-up="plv${p.k}" ${ok?"":"disabled"}><b>強化 → Lv${o.lv+1}</b><small>${fmt(pMoney(o.lv+1))}円 ・ ${pSmallGem(o.t)} ${fmt(Math.max(0,S.col[o.t]-1))}/${fmt(c)}</small></button>`;}
+    else{const ok=pCanMake();
+      h+=`<button type="button" class="pgemb${ok?" ok":""}" data-up="pk${p.k}"><b>作る</b><small>${fmt(pMoney(0))}円 ・ 宝石${ok?"":"　足りない"}</small></button>`;}
+    h+=`</div>`;}
   return h+`</div>`;}
-// ひげ 2026-12-11: tapping another gem used to remake the part at once and the old one was gone. Now the gem is chosen
-// only when the part is made (tap a gem = pick it, then 作る), and a made part only shows its own gem to level up.
-let pSel=-1;
+// making a part: tap a gem and it is made right away (gold = enough, dim = not enough)
 function pGemHtml(){
-  const s=pSt(),p=PK[pKind],o=s.own[pKind];
-  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button>${pBadge(pKind,o)}<b>${p.name}</b><span class="pud">${pArrows(pKind,o)}</span></div>`;
-  const gemTx=(t,c)=>`<br>${pGemImg(t).replace("<img ",'<img style="width:18px;height:18px;vertical-align:middle" ')} <b>${fmt(Math.max(0,S.col[t]-1))}</b> / ${fmt(c)}個`;
-  if(o){const t=o.t,c=pLvC(t,o.lv),m=pMoney(o.lv+1);
-    h+=row({id:"pg"+t,icon:`gem_${GEMS[t].key}_cut`,name:"強化",lv:o.lv,eff:`↑${P_STAT[p.up]} <b>${pUpTxt(pKind,t,o.lv)}</b> → <b>${pUpTxt(pKind,t,o.lv+1)}</b>`+gemTx(t,c),price:m,dis:S.col[t]-1<c||S.money<m});
-    return h;}
-  if(pSel>=0&&!S.col[pSel])pSel=-1;
-  {const m=pMoney(0);h+=`<div class="pcost"><span class="${S.money<m?"no":""}">お金 <b>${fmt(S.money)}</b> / ${fmt(m)}円</span></div>`;}
-  if(pSel>=0){const t=pSel,c=pCraftC(t),m=pMoney(0);
-    h+=row({id:"pr"+t,icon:`gem_${GEMS[t].key}_cut`,name:"作る",eff:`↑${P_STAT[p.up]} <b>${pUpTxt(pKind,t,0)}</b>`+gemTx(t,c),price:m,dis:S.col[t]-1<c||S.money<m,cls:"next"});}
+  const p=PK[pKind],m=pMoney(0);
+  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button>${pBadge(pKind,null)}<b>${p.name}を作る</b><span class="pud">${pArrows(pKind,null)}</span></div>`;
+  h+=`<div class="pcost"><span>宝石をタップで完成</span><span class="${S.money<m?"no":""}">お金 <b>${fmt(S.money)}</b> / ${fmt(m)}円</span></div>`;
   h+=`<div class="ggrid">`+gemSort();
-  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;
-    const ok=pGemOk(t);
-    h+=`<button type="button" class="gtile${t===pSel?" mk":""}${ok?"":" short"}" data-up="psel${t}">${pGemImg(t)}<i>↑${pUpTxt(pKind,t,0)}</i><em>${fmt(Math.max(0,S.col[t]-1))}/${fmt(pCraftC(t))}</em></button>`;});
+  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const ok=pGemOk(t)&&S.money>=m;
+    h+=`<button type="button" class="gtile${ok?"":" short"}" data-up="pr${t}" ${ok?"":"disabled"}>${pGemImg(t)}<i>↑${pUpTxt(pKind,t,0)}</i><em>${fmt(Math.max(0,S.col[t]-1))}/${fmt(pCraftC(t))}</em></button>`;});
   return h+`</div>`;}
 function pBuy(id){const s=pSt();
   if(id==="pback"){shopView=shopView==="pgem"?"parts":"detail";return false;}
-  if(id.startsWith("ps")){pSlotI=+id.slice(2);shopView="parts";return false;}
-  if(id==="poff"){const a=pEq().slice();a[pSlotI]=null;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
-  if(id.startsWith("pon")){const k=id.slice(3);if(!s.own[k])return false;const a=pEq().slice();
-    for(let i=0;i<a.length;i++)if(a[i]===k)a[i]=null;a[pSlotI]=k;s.sl[pKey()]=a;pVer++;shopView="detail";return true;}
-  if(id.startsWith("pk")){pKind=id.slice(2);pSel=-1;shopView="pgem";return false;}
-  if(id.startsWith("psel")){pSel=+id.slice(4);return false;}
-  const t=+id.slice(2);if(!GEMS[t]||!PK[pKind])return false;
-  if(id.startsWith("pg")){const o=s.own[pKind];if(!o||o.t!==t)return false;const c=pLvC(t,o.lv),m=pMoney(o.lv+1);if(S.col[t]-1<c||S.money<m)return false;
-    S.col[t]-=c;S.money-=m;o.lv++;pVer++;computeColMul();updateShelf();return true;}
-  if(id.startsWith("pr")){const c=pCraftC(t),m=pMoney(0);if(s.own[pKind]||S.col[t]-1<c||S.money<m)return false;const was=s.own[pKind];
-    S.col[t]-=c;S.money-=m;s.own[pKind]={t,lv:0};pVer++;computeColMul();updateShelf();
-    if(!was){const a=pEq().slice();if(!a[pSlotI]&&!a.includes(pKind)){a[pSlotI]=pKind;s.sl[pKey()]=a;}}   // a new part goes straight into the slot you came from
-    return true;}
+  if(id.startsWith("ps")){shopView="parts";return false;}
+  if(id.startsWith("ptg")){const k=id.slice(3);if(!s.own[k])return false;const a=pEq().slice(0,pSlots());while(a.length<pSlots())a.push(null);
+    const i=a.indexOf(k);if(i>=0)a[i]=null;else{const f=a.indexOf(null);if(f<0)return false;a[f]=k;}
+    s.sl[pKey()]=a;pVer++;return true;}
+  if(id.startsWith("plv")){const k=id.slice(3),o=s.own[k];if(!o)return false;const c=pLvC(o.t,o.lv),m=pMoney(o.lv+1);
+    if(S.col[o.t]-1<c||S.money<m)return false;S.col[o.t]-=c;S.money-=m;o.lv++;pVer++;computeColMul();updateShelf();return true;}
+  if(id.startsWith("pk")){pKind=id.slice(2);if(s.own[pKind])return false;shopView="pgem";return false;}
+  if(id.startsWith("pr")){const t=+id.slice(2);if(!GEMS[t]||!PK[pKind]||s.own[pKind])return false;const c=pCraftC(t),m=pMoney(0);
+    if(S.col[t]-1<c||S.money<m)return false;S.col[t]-=c;S.money-=m;s.own[pKind]={t,lv:0};
+    const a=pEq().slice(0,pSlots());while(a.length<pSlots())a.push(null);const f=a.indexOf(null);if(f>=0){a[f]=pKind;s.sl[pKey()]=a;}   // a new part goes on if there is room
+    pVer++;computeColMul();updateShelf();shopView="parts";return true;}
   return false;}
 function renderShop(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===shopTab));
@@ -2488,7 +2491,7 @@ function buyUp(id){
   if(id.startsWith("ex")){const t=+id.slice(2),lv=exLv(S.tool,t),c=exCost(t,lv);if(S.col[t]-1<c||exFull(t))return false;
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
-  if(/^p(s\d|sel|on|k|g\d|r\d|back|off)/.test(id))return pBuy(id);
+  if(/^p(s\d|tg|lv|k|r\d|back)/.test(id))return pBuy(id);
   if(id==="s3"){const s=pSt();if(s.s3||!buy(s3Price()))return false;s.s3=1;pVer++;return true;}
   if(id==="sort"){flipSort();return false;}
   if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q))equip(q);return false;}
@@ -2513,7 +2516,7 @@ let holdUp=null;
 const doBuy=id=>{const r=buyUp(id);save();renderShop();hud();if(r){try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}}return r;};
 ups.addEventListener("pointerdown",e=>{
   const b=e.target.closest("button[data-up]");if(!b||b.disabled)return;
-  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort"||(id[0]==="p"&&!id.startsWith("pg"))||id==="s3");
+  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort"||(id[0]==="p"&&!id.startsWith("plv"))||id==="s3");
   holdUp={id,rep,x:e.clientX,y:e.clientY,pid:e.pointerId,t0:performance.now(),next:performance.now()+450,held:false};
 });
 window.addEventListener("pointermove",e=>{if(holdUp&&e.pointerId===holdUp.pid&&!holdUp.held&&Math.hypot(e.clientX-holdUp.x,e.clientY-holdUp.y)>10)holdUp=null;});
