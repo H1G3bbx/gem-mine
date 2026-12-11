@@ -948,9 +948,16 @@ const PARTS=[
   {k:"long", name:"長柄",    g:"⟶", up:"reach",dn:"rng",dv:0.8},
   {k:"eye",  name:"目利き",  g:"◇", up:"rare", dn:"yld",dv:0.6},
   {k:"chain",name:"誘爆",    g:"✸", up:"chain",dn:"spd",dv:0.5},
+  // ひげ 2026-12-11: parts only for one kind of tool. 多連装 = tools that shoot something, 残像の腕 = tools you hit with by hand.
+  {k:"multi",name:"多連装",  g:"⁂", up:"shots",dn:"spd",dv:0.6,only:"shoot"},
+  {k:"echo", name:"残像の腕",g:"≋", up:"echo", dn:"reach",dv:0.7,only:"hand"},
 ];
+const P_SHOOT={boomerang:1,dynamite:1,waterjet:1,laser:1,o_skip:1,o_rifle:1,o_minigun:1,o_rocket:1};
+const P_HAND={fist:1,chisel:1,hammer:1,pickaxe:1,shovel:1,twinpick:1,drill:1,jackhammer:1,chainsaw:1,
+  o_wedge:1,o_saw:1,o_yasuri:1,o_tagane:1,o_brooch:1,o_punch:1,o_houki:1,o_drill:1,o_click:1,o_dark:1};
+const pFits=k=>{const o=PK[k]&&PK[k].only;if(!o)return true;const key=TOOLS[S.tool]&&TOOLS[S.tool].key;return o==="shoot"?!!P_SHOOT[key]:!!P_HAND[key];};
 const PK=Object.fromEntries(PARTS.map(p=>[p.k,p]));
-const P_STAT={rng:"範囲",spd:"速さ",dmg:"威力",dmg2:"威力",yld:"原石",reach:"届く",rare:"レア",chain:"誘爆"};
+const P_STAT={shots:"1発の玉",echo:"残像",rng:"範囲",spd:"速さ",dmg:"威力",dmg2:"威力",yld:"原石",reach:"届く",rare:"レア",chain:"誘爆"};
 // cave specials whose number is not a size or a count (a chance, a multiplier...): 範囲 does nothing for them
 const P_NORNG={crit:1,spin:1,rapid:1,magnet:1,freeze:1,timestop:1,dimcut:1};
 const pSide=()=>S.outside?"o":"c";
@@ -975,15 +982,17 @@ const pHasRng=()=>{const sp=spAct();return !!sp&&!P_NORNG[sp];};
 // the plus of one part, as {stat: value}
 function pUpOf(k,t,lv){const u=pU(t,lv),p=PK[k];switch(p.up){
   case "rng":return {rng:1+u};case "spd":return {spd:1+u};case "dmg":return {dmg:1+2*u};case "dmg2":return {dmg:1+4*u};
-  case "yld":return {yld:1+u};case "reach":return {reach:1+0.5*u};case "rare":return {rare:Math.min(0.6,0.3*u)};case "chain":return {chain:Math.min(0.9,0.25+0.4*u)};}return {};}
+  case "yld":return {yld:1+u};case "reach":return {reach:1+0.5*u};case "rare":return {rare:Math.min(0.6,0.3*u)};case "chain":return {chain:Math.min(0.9,0.25+0.4*u)};
+  case "shots":return {shots:Math.min(12,2+lv+Math.floor(2*t/(GEMS.length-1)))};   // shots per pull: 2 at Lv0 (+1 for a rare gem, +2 for the rarest)
+  case "echo":return {echo:Math.min(10,1+lv+Math.floor(2*t/(GEMS.length-1)))};}return {};}
 let pVer=0,pCache=null,pCK="";
 function pM(){const ck=S.tool+"|"+pVer+"|"+(S.outside?1:0);if(pCache&&pCK===ck)return pCache;
-  const m={spd:1,dmg:1,yld:1,rng:1,reach:1,rare:0,chain:0},s=pSt();
-  for(const k of pEq().slice(0,pSlots())){const o=s.own[k],p=PK[k];if(!o||!p)continue;const u=pUpOf(k,o.t,o.lv);
-    for(const q in u){if(q==="rare"||q==="chain")m[q]=Math.max(m[q],u[q]);else m[q]*=u[q];}m[p.dn]*=p.dv;}
+  const m={spd:1,dmg:1,yld:1,rng:1,reach:1,rare:0,chain:0,shots:1,echo:0},s=pSt();
+  for(const k of pEq().slice(0,pSlots())){const o=s.own[k],p=PK[k];if(!o||!p||!pFits(k))continue;const u=pUpOf(k,o.t,o.lv);
+    for(const q in u){if(q==="rare"||q==="chain"||q==="shots"||q==="echo")m[q]=Math.max(m[q],u[q]);else m[q]*=u[q];}m[p.dn]*=p.dv;}
   pCK=ck;return pCache=m;}
 const pmTxt=v=>"×"+(v<10?v.toFixed(2):fmt(v));
-const pUpTxt=(k,t,lv)=>{const u=pUpOf(k,t,lv),q=Object.keys(u)[0],v=u[q];return q==="rare"||q==="chain"?Math.round(v*100)+"%":pmTxt(v);};
+const pUpTxt=(k,t,lv)=>{const u=pUpOf(k,t,lv),q=Object.keys(u)[0],v=u[q];return q==="shots"?v+"発":q==="echo"?"+"+v+"回":q==="rare"||q==="chain"?Math.round(v*100)+"%":pmTxt(v);};
 const s3Price=()=>{const T=TOOLS[Math.min(TOOLS.length-1,S.outside?10:12)];return T?T.unlock*3:1e10;};
 // 目利き: part of every haul moves up one gem (only inside its own group: cave / cave mythic / outside / outside top)
 const gBand=t=>t<90?0:t<100?1:t<170?2:3;
@@ -2373,7 +2382,9 @@ function pPickHtml(){
   let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button><img src="assets/${toolIcon(S.tool)}.png?v=${AV}" alt=""><b>パーツ</b><span class="pcnt${full?" full":""}">付けてる <b>${n} / ${pSlots()}</b></span></div><div class="pgrid">`;
   for(const p of PARTS){const o=s.own[p.k],on=eq.includes(p.k);
     let st,cls="",act;
-    if(!o){st="まだ持ってない";cls=" no";act=`pk${p.k}`;}
+    const fit=pFits(p.k);
+    if(!fit&&!on){st="この道具には付かない";cls=" full"+(o?"":" no");act="";}
+    else if(!o){st="まだ持ってない";cls=" no";act=`pk${p.k}`;}
     else if(on){st="✓ 付けてる（タップで外す）";cls=" on";act=`ptg${p.k}`;}
     else if(full){st="枠がいっぱい";cls=" full";act="";}
     else{st="タップで付ける";act=`ptg${p.k}`;}
@@ -3276,7 +3287,14 @@ function oDigInput(){const sa=spAct(),h=O&&MAN()?OHOLD[sa]:null;
 let streak=0,lastQ=-1,wheelA=0,stopL=[],pet=null,tornado=null;
 // 誘爆 parts: dig() remembers where the hit landed and how big it was, then maybe sets off a second blast there
 let pAt=null,pV=0;
-function dig(){pAt=null;pV=0;digCore();const pm=pM();if(pm.chain&&pAt&&Math.random()<pm.chain)pChain(pAt,TOOLS[S.tool].dmg*exM.dmg*pm.dmg*digMul,digMul,pV);}
+function digOnce(){pAt=null;pV=0;digCore();const pm=pM();if(pm.chain&&pAt&&Math.random()<pm.chain)pChain(pAt,TOOLS[S.tool].dmg*exM.dmg*pm.dmg*digMul,digMul,pV);}
+// 多連装: the extra shots go off right after, each aimed a little off (the view itself never moves: only the aim used for the shot).
+// 残像の腕: a faint arm hits the same spot again a moment later, once per echo.
+function digAimed(dy,dp){const y=P.yaw,pt=P.pitch;P.yaw+=dy;P.pitch+=dp;camera.rotation.set(P.pitch,P.yaw,0);camera.updateMatrixWorld();
+  try{digOnce();}finally{P.yaw=y;P.pitch=pt;camera.rotation.set(P.pitch,P.yaw,0);camera.updateMatrixWorld();}}
+function dig(){digOnce();const pm=pM(),tool=S.tool,at=pAt;
+  for(let k=1;k<pm.shots;k++){const a=Math.random()*Math.PI*2,r=0.03+0.06*Math.random();later(0.05*k,()=>{if(S.tool===tool)digAimed(Math.cos(a)*r,Math.sin(a)*r*0.6);});}
+  for(let k=1;k<=pm.echo;k++)later(0.14*k,()=>{if(S.tool!==tool)return;digOnce();if(at)flash(at.x,at.y,at.z,0.6,0xbfe8ff,0.18);});}
 function digCore(){
   const T=TOOLS[S.tool],SPA=spAct(),pm=pM(),v=SPA?spVal()*(P_NORNG[SPA]?1:pm.rng):0,d=T.dmg*exM.dmg*pm.dmg*digMul,mu=digMul,col=FXC[T.sp]||0xffe0a0;swing=1;
   camera.getWorldDirection(fwd);
