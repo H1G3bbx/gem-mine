@@ -3289,8 +3289,11 @@ Object.assign(OSP,{
       oWaves(L,o,e=>e.k,3,0.35,at=>burst(at.x,at.y,at.z,20,2.2));});},
   // 連鎖発破 (the cave tool, outside): a blast at the reticle, then it jumps on to nearby rock, blast after blast.
   // No camera shake (ひげ: motion sickness): flashes, dust and the phone's buzz carry it.
-  o_chain(o){const n=OCHN(S.spLv|0),per=Math.max(4,o.v/n),R=Math.max(0.8,Math.cbrt(per*CS*CS*CS*3/(4*Math.PI))),col=0xff8a30;
-    const boom=(x,y,z,i)=>{oHit(oSphV(x,y,z,per),o);flash(x,y,z,R*1.2,col,0.4);flash(x,y+0.3,z,R*0.6,0xffffff,0.15);burst(x,y,z,20,2);vib(i?12:25);
+  o_chain(o){const n=OCHN(S.spLv|0),per=Math.max(4,o.v/n),R=Math.max(1.2,Math.cbrt(per*CS*CS*CS/(0.3*Math.PI))),D=R*0.45,col=0xff8a30;
+    const boom=(x,y,z,i)=>{const L=[];   // a bowl like the rocket's, so each blast really takes about per cells of rock
+      colsWithin(x,z,R,(c,cx,cz)=>{const q=((cx-x)**2+(cz-z)**2)/(R*R);if(q>1)return;const h=D*Math.sqrt(1-q);
+        for(let l=Math.max(0,lY(y-h));l<=Math.min(colH[c]-1,lY(y+h));l++)if(!air[idx(c,l)])L.push({c,l});});
+      oHit(L,o);flash(x,y,z,R*1.2,col,0.4);flash(x,y+0.3,z,R*0.6,0xffffff,0.15);burst(x,y,z,20,2);vib(i?12:25);
       if(i+1>=n)return;
       later(0.13,()=>{const jump=Math.max(2,R*1.4);
         for(let t=0;t<8;t++){const a=Math.random()*Math.PI*2,r=jump*(0.6+0.6*Math.random()),x2=x+Math.cos(a)*r,z2=z+Math.sin(a)*r,c=colAt(x2,z2);
