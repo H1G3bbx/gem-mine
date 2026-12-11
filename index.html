@@ -2374,7 +2374,9 @@ function pSlotsHtml(){
 //  3) 強化 is the button on the part's card (price and gems shown; gold = you can, grey = not enough).
 const pGemOk=t=>S.col[t]-1>=pCraftC(t);
 const pCanMake=()=>S.money>=pMoney(0)&&GEMS.some((_,t)=>S.col[t]&&pGemOk(t));
-const pCanLv=k=>{const o=pSt().own[k];return !!o&&S.money>=pMoney(o.lv+1)&&S.col[o.t]-1>=pLvC(o.t,o.lv);};
+// ひげ: level up with any gem you have lots of. Pay with a rarer gem and the part takes that gem (its ↑ grows); a commoner one never lowers it.
+const pLvOk=(o,t)=>S.col[t]-1>=pLvC(t,o.lv);
+const pCanLv=k=>{const o=pSt().own[k];return !!o&&S.money>=pMoney(o.lv+1)&&GEMS.some((_,t)=>S.col[t]&&pLvOk(o,t));};
 const pOnN=()=>pEq().slice(0,pSlots()).filter(Boolean).length;
 const pSmallGem=t=>pGemImg(t).replace("<img ",'<img style="width:16px;height:16px;vertical-align:middle" ');
 function pPickHtml(){
@@ -2389,8 +2391,8 @@ function pPickHtml(){
     else if(full){st="枠がいっぱい";cls=" full";act="";}
     else{st="タップで付ける";act=`ptg${p.k}`;}
     h+=`<div class="pcard${cls}"><button type="button" class="pmain" ${act?`data-up="${act}"`:"disabled"}>${pBadge(p.k,o)}<span class="pnm">${p.name}${o?`<u>Lv${o.lv}</u>`:""}</span><span class="pud">${pArrows(p.k,o)}</span><span class="pst">${st}</span></button>`;
-    if(o){const ok=pCanLv(p.k),c=pLvC(o.t,o.lv);
-      h+=`<button type="button" class="pgemb${ok?" ok":""}" data-up="plv${p.k}" ${ok?"":"disabled"}><b>強化 → Lv${o.lv+1}</b><small>${fmt(pMoney(o.lv+1))}円 ・ ${pSmallGem(o.t)} ${fmt(Math.max(0,S.col[o.t]-1))}/${fmt(c)}</small></button>`;}
+    if(o){const ok=pCanLv(p.k);
+      h+=`<button type="button" class="pgemb${ok?" ok":""}" data-up="pu${p.k}"><b>強化 → Lv${o.lv+1}</b><small>${fmt(pMoney(o.lv+1))}円 ・ 宝石${ok?"":"　足りない"}</small></button>`;}
     else{const ok=pCanMake();
       h+=`<button type="button" class="pgemb${ok?" ok":""}" data-up="pk${p.k}"><b>作る</b><small>${fmt(pMoney(0))}円 ・ 宝石${ok?"":"　足りない"}</small></button>`;}
     h+=`</div>`;}
@@ -2404,14 +2406,24 @@ function pGemHtml(){
   ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const ok=pGemOk(t)&&S.money>=m;
     h+=`<button type="button" class="gtile${ok?"":" short"}" data-up="pr${t}" ${ok?"":"disabled"}>${pGemImg(t)}<i>↑${pUpTxt(pKind,t,0)}</i><em>${fmt(Math.max(0,S.col[t]-1))}/${fmt(pCraftC(t))}</em></button>`;});
   return h+`</div>`;}
+// leveling a part: tap the gem to pay with (gold = enough). Each tile shows the ↑ after this level with that gem.
+function pUpHtml(){
+  const p=PK[pKind],o=pSt().own[pKind];if(!o)return "";const m=pMoney(o.lv+1);
+  let h=`<div class="target"><button type="button" class="back" data-up="pback">◀</button>${pBadge(pKind,o)}<b>${p.name} Lv${o.lv} → ${o.lv+1}</b><span class="pud">${pArrows(pKind,o)}</span></div>`;
+  h+=`<div class="pcost"><span>払う宝石をタップ</span><span class="${S.money<m?"no":""}">お金 <b>${fmt(S.money)}</b> / ${fmt(m)}円</span></div>`;
+  h+=`<div class="ggrid">`+gemSort();
+  ord(GEMS.map((_,t)=>t)).forEach(t=>{if(!S.col[t])return;const ok=pLvOk(o,t)&&S.money>=m;
+    h+=`<button type="button" class="gtile${t===o.t?" mk":""}${ok?"":" short"}" data-up="pl${t}" ${ok?"":"disabled"}>${pGemImg(t)}<i>↑${pUpTxt(pKind,Math.max(o.t,t),o.lv+1)}</i><em>${fmt(Math.max(0,S.col[t]-1))}/${fmt(pLvC(t,o.lv))}</em></button>`;});
+  return h+`</div>`;}
 function pBuy(id){const s=pSt();
-  if(id==="pback"){shopView=shopView==="pgem"?"parts":"detail";return false;}
+  if(id==="pback"){shopView=shopView==="pgem"||shopView==="pup"?"parts":"detail";return false;}
+  if(id.startsWith("pu")){pKind=id.slice(2);if(!s.own[pKind])return false;shopView="pup";return false;}
+  if(/^pl\d/.test(id)){const t=+id.slice(2),o=s.own[pKind];if(!o||!GEMS[t])return false;const c=pLvC(t,o.lv),m=pMoney(o.lv+1);
+    if(S.col[t]-1<c||S.money<m)return false;S.col[t]-=c;S.money-=m;o.lv++;if(t>o.t)o.t=t;pVer++;computeColMul();updateShelf();return true;}
   if(id.startsWith("ps")){shopView="parts";return false;}
   if(id.startsWith("ptg")){const k=id.slice(3);if(!s.own[k])return false;const a=pEq().slice(0,pSlots());while(a.length<pSlots())a.push(null);
     const i=a.indexOf(k);if(i>=0)a[i]=null;else{const f=a.indexOf(null);if(f<0)return false;a[f]=k;}
     s.sl[pKey()]=a;pVer++;return true;}
-  if(id.startsWith("plv")){const k=id.slice(3),o=s.own[k];if(!o)return false;const c=pLvC(o.t,o.lv),m=pMoney(o.lv+1);
-    if(S.col[o.t]-1<c||S.money<m)return false;S.col[o.t]-=c;S.money-=m;o.lv++;pVer++;computeColMul();updateShelf();return true;}
   if(id.startsWith("pk")){pKind=id.slice(2);if(s.own[pKind])return false;shopView="pgem";return false;}
   if(id.startsWith("pr")){const t=+id.slice(2);if(!GEMS[t]||!PK[pKind]||s.own[pKind])return false;const c=pCraftC(t),m=pMoney(0);
     if(S.col[t]-1<c||S.money<m)return false;S.col[t]-=c;S.money-=m;s.own[pKind]={t,lv:0};
@@ -2452,6 +2464,7 @@ function renderShop(){
   }
   if(shopTab==="tool"&&shopView==="parts")h+=pPickHtml();
   if(shopTab==="tool"&&shopView==="pgem")h+=pGemHtml();
+  if(shopTab==="tool"&&shopView==="pup")h+=pUpHtml();
   if(shopTab==="etc"){
     h+=`<h3>回収：${B.name}</h3>`;
     if(B.direct){const rN=B.r*(1+0.1*(S.bagLv+1));
@@ -2502,7 +2515,7 @@ function buyUp(id){
   if(id.startsWith("ex")){const t=+id.slice(2),lv=exLv(S.tool,t),c=exCost(t,lv);if(S.col[t]-1<c||exFull(t))return false;
     S.col[t]-=c;if(!S.ex[S.tool])S.ex[S.tool]=[];S.ex[S.tool][t]=lv+1;computeEx();computeColMul();updateShelf();return true;}
   if(id==="back"){shopView="list";return false;}
-  if(/^p(s\d|tg|lv|k|r\d|back)/.test(id))return pBuy(id);
+  if(/^p(s\d|tg|u|l\d|k|r\d|back)/.test(id))return pBuy(id);
   if(id==="s3"){const s=pSt();if(s.s3||!buy(s3Price()))return false;s.s3=1;pVer++;return true;}
   if(id==="sort"){flipSort();return false;}
   if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q))equip(q);return false;}
@@ -2527,7 +2540,7 @@ let holdUp=null;
 const doBuy=id=>{const r=buyUp(id);save();renderShop();hud();if(r){try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}}return r;};
 ups.addEventListener("pointerdown",e=>{
   const b=e.target.closest("button[data-up]");if(!b||b.disabled)return;
-  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort"||(id[0]==="p"&&!id.startsWith("plv"))||id==="s3");
+  const id=b.dataset.up,rep=!(id.startsWith("eq")||id==="tool"||id==="bagT"||id==="back"||id==="sort"||(id[0]==="p"&&!/^pl\d/.test(id))||id==="s3");
   holdUp={id,rep,x:e.clientX,y:e.clientY,pid:e.pointerId,t0:performance.now(),next:performance.now()+450,held:false};
 });
 window.addEventListener("pointermove",e=>{if(holdUp&&e.pointerId===holdUp.pid&&!holdUp.held&&Math.hypot(e.clientX-holdUp.x,e.clientY-holdUp.y)>10)holdUp=null;});
