@@ -705,6 +705,12 @@ const TOOLS=CAVE_IDS.map((k,j)=>{const own=TOOLS50.find(t=>t.key===k),slot=TOOLS
 // ひげ (2026-12-07): 発破 hits from 25m, but 連鎖発破 and the tools after it only reached 3.2m, so where 発破 worked the new
 // tool lit nothing (the aim dot stayed white). A newer tool never reaches less than the one before it.
 for(let j=1;j<TOOLS.length;j++)TOOLS[j].reach=Math.max(TOOLS[j].reach,TOOLS[j-1].reach);
+// ひげ 2026-12-11: tool unlocks and upgrades were far too cheap (tools came so fast that digging rock was all there was to it).
+// Unlock prices: tool 1 ×3, tool 2 ×5, from tool 3 on ×10 (cave and outside alike). Upgrade prices: base ×4 and each level
+// ×1.6 instead of ×1.45 (Lv1 ×4 … the last level ×~10 of before). Saves only hold levels, so owned tools and levels stay.
+const UNLOCK_K=i=>i<=0?1:i===1?3:i===2?5:10,UP_K=4,UP_G=1.6;
+const hardenPrices=a=>a.forEach((T,i)=>{T.unlock*=UNLOCK_K(i);T.c=T.c.map(c=>c*UP_K);});
+hardenPrices(TOOLS);
 const STAGE_GEN=[0.0, 0.6, 1.2, 1.8, 2.58, 4.01, 4.61, 5.22, 6.48, 8.19, 9.54, 10.14, 10.74, 11.44, 12.15, 13.3, 15.05, 16.61, 18.43, 19.16, 21.49, 24.61, 27.73, 31.23, 34.74, 39.93, 41.65, 48.66, 50.74, 55.41, 58.53, 63.72, 87.09, 92.29, 101.63, 108.0, 120.98, 136.56, 147.47, 163.05, 177.07, 191.1, 202.52, 233.69, 251.87, 272.64, 301.21, 328.47, 364.83, 407.68, 466.11];   // mountain count at which tool i's rock becomes the surface
 const WORTH={g1:21.49,b1:1.894022,b2:1.058586};
 const R_=v=>`半径 <b>${v.toFixed(1)}m</b>`,M_=v=>`<b>${v.toFixed(0)}m</b>`,N_=(v,u)=>`<b>${v}</b>${u||""}`;
@@ -930,7 +936,7 @@ const lvCost=(c0,lv)=>Math.floor(c0*Math.pow(1.45,lv));
 // ひげ 2026-12-10: maxing ダーク加速ヤスリ should cost a fortune. Its level prices get an extra ×10^(6·(lv/9)^3):
 // about ×1 early, ×10 at Lv5→6, ×600 at Lv7→8, ×1,000,000 for the last level.
 const darkCostM=lv=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark"?Math.pow(10,6*Math.pow(lv/9,3)):1;
-const toolCost=(i,lv)=>Math.floor(lvCost(TOOLS[S.tool].c[i]||0,lv)*darkCostM(lv));
+const toolCost=(i,lv)=>Math.floor((TOOLS[S.tool].c[i]||0)*Math.pow(UP_G,lv)*darkCostM(lv));
 const cost={
   spd:()=>toolCost(0,S.spdLv),
   yld:()=>toolCost(1,S.yldLv),
@@ -1016,6 +1022,7 @@ const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],h
   a.push({name:"ダーク加速ヤスリ",key:"o_dark",sp:"o_dark",arm:"o_dark",tier:147,dmg:2*Math.pow(1.6,149),hz:2.5,yld:a[27].yld*1.5,reach:10,
     unlock:OUN[28],c:[OC[28],OC[28]*1.5,OC[28]*2],out:1,secret:1});
   return a;})();
+hardenPrices(OTOOLS);
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 // ひげ 2026-12-09: each tool has its own strength in WHERE that volume comes from: くさび fast small hits, プレス deep straight down,
 // 水切り砲 long reach, 皮むき long and one layer thin, 風船 deep, ウインチ widest across, 丸ノコ deep narrow trench, 杭 the only one
