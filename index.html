@@ -2362,6 +2362,15 @@ function freeSlot(){ // merge the two closest same-gem resting piles
 }
 function spawnStone(t,n,x,y,z,vx,vy,vz,noPick){
   if(n<=0)return null;
+  // Merge a nearby settled ordinary pile before allocating another physical object.
+  if(!noPick){
+    const radius2=1.44;
+    for(const q of stones){
+      if(q.alive&&q.sleep&&q.noPick<=0&&q.t===t&&q.ct<=0&&Math.abs(q.y-y)<.8&&(q.x-x)**2+(q.z-z)**2<radius2){
+        q.n+=n;return q;
+      }
+    }
+  }
   let s=stones.find(s=>!s.alive);
   if(!s){ // pool full: add to the nearest stone of the same gem, else free a slot by merging two piles; never drop stones
     let best=null,bd=1e9;for(const q of stones)if(q.alive&&q.t===t){const d=(q.x-x)**2+(q.z-z)**2;if(d<bd){bd=d;best=q;}}
