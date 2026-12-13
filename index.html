@@ -2633,9 +2633,10 @@ const postMat=new THREE.ShaderMaterial({
   depthTest:false,depthWrite:false});
 const postScene=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 {const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat);q.frustumCulled=false;postScene.add(q);}
-let usePanini=false;
+let usePanini=false,viewDirty=true;
 const PAN_D=0.3,PAN_CAP=62;
 function applyFov(){
+  viewDirty=true;
   const w=innerWidth,h=innerHeight,a=w/h;let half=S.hfov*Math.PI/360;
   // a tall screen can't go past ~150° top-to-bottom, which caps the side-to-side angle; turning the phone sideways lifts the cap
   // ひげ: the old full-strength Panini (d=1) over ~156° top-to-bottom looked like a fisheye. Now a gentler generalized
@@ -4488,7 +4489,7 @@ function draw(){
   stoneMeshes.forEach((m,t)=>{if(!m)return;if(m.count||cnt[t]){m.count=cnt[t];m.instanceMatrix.needsUpdate=true;}m.visible=cnt[t]>0;});
   renderView();
 }
-let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now(),modalWasOpen=false,viewDirty=true;
+let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now(),modalWasOpen=false;
 function frame(now){
   if(now-last<1000/64){requestAnimationFrame(frame);return;}   // never more than 60 frames a second (120Hz phones ran hot)
   const dt=Math.min(0.05,(now-last)/1000);last=now;
