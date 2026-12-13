@@ -1973,8 +1973,10 @@ function mineralMaterial(display=false){
       }`
   });
 }
-const veinMesh=new THREE.InstancedMesh(lite?lumpGeo(.8*CS,0):mineralGeometry("vein"),
-  lite?new THREE.MeshLambertMaterial({map:tex("tex_rock_vein.jpg",1,1)}):mineralMaterial(),VCAP);
+// Restore the original host-rock art. The same lit batch still carries each ore's tint.
+const veinTex=tex("tex_rock_vein.jpg");
+const veinMesh=new THREE.InstancedMesh(lumpGeo(.8*CS,lite?0:1),
+  stdMat({map:veinTex,flatShading:true,roughness:.65,emissive:0xffffff,emissiveMap:veinTex,emissiveIntensity:.18}),VCAP);
 [rockMesh,veinMesh].forEach(m=>{m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;scene.add(m);});
 const slotOf=new Int32Array(N).fill(-1);
 const lists={rock:[],vein:[]};
@@ -2121,7 +2123,8 @@ function updateFalling(dt){
 
 // ---------- faceting machine (in the hall, left side, facing the middle) ----------
 // built from real 3D parts (body, brass trim, pipes, gauges, hopper); only the hex window is a painted decal
-const M={x:-3.6,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
+// Keep the delivery machine on the left wall side so the gate approach stays clear.
+const M={x:-10.0,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
 {
   const G=new THREE.Group();G.position.set(M.x,0,M.z);G.rotation.y=-1.0;scene.add(G);
   const brass=stdMat({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
@@ -2324,7 +2327,7 @@ function tintTex(g){
   if(baseRough.complete&&baseRough.naturalWidth)paint();else baseRough.addEventListener("load",paint);
   return t;
 }
-// Two shared instanced batches instead of one texture and pool per species.
+// Shared fallback batches for unpainted drops.
 function mineralBatch(geo,mat){
   const m=new THREE.InstancedMesh(geo,mat,MAX);
   m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -2334,7 +2337,7 @@ const rough=lite?null:mineralBatch(mineralGeometry("rough"),mineralMaterial());
 const distant=lite?null:mineralBatch(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial());
 const stoneMeshes=[];
 function sm(t){let m=stoneMeshes[t];if(m)return m;const g=GEMS[t];
-  m=new THREE.InstancedMesh(stoneGeo,new THREE.MeshBasicMaterial({map:g.art?tex("gem_"+g.key+"_rough.png"):tintTex(g),alphaTest:.45,color:0xd8d0d0}),MAX);
+  m=new THREE.InstancedMesh(stoneGeo,new THREE.MeshBasicMaterial({map:g.art?(g.key==="quartz"&&inclusion?inclusion:tex("gem_"+g.key+"_rough.png")):tintTex(g),alphaTest:.45,color:0xd8d0d0}),MAX);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.count=0;m.frustumCulled=false;scene.add(m);stoneMeshes[t]=m;return m;}
 // glow halos behind fancy stones and fancy veins (one additive instanced mesh, coloured per instance)
 const HALO_MAX=700;
@@ -2502,7 +2505,7 @@ const strokeStyles={
   o_stamp:"press",o_press:"press",
   waterjet:"push",vacuum:"push",magnet:"push",o_vein:"push"
 };
-const stroke={style:null,wide:false,pending:false,phase:1,hold:0,toss:0};
+const stroke={style:null,pending:false,phase:1,hold:0,toss:0};
 const lastPose={};
 function armPose(dx,dy,deg,light,zoom=1){
   if(armMesh&&armMesh.visible)poseTool(dx,dy,deg,light,zoom);
@@ -2548,7 +2551,8 @@ function advanceArm(dt,hz,bx,by,up,sw,shk){
   }
   stroke.toss=Math.max(0,stroke.toss-dt*Math.max(6,hz*2.2));
   const toss=stroke.toss>0?Math.sin(stroke.toss*Math.PI):0;
-  let x=bx-9*toss,y=by-7*toss-40*up,deg=-16*toss-25*up,zoom=1,reach=0;
+  const restX=bx-9*toss,restY=by-7*toss-40*up,restDeg=-16*toss-25*up;
+  let x=0,y=0,deg=0,zoom=1,reach=0;
   if(t<1){
     // Faster extension, slower recovery. Apply one rigid pose to the whole
     // arm about the existing sleeve pivot, in both WebGL and sprite modes.
@@ -2558,9 +2562,7 @@ function advanceArm(dt,hz,bx,by,up,sw,shk){
     reach=a;
     switch(style){
       case "straight":{
-        const wide=stroke.wide;
-        x+=(wide ? -93 : 5)*a;y+=(wide ? 3 : 6)*a;deg-=(wide ? 12 : 10)*a;
-        zoom+=(wide ? .11 : .56)*a;
+        x-=7*a;y-=3*a;deg-=4*a;zoom+=.20*a;
         break;
       }
       case "hammer":
@@ -2583,7 +2585,8 @@ function advanceArm(dt,hz,bx,by,up,sw,shk){
         x-=5*a;y-=2*a;zoom+=.025*a;break;
     }
   }
-  armPose(x,y,deg,Math.max(reach,toss),zoom);
+  const amplitude=.42;
+  armPose(restX+x*amplitude,restY+y*amplitude,restDeg+deg*amplitude,Math.max(reach,toss),1+(zoom-1)*amplitude);
 }
 const toolIcon=t=>"icon_tool_"+(TOOLS[t].ico||TOOLS[t].key);
 function showTool(){
@@ -2654,7 +2657,7 @@ function renderView(){
     renderer.autoClear=false;renderer.render(armScene,armCamera);renderer.autoClear=true;
   }
 }
-function resize(){stroke.wide=innerWidth>innerHeight;renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();}
 addEventListener("resize",resize);
 
 // ================= input =================
@@ -4423,8 +4426,8 @@ const spriteCounts=new Uint16Array(GEMS.length);
 const lampTint=new THREE.Color(0xff9439);
 function draw(){
   const cnt=spriteCounts,time=performance.now()/1000;let h=0;
-  if(lite)cnt.fill(0);
-  else{
+  cnt.fill(0);
+  if(!lite){
     rough.count=distant.count=0;
     const gem=O?smn.gem:ped.gem;
     if(gem.visible&&gem.userData.gem!=null){
@@ -4440,7 +4443,7 @@ function draw(){
   for(const s of stones){if(!s.alive)continue;
     const fx=s.ct>0?Math.max(2,GEMS[s.t].fx):GEMS[s.t].fx,sc=chunkScale(s.n)*ctVis(s);
     const size=sc*(fx>=2?1.25+0.1*Math.sin(time*5+s.rx*3):1);
-    if(lite){
+    if(lite||GEMS[s.t].art){
       o.position.set(s.x,s.y,s.z);o.scale.setScalar(size);o.updateMatrix();
       sm(s.t).setMatrixAt(cnt[s.t]++,o.matrix);
     }else{
@@ -4463,7 +4466,8 @@ function draw(){
       mesh.visible=mesh.count>0;
       if(mesh.visible)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
     }
-  }else stoneMeshes.forEach((m,t)=>{if(!m)return;if(m.count||cnt[t]){m.count=cnt[t];m.instanceMatrix.needsUpdate=true;}m.visible=cnt[t]>0;});
+  }
+  stoneMeshes.forEach((m,t)=>{if(!m)return;if(m.count||cnt[t]){m.count=cnt[t];m.instanceMatrix.needsUpdate=true;}m.visible=cnt[t]>0;});
   renderView();
 }
 let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now();
