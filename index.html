@@ -2360,8 +2360,17 @@ function freeSlot(){ // merge the two closest same-gem resting piles
   for(let i=0;i<MAX;i++){const a=stones[i];if(!a.alive||!a.sleep)continue;for(let j=i+1;j<MAX;j++){const b=stones[j];if(!b.alive||!b.sleep||b.t!==a.t)continue;const d=(a.x-b.x)**2+(a.z-b.z)**2;if(d<bd){bd=d;bi=a;bj=b;}}}
   if(!bi)return null;mergeInto(bi,bj);return bi;
 }
-function spawnStone(t,n,x,y,z,vx,vy,vz,noPick){
+function spawnStone(t,n,x,y,z,vx,vy,vz,noPick,mergeNearby=false){
   if(n<=0)return null;
+  // Merge a nearby settled ordinary pile before allocating another physical object.
+  if(mergeNearby){
+    const radius2=1.44;
+    for(const q of stones){
+      if(q.alive&&q.sleep&&q.noPick<=0&&q.t===t&&q.ct<=0&&Math.abs(q.y-y)<.8&&(q.x-x)**2+(q.z-z)**2<radius2&&!(solidAtWorld((q.x+x)*.5,Math.max(q.y,y)+.3,(q.z+z)*.5))){
+        q.n+=n;return q;
+      }
+    }
+  }
   let s=stones.find(s=>!s.alive);
   if(!s){ // pool full: add to the nearest stone of the same gem, else free a slot by merging two piles; never drop stones
     let best=null,bd=1e9;for(const q of stones)if(q.alive&&q.t===t){const d=(q.x-x)**2+(q.z-z)**2;if(d<bd){bd=d;best=q;}}
@@ -3258,7 +3267,7 @@ function spawnGain(gain,at){
   let sx=at.x+dx/l*0.5,sz=at.z+dz/l*0.5;const sy=Math.max(0.5,at.y);
   for(let k=0;k<16&&solidAtWorld(sx,sy,sz);k++){sx+=dx/l*0.25;sz+=dz/l*0.25;}
   for(const t in gain){let n=gain[t];const c=n>0?ctDigBig(+t):0;if(c){bigDrop(+t,c,sx,sy,sz,dx/l*1.6,3.2,dz/l*1.6,0.12);n--;}
-    spawnStone(+t,n,sx,sy,sz,dx/l*2+(Math.random()-.5),2.5+Math.random(),dz/l*2+(Math.random()-.5),0.12);}
+    spawnStone(+t,n,sx,sy,sz,dx/l*2+(Math.random()-.5),2.5+Math.random(),dz/l*2+(Math.random()-.5),0.12,!c);}
 }
 // damage a set of cells; removes broken ones top-down per column so indices stay valid
 function hitCells(list,dmg,gain,mult,force){
