@@ -2668,7 +2668,7 @@ function renderView(){
     renderer.autoClear=false;renderer.render(armScene,armCamera);renderer.autoClear=true;
   }
 }
-function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();viewDirty=true;}
 addEventListener("resize",resize);
 
 // ================= input =================
@@ -4485,12 +4485,14 @@ function draw(){
   stoneMeshes.forEach((m,t)=>{if(!m)return;if(m.count||cnt[t]){m.count=cnt[t];m.instanceMatrix.needsUpdate=true;}m.visible=cnt[t]>0;});
   renderView();
 }
-let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now();
+let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now(),modalWasOpen=false,viewDirty=true;
 function frame(now){
   if(now-last<1000/64){requestAnimationFrame(frame);return;}   // never more than 60 frames a second (120Hz phones ran hot)
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(!modalOpen())step(dt);
-  draw();
+  const modal=modalOpen();
+  if(!modal)step(dt);
+  if(!modal||modal!==modalWasOpen||viewDirty){draw();viewDirty=false;}
+  modalWasOpen=modal;
   gainT-=dt;
   {let t="";
    // ひげ: the mid-screen fever banner blocked the view, so fever info now lives in the small gauge row (top-left)
