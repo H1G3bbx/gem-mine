@@ -2799,6 +2799,7 @@ function drawerHud(){
   drFM=fm;
   if(open&&!drAuto&&performance.now()-drT>6000)drOpen(false);
 }
+let affordableAt=-Infinity,affordableReady=false;
 function hud(){
   guide();
   const mt=fmt(S.money)+"円";if(moneyEl.textContent!==mt){moneyEl.textContent=mt;fitMoney();}
@@ -2821,7 +2822,9 @@ function hud(){
   if(!O&&!S.goal2&&S.oreDug>=GOAL1)despair();
   colBtn.classList.toggle("ready",colNew);
   progEl.querySelector(".fill").style.width=pct+"%";
-  shopBtn.classList.toggle("ready",anyAffordable());
+  const affordableNow=performance.now();
+  if(affordableNow-affordableAt>=100){affordableAt=affordableNow;affordableReady=anyAffordable();}
+  shopBtn.classList.toggle("ready",affordableReady);
 }
 function gemAffordable(){for(let t=0;t<GEMS.length;t++)if(S.col[t]-1>=exCost(t,exLv(S.tool,t))&&!exFull(t))return true;return false;}
 function anyAffordable(){
