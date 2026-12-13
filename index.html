@@ -461,6 +461,10 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
         <p>オンだと、広く見ても画面の端が引き伸ばされない（パニーニ投影）。重いと感じたらオフ</p>
       </div>
       <div class="set">
+        <label for="lite">軽量モード <input id="lite" type="checkbox" style="width:auto"></label>
+        <p>道具と原石は従来の絵に戻し、描画解像度を抑えます。この端末だけに保存し、次の起動から反映します。</p>
+      </div>
+      <div class="set">
         <label for="auto">自動で掘る <input id="auto" type="checkbox" checked style="width:auto"></label>
         <p>オンだと、近くの岩盤に向くだけで掘る。オフだと「掘る」ボタンを押している間だけ掘る</p>
       </div>
@@ -1251,7 +1255,7 @@ if(S.outside){TOOLS.length=0;TOOLS.push(...OTOOLS);
 const O=!!S.outside;document.body.classList.toggle("out",O);if(O)SHOE_MAX=25;
 // 軽量化 (ひげ, 2026-12-06: phone got too hot outside). Outside, the big terrain uses the cheaper Lambert shading
 // (no shiny highlights to compute per pixel); it looks almost the same on matte rock.
-const stdMat=p=>{if(O){delete p.roughness;delete p.metalness;return new THREE.MeshLambertMaterial(p);}return new THREE.MeshStandardMaterial(p);};
+const stdMat=p=>{if(O||lite){delete p.roughness;delete p.metalness;return new THREE.MeshLambertMaterial(p);}return new THREE.MeshStandardMaterial(p);};
 // ひげ: going outside starts the tools over. Kept (losing them would only hurt): collected gems, 図鑑, 奥義, shoes,
 // exchange rate, one-time buys, settings, the ore count. Reset (keeping them would kill the fun): dig tools and their
 // levels and gem extras, money, the bag (everyone gets ポンプ直結 from the start).
@@ -1523,7 +1527,7 @@ function fQuad(c,nx,ny,nz,sh){const JH=0.42*CS,JV=0.36*CS,q=fbQ;
   const ml=Math.hypot(mx,my,mz)||1;mx/=ml;my/=ml;mz/=ml;
   if((fbV+4)*3>fbP.length)fbGrow();if(fbX+6>fbI.length){const b=new Uint32Array(fbI.length*2);b.set(fbI);fbI=b;}
   const xc=(q[0]+q[6])/2,yc=(q[1]+q[7])/2,zc=(q[2]+q[8])/2,h=Math.max(0,yc)/OMT.H,w=0.08*Math.sin(xc*0.13+zc*0.07)+0.06*Math.cos(zc*0.21-xc*0.11),cc=fbCol;
-  cc.set(0xa07a5c).lerp(fbC2.set(0x9a948c),Math.min(1,Math.max(0,h*1.6+w))).lerp(fbC2.set(0xe8e4de),Math.max(0,Math.min(1,(h-0.72)*3.5+w)));
+  cc.set(0xc3a997).lerp(fbC2.set(0x91a2b6),Math.min(1,Math.max(0,h*1.6+w))).lerp(fbC2.set(0xffffff),Math.max(0,Math.min(1,(h-0.72)*3.5+w)));
   cc.multiplyScalar(sh*(0.9+0.2*(fJit(c[0],c[1],c[2],5)+0.5)));
   const v0=fbV;
   for(let j=0;j<4;j++){const o=(flip?3-j:j)*3,v=fbV++,x=q[o],y=q[o+1],z=q[o+2];fbP[v*3]=x;fbP[v*3+1]=y;fbP[v*3+2]=z;fbN[v*3]=mx;fbN[v*3+1]=my;fbN[v*3+2]=mz;
@@ -1554,8 +1558,8 @@ function fBuild(ch){
 function tIndex(){if(!tGeo)return;const ix=[];for(let k=0;k<VW-1;k++)for(let i=0;i<VW-1;i++){if(i*VS>=fI0&&(i+1)*VS<=fI1&&k*VS>=fK0&&(k+1)*VS<=fK1)continue;
   const a=i+VW*k,b=a+1,c=a+VW,d=c+1;ix.push(a,c,b,b,c,d);}tGeo.setIndex(ix);}
 function fInit(){
-  fMat=stdMat({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)});
-  fLump=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),veinMesh.material,FCAP);fLump.count=0;fLump.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fLump.frustumCulled=false;scene.add(fLump);}
+  fMat=stoneMaterial({vertexColors:true,map:tex("tex_rock_brown.jpg",1,1)});
+  fLump=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.39),new THREE.MeshLambertMaterial({color:0xaea4a2}),FCAP);fLump.count=0;fLump.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fLump.frustumCulled=false;scene.add(fLump);}
 function fDropCol(gc){const sl=fSlots.get(gc);if(!sl)return;fSlots.delete(gc);sl.sort((a,b)=>b-a);
   for(const s of sl){const last=--fLump.count;if(s!==last){fLump.getMatrixAt(last,tmpO.matrix);fLump.setMatrixAt(s,tmpO.matrix);fLump.getColorAt(last,tmpC);fLump.setColorAt(s,tmpC);
     const og=fOwn[last],ol=fSlots.get(og);if(ol)ol[ol.indexOf(last)]=s;fOwn[s]=og;}}
@@ -1619,16 +1623,33 @@ function meshFlush(){
 }
 function outScene(){
   const g=new THREE.PlaneGeometry(4000,4000);g.rotateX(-Math.PI/2);
-  const gm=new THREE.Mesh(g,stdMat({color:0x9a9a72,roughness:1,map:tex("tex_floor_dirt.jpg",400,400)}));gm.position.y=-0.02;scene.add(gm);
-  const pos=new Float32Array(VW*VW*3),uv=new Float32Array(VW*VW*2),col=new Float32Array(VW*VW*3),ix=[],cA=new THREE.Color(0xa07a5c),cB=new THREE.Color(0x9a948c),cC=new THREE.Color(0xe8e4de),cT=new THREE.Color();
+  const gm=new THREE.Mesh(g,stoneMaterial({color:0xc7b997,map:tex("tex_floor_dirt.jpg",400,400)}));gm.position.y=-0.02;scene.add(gm);
+  const pos=new Float32Array(VW*VW*3),uv=new Float32Array(VW*VW*2),col=new Float32Array(VW*VW*3),ix=[],cA=new THREE.Color(0xc3a997),cB=new THREE.Color(0x91a2b6),cC=new THREE.Color(0xffffff),cT=new THREE.Color();
   for(let k=0;k<VW;k++)for(let i=0;i<VW;i++){const v=i+VW*k,x=GX0+i*VS*CS,z=GZ0+k*VS*CS;pos[v*3]=x;pos[v*3+1]=vtxY(i,k);pos[v*3+2]=z;uv[v*2]=(x-pos[v*3+1]*0.5)/9;uv[v*2+1]=(z+pos[v*3+1]*0.8)/9;
     const h=Math.max(0,pos[v*3+1])/OMT.H,w=0.08*Math.sin(x*0.13+z*0.07)+0.06*Math.cos(z*0.21-x*0.11);   // brown foot, grey rock, pale summit
     cT.copy(cA).lerp(cB,Math.min(1,Math.max(0,h*1.6+w))).lerp(cC,Math.max(0,Math.min(1,(h-0.72)*3.5+w)));col[v*3]=cT.r;col[v*3+1]=cT.g;col[v*3+2]=cT.b;}
   for(let k=0;k<VW-1;k++)for(let i=0;i<VW-1;i++){const a=i+VW*k,b=a+1,c=a+VW,d=c+1;ix.push(a,c,b,b,c,d);}
   tGeo=new THREE.BufferGeometry();tGeo.setAttribute("position",new THREE.BufferAttribute(pos,3));tGeo.setAttribute("uv",new THREE.BufferAttribute(uv,2));tGeo.setAttribute("color",new THREE.BufferAttribute(col,3));tGeo.setIndex(ix);
   tGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);tGeo.computeVertexNormals();
-  const tm=new THREE.Mesh(tGeo,stdMat({vertexColors:true,roughness:.95,map:tex("tex_rock_brown.jpg",1,1)}));tm.frustumCulled=false;scene.add(tm);
-  const sun=new THREE.DirectionalLight(0xfff2dc,2.2);sun.position.set(-120,260,160);scene.add(sun);
+  const tm=new THREE.Mesh(tGeo,stoneMaterial({vertexColors:true,map:tex("tex_rock_brown.jpg",1,1)}));tm.frustumCulled=false;scene.add(tm);
+  const sun=new THREE.DirectionalLight(0xffecd0,3.5);sun.position.set(-320,190,100);scene.add(sun);
+  // Sky colours follow viewing angle. Draw the dome after opaque terrain to
+  // let depth testing skip covered pixels, without a second full-screen pass.
+  if(!lite){
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(1450,24,12),new THREE.ShaderMaterial({
+      side:THREE.BackSide,depthWrite:false,
+      vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
+      fragmentShader:`varying vec3 dir;void main(){
+        vec3 d=normalize(dir);
+        vec3 sky=mix(vec3(.95,.83,.67),vec3(.21,.54,.92),smoothstep(-.05,.39,d.y));
+        sky=mix(sky,vec3(.024,.105,.35),smoothstep(.28,1.,d.y));
+        float sun=max(0.,dot(d,normalize(vec3(-.46,.72,-1.))));
+        sky+=vec3(1.,.79,.46)*(.7*pow(sun,36.)+smoothstep(.998,.9984,sun));
+        gl_FragColor=vec4(sky,1.);
+        #include <colorspace_fragment>
+      }`}));
+    sky.frustumCulled=false;sky.renderOrder=5;scene.add(sky);
+  }
   // the cave hill with its mouth facing the mountain
   const C=CAVE_OUT,rock=stdMat({color:0x8e7a6a,roughness:1,map:tex("tex_rock_brown.jpg",8,4)});
   const hg=new THREE.SphereGeometry(C.r,72,20,0,Math.PI*2,0,Math.PI/2);
@@ -1657,7 +1678,7 @@ function introCam(dt){
   introV.set(CAVE_OUT.x,CAVE_OUT.h+6,CAVE_OUT.z).project(camera);
   introLbl.style.left=((introV.x+1)/2*innerWidth)+"px";introLbl.style.top=((1-introV.y)/2*innerHeight)+"px";
   introLbl.style.opacity=introT>7.8&&introT<11.8?"1":"0";introLbl.textContent=introT>7.8?"↓ さっきまでいた洞窟":"";
-  if(introT>=IK[IK.length-1][0]){introT=-1;introLine();document.body.classList.remove("intro");scene.fog.near=140;scene.fog.far=1300;introLbl.remove();introLbl=null;S.out.intro=1;save();}
+  if(introT>=IK[IK.length-1][0]){introT=-1;introLine();document.body.classList.remove("intro");scene.fog.near=52;scene.fog.far=470;introLbl.remove();introLbl=null;S.out.intro=1;save();}
 }
 addEventListener("pointerdown",()=>{if(introT>=0&&introT<11.5)introT=11.5;});
 // after the first look at the mountain: the one line that says what the game is now (design pack wording, provisional)
@@ -1747,38 +1768,84 @@ const colTop=(x,z)=>{if(O)return gHt(x,z);const c=colAt(x,z);return c<0?0:colH[c
 // ================= three setup =================
 const canvas=document.getElementById("c");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!S.panini,powerPreference:"high-performance"});
-const PR_MAX=O?1.25:1.5;   // outside draws far more ground: a little fewer pixels
+// Graphics preferences are per-device, outside the portable game save.
+const modeKey="gem-light-mode";
+let lite=!renderer.capabilities.isWebGL2||navigator.deviceMemory<=2;
+try{const v=localStorage.getItem(modeKey);if(v)lite=v==="lite";}catch(_){}
+const modeBox=document.getElementById("lite");modeBox.checked=lite;
+modeBox.addEventListener("change",()=>{
+  try{localStorage.setItem(modeKey,modeBox.checked?"lite":"full");}
+  catch(_){modeBox.checked=lite;}
+});
+const PR_MAX=lite?1:O?1.25:1.5;   // outside draws far more ground: a little fewer pixels
 let pixelRatio=Math.min(window.devicePixelRatio||1,PR_MAX);
 renderer.setPixelRatio(pixelRatio);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(O?0xa9cdea:0x2e2636);
-scene.fog=O?new THREE.Fog(0xb9d6ec,140,1300):new THREE.Fog(0x2e2636,55,150);
+scene.fog=O?new THREE.Fog(0xb5d8f5,52,470):new THREE.Fog(0x312b42,16,86);
 const camera=new THREE.PerspectiveCamera(70,1,0.05,O?1800:120);
 camera.rotation.order="YXZ";scene.add(camera);
-scene.add(new THREE.HemisphereLight(0xf0e8f8,0x8a6a54,4.6));
-scene.add(new THREE.AmbientLight(0xfff0e0,1.6));
-const headlamp=new THREE.PointLight(0xfff0d8,16,26,1.2);headlamp.position.set(0,0.6,1.2);camera.add(headlamp);
+scene.add(new THREE.HemisphereLight(O?0xd2ebff:0xb6cbff,O?0x936956:0x754567,O?2.3:1.9));
+scene.add(new THREE.AmbientLight(0xffeee3,O?.62:.46));
+const headlamp=new THREE.PointLight(0xffebcd,O?4:11,18,1.35);headlamp.position.set(0,0.6,1.2);camera.add(headlamp);
 
 // textures (painted assets). Missing files just leave the plain colors.
+// Keep the painted grain, control its colour separately from the strata.
+function stoneMaterial(params){
+  const mat=new THREE.MeshLambertMaterial(params);
+  mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
+      vec3 grain=texture2D(map,vMapUv).rgb;
+      float shade=dot(grain,vec3(.40,.43,.17));
+      diffuseColor.rgb*=mix(vec3(shade),grain,.115)*3.25;
+    `);
+  };
+  return mat;
+}
 const texLoader=new THREE.TextureLoader();
 function tex(name,rx,ry){const t=texLoader.load("assets/"+name+"?v="+AV);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=4;return t;}
 // cavern: round floor, rock wall all around, dark ceiling
 if(O)outScene();else{
-  const floorMat=stdMat({color:0x8a7a6c,roughness:1,map:tex("tex_floor_dirt.jpg",14,14)});
+  const floorMat=stoneMaterial({color:0xb29990,map:tex("tex_floor_dirt.jpg",14,14)});
   const fl=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1,64),floorMat);fl.rotation.x=-Math.PI/2;scene.add(fl);
-  const wallMat=stdMat({color:0x8a7668,roughness:1,side:THREE.BackSide,map:tex("tex_rock_brown.jpg",16,3)});
+  const wallMat=stoneMaterial({color:0x827d96,side:THREE.BackSide,map:tex("tex_rock_brown.jpg",16,3)});
   const wg=new THREE.CylinderGeometry(CAVE_R+1,CAVE_R+1,CAVE_H,64,6,true);
   {const p=wg.attributes.position;for(let q=0;q<p.count;q++){const x=p.getX(q),z=p.getZ(q),y=p.getY(q),f=1+0.04*Math.sin(Math.atan2(z,x)*9+y*0.7)+0.03*Math.cos(Math.atan2(z,x)*23);p.setX(q,x*f);p.setZ(q,z*f);}wg.computeVertexNormals();}
   const w=new THREE.Mesh(wg,wallMat);w.position.y=CAVE_H/2;scene.add(w);
-  const ce=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1.5,64),stdMat({color:0x4a3e3a,roughness:1,map:tex("tex_rock_deep.jpg",10,10)}));
+  const ce=new THREE.Mesh(new THREE.CircleGeometry(CAVE_R+1.5,64),stoneMaterial({color:0x585064,map:tex("tex_rock_deep.jpg",10,10)}));
   ce.rotation.x=Math.PI/2;ce.position.y=CAVE_H;scene.add(ce);
   const wood=stdMat({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
   [[-24,22],[24,22],[-30,-8],[30,-8],[0,-33]].forEach(([x,z])=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.4,CAVE_H,.4),wood);p.position.set(x,CAVE_H/2,z);scene.add(p);});
 }
-if(!O)[[-17,16,17],[17,16,17],[0,24,-6],[-24,14,-14],[24,14,-14]].forEach(([x,y,z])=>{
-  const l=new THREE.PointLight(0xffb066,70,34,1.1);l.position.set(x,y,z);scene.add(l);
-  const b=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshBasicMaterial({color:0xffd08a}));b.position.copy(l.position);scene.add(b);
-});
+// One batch for all lamps and hangers. The glows use the existing halo batch.
+const lamps=O?[]:[[-17,14,16],[17,14,16],[0,22,-6],[-13,10,-14],[13,10,-14]];
+if(!O){
+  const key=new THREE.DirectionalLight(0xffd3a0,2.28);
+  key.position.set(-9,14,4);scene.add(key);
+  const positions=[],colors=[];
+  function part(geo,x,y,z,color){
+    const pos=geo.attributes.position,c=new THREE.Color(color);
+    for(let i=0;i<geo.index.count;i++){
+      const v=geo.index.getX(i);
+      positions.push(x+pos.getX(v),y+pos.getY(v),z+pos.getZ(v));colors.push(c.r,c.g,c.b);
+    }
+    geo.dispose();
+  }
+  for(const [x,y,z] of lamps){
+    const length=CAVE_H-y;
+    part(new THREE.CylinderGeometry(.045,.045,length,4,1,true),x,y+length/2,z,0x352b28);
+    part(new THREE.CylinderGeometry(.4,.4,1.06,6),x,y,z,0xffedac);
+    part(new THREE.CylinderGeometry(.19,.7,.4,6),x,y+.7,z,0x925632);
+    part(new THREE.CylinderGeometry(.52,.36,.22,6),x,y-.6,z,0x532d20);
+    if(!lite&&z<0&&x){
+      const l=new THREE.PointLight(0xff8f42,205,26,1.45);l.position.set(x,y,z);scene.add(l);
+    }
+  }
+  const batch=new THREE.BufferGeometry();
+  batch.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  batch.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  scene.add(new THREE.Mesh(batch,new THREE.MeshBasicMaterial({vertexColors:true})));
+}
 
 // ---------- mountain cells: only the visible ones are instanced ----------
 const lumpGeo=(r,d)=>{const g=new THREE.IcosahedronGeometry(r,d);const p=g.attributes.position,v=new THREE.Vector3();
@@ -1788,9 +1855,117 @@ const hash=O?(c,s)=>{let h=Math.imul(c+1,0x9E3779B1)^Math.imul(s+7,0x85EBCA77);h
   :(c,s)=>(((c+1)*2654435761+s*40503)>>>0)%10000/10000;
 const cid=(c,q)=>O?(gcOf(c)*397+orig[q])|0:c*NY+orig[q];
 const RCAP=40000,VCAP=10000;
-const rockMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),stdMat({roughness:.95,flatShading:true,map:tex("tex_rock_brown.jpg",1,1)}),RCAP);
-const veinTex=tex("tex_rock_vein.jpg",1,1);
-const veinMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,1),stdMat({roughness:.35,metalness:.1,flatShading:true,map:veinTex,emissive:0xffffff,emissiveMap:veinTex,emissiveIntensity:.35}),VCAP);
+const rockMesh=new THREE.InstancedMesh(lumpGeo(0.8*CS,0),stoneMaterial({map:tex("tex_rock_brown.jpg",1,1)}),RCAP);
+// Low-poly minerals. Non-indexed faces give sharp normals without derivatives.
+// Host and crystal facets occupy the same draw call (host = 1 on matrix rock).
+function mineralGeometry(style){
+  const pos=[],host=[];
+  function tri(a,b,c,rock=0){pos.push(...a,...b,...c);host.push(rock,rock,rock);}
+  function ring(n,r,y,offset=0,aspect=1){
+    return Array.from({length:n},(_,k)=>{
+      const a=2*Math.PI*(k+offset)/n;
+      return [r*Math.cos(a),y,r*Math.sin(a)*aspect];
+    });
+  }
+  function connect(a,b){
+    for(let i=0;i<a.length;i++){
+      const j=(i+1)%a.length;
+      tri(a[i],b[i],a[j]);tri(a[j],b[i],b[j]);
+    }
+  }
+  if(style==="vein"||style==="rough"){
+    const rock=style==="vein";
+    if(rock){
+      const core=lumpGeo(.38,0),p=core.attributes.position;
+      for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));host.push(1);}
+      core.dispose();
+    }
+    // Six irregular points around the host, or a pair of loose crystals.
+    const dirs=rock?[[1,.23,0],[-1,.16,0],[0,1,.18],[0,-1,-.21],[.2,0,1],[-.24,0,-1]]:[[.24,1,0],[-.65,.85,.3]];
+    dirs.forEach(([x,y,z],i)=>{
+      const axis=new THREE.Vector3(x,y,z).normalize(),rot=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),axis);
+      const local=(a,b,c)=>new THREE.Vector3(a,b,c).applyQuaternion(rot).toArray();
+      const top=local(0,rock?.49:(i?.085:.118),0),bottom=local(0,rock?.08:-.105,0);
+      const belt=ring(rock?4:6,rock?.168:(i?.055:.089),rock?.33:.024,i*.15,.85).map(v=>local(...v));
+      belt.forEach((a,k)=>{const b=belt[(k+1)%belt.length];tri(a,top,b);tri(b,bottom,a);});
+    });
+  }else{
+    const n=[8,10,12,6][style],aspect=[1,.77,.96,.87][style];
+    const edge=ring(n,.5,.03,0,aspect),girdle=ring(n,.49,-.025,0,aspect);
+    const waist=ring(n,.38,-.17,.47,aspect),crown=ring(n,.39,.19,.45,aspect);
+    const table=ring(n,.24,.28,0,aspect);
+    connect(waist,girdle);connect(girdle,edge);connect(edge,crown);connect(crown,table);
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      tri(waist[j],[0,-.43,0],waist[i]);tri(table[i],[0,.28,0],table[j]);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("host",new THREE.Float32BufferAttribute(host,1));
+  g.computeVertexNormals();return g;
+}
+// A single small quartz texture adds inclusions across all rough species.
+const inclusion=lite?null:tex("gem_quartz_rough.png");
+function mineralMaterial(display=false){
+  return new THREE.ShaderMaterial({
+    defines:display?{DISPLAY_CUT:1}:{},
+    uniforms:{detail:{value:display?null:inclusion},tint:{value:new THREE.Color()},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},fog:true,
+    vertexShader:`attribute float host;
+      uniform vec3 tint;
+      varying vec2 inside;
+      varying vec3 facet;
+      #include <fog_pars_vertex>
+      void main(){
+        vec4 p=vec4(position,1.);
+        vec3 n=normal,c=tint;
+        #ifdef USE_INSTANCING
+          p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          c=instanceColor;
+        #endif
+        vec4 mvPosition=modelViewMatrix*p;
+        n=normalize(normalMatrix*n);
+        vec3 v=normalize(-mvPosition.xyz);
+        vec3 r=reflect(-v,n);
+        float light=max(0.,dot(n,vec3(-.48,.79,.37)));
+        float flash=smoothstep(.72,.96,r.y)+smoothstep(.95,.995,dot(r,vec3(-.8,.36,.48)));
+        float rim=1.-abs(dot(n,v));
+        vec3 gem=c*(.42+light*1.24+max(0.,r.x)*.44)+sqrt(c)*.13;
+        gem+=vec3(.83,.95,1.)*(flash*.77+rim*rim*.115);
+        vec3 matrix=vec3(.057,.046,.080)*(.35+light*2.)+c*.065;
+        facet=mix(gem,matrix,host);
+        #ifndef DISPLAY_CUT
+          inside=vec2(.565,.45)+normalize(position).xy*vec2(.126,.27)+n.xy*.045;
+        #else
+          // Project the original cut illustration through individual facets.
+          // Only one displayed gem samples this texture, never a pile of drops.
+          inside=.5+(normalize(mat3(modelViewMatrix)*position).xy*.21+n.xy*.075+r.xy*.065);
+        #endif
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader:`varying vec3 facet;
+      varying vec2 inside;
+      uniform sampler2D detail;
+      #include <fog_pars_fragment>
+      void main(){
+        vec3 c=facet;
+        vec4 art=texture2D(detail,inside);
+        #ifndef DISPLAY_CUT
+          c*=mix(1.,.28+art.g*1.38,art.a);
+        #else
+          c=mix(c,(c+.24)*(.18+art.rgb*1.85),.84*art.a);
+        #endif
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`
+  });
+}
+const veinMesh=new THREE.InstancedMesh(lite?lumpGeo(.8*CS,0):mineralGeometry("vein"),
+  lite?new THREE.MeshLambertMaterial({map:tex("tex_rock_vein.jpg",1,1)}):mineralMaterial(),VCAP);
 [rockMesh,veinMesh].forEach(m=>{m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;scene.add(m);});
 const slotOf=new Int32Array(N).fill(-1);
 const lists={rock:[],vein:[]};
@@ -1809,9 +1984,13 @@ function cellMatrix(q){
 }
 function cellColor(q){
   const t=ctype[q],c=Math.floor(q/NY),id=cid(c,q);
-  if(t>0){tmpC.set(GEMS[t].color).lerp(WHITE,0.25);return tmpC;}
+  if(t>0){tmpC.set(GEMS[t].color).lerp(WHITE,lite?.25:.01);return tmpC;}
   const h=hash(id,9),g=grade[q];
-  const gs=Math.min(5,Math.sqrt(g)*0.75);tmpC.setHSL(0.07-gs*0.012,0.14+h*0.1-gs*0.012,0.72+h*0.14-gs*0.04);return tmpC;
+  const gs=Math.min(5,Math.sqrt(g)*0.75);
+  // Height bands are stable through re-meshing. Warm ochre meets cool slate.
+  const band=Math.sin((WY+q%NY)*.86+hash(id,7)*.85);
+  tmpC.set(O?0x637e9b:0x526894).lerp(tmpC2.set(O?0xe2c49e:0xc69d81),.5+.42*band);
+  tmpC.multiplyScalar((.69+.65*h)*(1-gs*.055));return tmpC;
 }
 function showCell(q){
   if(slotOf[q]>=0)return;
@@ -2032,6 +2211,33 @@ function updateShelf(){
 // grows with it. Below 50cm it is shown at 50cm so it can be seen; above 1.6m it stops growing (ひげ: a big one blocked the hall).
 // Which gem: the one picked in the ショーケース tab (kept outside the save), else the biggest. Outside, picking summons it at real size.
 const PD={x:13.5,z:28.5,top:0.95};   // ひげ: in the middle of the hall it was in the way → by the wall, right of the shelf
+// The pedestal and outdoor summon use one of four shared cuts. Keep UI
+// illustrations and the sprite path on low-power devices.
+const cuts=[];
+function displayGem(){
+  return lite?new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.05})):
+    new THREE.Mesh(cuts[0]||(cuts[0]=mineralGeometry(0)),mineralMaterial(true));
+}
+function cutStyle(t){
+  const k=GEMS[t].key;
+  if(/emerald|beryl|tourmaline|aquamarine/.test(k))return 1;
+  if(/diamond|sapphire|ruby|opal/.test(k))return 2;
+  if(/quartz|amethyst|citrine/.test(k))return 3;
+  return t%4;
+}
+function setCut(mesh,t){
+  if(lite){
+    if(mesh.material.map)mesh.material.map.dispose();
+    mesh.material.map=tex("gem_"+GEMS[t].key+"_cut.png");mesh.material.needsUpdate=true;
+    return;
+  }
+  const k=cutStyle(t);mesh.geometry=cuts[k]||(cuts[k]=mineralGeometry(k));
+  mesh.material.uniforms.tint.value.set(GEMS[t].color);mesh.userData.gem=t;
+  const detail=mesh.material.uniforms.detail;
+  if(detail.value)detail.value.dispose();
+  detail.value=tex("gem_"+GEMS[t].key+"_cut.png");
+  mesh.rotation.set(.51,t*.61,.10);
+}
 const ped={t:-1,c:0};
 let ctSel=(()=>{try{const v=+localStorage.getItem("gem-mine-ctSel");return v>=0&&v<GEMS.length&&localStorage.getItem("gem-mine-ctSel")!==null?v:-1;}catch(_){return -1;}})();
 if(!O){
@@ -2041,9 +2247,9 @@ if(!O){
   add(new THREE.CylinderGeometry(.85,1.0,.18,24),brass,0,.09,0);
   add(new THREE.CylinderGeometry(.6,.7,PD.top-.3,20),dark,0,.18+(PD.top-.3)/2,0);
   add(new THREE.CylinderGeometry(.82,.72,.12,24),brass,0,PD.top-.06,0);
-  ped.glass=add(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0xcff6ff,transparent:true,opacity:.16,roughness:.05,metalness:.1,depthWrite:false}),0,0,0);
+  ped.glass=add(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0xcff6ff,transparent:true,opacity:.065,roughness:.05,metalness:.1,depthWrite:false}),0,0,0);
   ped.edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0xffe0a0,transparent:true,opacity:.7}));G.add(ped.edge);
-  ped.gem=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.05}));G.add(ped.gem);
+  ped.gem=displayGem();G.add(ped.gem);
   ped.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex(),color:0xffffff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));G.add(ped.halo);
   ped.cv=document.createElement("canvas");ped.cv.width=512;ped.cv.height=128;ped.lt=new THREE.CanvasTexture(ped.cv);ped.lt.colorSpace=THREE.SRGBColorSpace;
   ped.label=add(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:ped.lt,transparent:true}),0,PD.top-.32,.72);
@@ -2056,10 +2262,10 @@ const fmtLen=mm=>mm<10?mm.toFixed(1)+"mm":mm<1000?(mm/10).toFixed(mm<100?1:0)+"c
 const ctTop=()=>{let b=-1;for(let t=0;t<GEMS.length;t++)if(S.ct[t]>0&&(b<0||S.ct[t]>S.ct[b]))b=t;return b;};
 function updatePed(){
   if(!ped.G)return;const t=ctSel>=0&&S.ct[ctSel]>0?ctSel:ctTop();ped.G.visible=t>=0;if(t<0)return;const c=S.ct[t];if(t===ped.t&&c===ped.c)return;
-  if(t!==ped.t){ped.gem.material.map=tex("gem_"+GEMS[t].key+"_cut.png");ped.gem.material.needsUpdate=true;ped.halo.material.color.set(GEMS[t].color);}
+  if(t!==ped.t){setCut(ped.gem,t);ped.halo.material.color.set(GEMS[t].color);}
   ped.t=t;ped.c=c;
   const D=Math.min(1.6,Math.max(.5,ctMm(c)/1000)),B=Math.max(1.1,D*1.25),y=PD.top+D/2+.04;
-  ped.gem.scale.set(D,D,1);ped.gem.position.set(0,y,0);ped.halo.scale.set(D*2,D*2,1);ped.halo.position.set(0,y,-.01);
+  ped.gem.scale.setScalar(D);ped.gem.position.set(0,y,0);ped.halo.scale.set(D*2,D*2,1);ped.halo.position.set(0,y,-.01);
   ped.glass.scale.set(B,D+.15,B);ped.glass.position.set(0,PD.top+(D+.15)/2,0);ped.edge.scale.copy(ped.glass.scale);ped.edge.position.copy(ped.glass.position);
   const x=ped.cv.getContext("2d");x.clearRect(0,0,512,128);x.fillStyle="rgba(30,18,10,.85)";x.fillRect(0,0,512,128);x.strokeStyle="#ffd58a";x.lineWidth=6;x.strokeRect(3,3,506,122);
   x.fillStyle="#ffe9c0";x.textAlign="center";x.font="bold 40px sans-serif";x.fillText(GEMS[t].name,256,52);
@@ -2070,13 +2276,13 @@ updatePed();
 // ---- 召喚 (ひげ 2026-12-10): outside, tapping a gem in the ショーケース tab puts it in front of you at its real size
 // (at least 30cm so a small one can be found). Tap the same gem again to put it away. Place is kept outside the save.
 const smn={};
-if(O){smn.gem=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.05}));smn.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex(),transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
+if(O){smn.gem=displayGem();smn.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex(),transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
   smn.gem.visible=smn.halo.visible=false;scene.add(smn.halo,smn.gem);}
 function summonShow(t,x,y,z){
   if(!smn.gem)return;if(t<0||!(S.ct[t]>0)){smn.gem.visible=smn.halo.visible=false;return;}
   const D=Math.min(1200,Math.max(.3,ctMm(S.ct[t])/1000));
-  smn.gem.material.map=tex("gem_"+GEMS[t].key+"_cut.png");smn.gem.material.needsUpdate=true;smn.halo.material.color.set(GEMS[t].color);
-  smn.gem.scale.set(D,D,1);smn.gem.position.set(x,y+D/2,z);smn.halo.scale.set(D*2.2,D*2.2,1);smn.halo.position.set(x,y+D/2,z);smn.gem.visible=smn.halo.visible=true;}
+  setCut(smn.gem,t);smn.halo.material.color.set(GEMS[t].color);
+  smn.gem.scale.setScalar(D);smn.gem.position.set(x,y+D/2,z);smn.halo.scale.set(D*2.2,D*2.2,1);smn.halo.position.set(x,y+D/2,z);smn.gem.visible=smn.halo.visible=true;}
 function summon(t){
   if(t<0){summonShow(-1);try{localStorage.removeItem("gem-mine-summon");}catch(_){}return;}
   // in front of you if the ground there is clear; otherwise (facing the mountain) out on the open plain away from it
@@ -2096,7 +2302,7 @@ const DEPOSIT_R=3.2;
 const R=0.1, MAX=500;   // ひげ 2026-12-10: stones were too big → half (was 0.2)
 const stoneGeo=new THREE.PlaneGeometry(R*2.6,R*2.6);
 // stand-in art: the quartz cluster recoloured (crystal pixels only) until the painted image exists
-const baseRough=new Image();baseRough.src="assets/gem_quartz_rough.png?v="+AV;
+const baseRough=new Image();if(lite)baseRough.src="assets/gem_quartz_rough.png?v="+AV;
 function tintTex(g){
   const c=document.createElement("canvas");c.width=c.height=256;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
   const paint=()=>{const x=c.getContext("2d");x.clearRect(0,0,256,256);x.drawImage(baseRough,0,0,256,256);
@@ -2109,6 +2315,14 @@ function tintTex(g){
   if(baseRough.complete&&baseRough.naturalWidth)paint();else baseRough.addEventListener("load",paint);
   return t;
 }
+// Two shared instanced batches instead of one texture and pool per species.
+function mineralBatch(geo,mat){
+  const m=new THREE.InstancedMesh(geo,mat,MAX);
+  m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(m);return m;
+}
+const rough=lite?null:mineralBatch(mineralGeometry("rough"),mineralMaterial());
+const distant=lite?null:mineralBatch(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial());
 const stoneMeshes=[];
 function sm(t){let m=stoneMeshes[t];if(m)return m;const g=GEMS[t];
   m=new THREE.InstancedMesh(stoneGeo,new THREE.MeshBasicMaterial({map:g.art?tex("gem_"+g.key+"_rough.png"):tintTex(g),alphaTest:.45,color:0xd8d0d0}),MAX);
@@ -2156,13 +2370,123 @@ sparkles.frustumCulled=false;scene.add(sparkles);
 function burst(x,y,z,n,pow){pow=pow||1;for(let q=0;q<n;q++){const p=sp.find(p=>p.life<=0);if(!p)return;
   Object.assign(p,{life:.6,x,y,z,vx:(Math.random()-.5)*4*pow,vy:(1+Math.random()*3)*pow,vz:(Math.random()-.5)*4*pow});}}
 
-// ---------- held tool: painted arm overlay (HTML image, so it never warps with the view) ----------
+// Use the existing sparkle pool without consuming any random loot rolls.
+function pickupGlint(s){
+  let n=0;
+  for(const p of sp){
+    if(p.life>0)continue;
+    const a=n*2.4;
+    Object.assign(p,{life:.42,x:s.x,y:s.y+.12,z:s.z,vx:Math.cos(a),vy:1.6+n*.22,vz:Math.sin(a)});
+    if(++n===7)break;
+  }
+}
+
+// ---------- held tool: orthographic after projection correction ----------
+// Sections [x, top, bottom, depth] in the original arm illustration. Rings
+// taper into the flat grip at the collar, keeping the wrist and shaft rigid.
+const profiles={
+  hammer:[[10,26,72,0],[25,7,85,24],[45,0,91,37],[66,0,97,39],[97,0,97,43],[125,0,97,36],[151,2,91,32],[171,18,81,19],[185,35,66,0]],
+  pickaxe:[[0,67,83,0],[16,48,76,5],[40,32,64,9],[73,20,61,12],[83,0,73,21],[106,0,73,26],[127,0,73,22],[136,20,61,12],[164,28,68,9],[201,48,81,6],[230,80,96,0]],
+  drill:[[0,0,15,3],[14,0,25,7],[29,9,35,9],[50,19,49,10],[61,20,73,21],[84,17,102,34],[99,16,120,37],[123,21,120,38],[146,26,120,35],[169,30,120,33],[188,47,120,28],[220,62,120,18],[241,81,120,0]]
+};
+const armGeo={},armScene=new THREE.Scene(),armCamera=new THREE.OrthographicCamera(0,1,1,0,1,500);
+armCamera.position.z=200;
+function buildHead(key,w,h){
+  const pos=[],uv=[],body=[],rings=profiles[key],segments=12;
+  function vertex(x,y,z,k){
+    pos.push(x-w*.85,h-y,z);uv.push(x/w,1-y/h);body.push(k);
+  }
+  function section(i,j){
+    const [x,t,b,r]=rings[i],a=j*Math.PI*2/segments;
+    vertex(x,t+(b-t)*(.5-.5*Math.cos(a)),r*Math.sin(a),1);
+  }
+  for(let i=1;i<rings.length;i++)for(let j=0;j<segments;j++){
+    section(i-1,j);section(i-1,j+1);section(i,j);
+    section(i,j);section(i-1,j+1);section(i,j+1);
+  }
+  // Only the grip continues below these sections. Slight overlap prevents
+  // pinholes at the socket. No second texture or separate draw for the arm.
+  const seam=key==="hammer"?94:key==="pickaxe"?69:116;
+  vertex(0,seam,-1,0);vertex(0,h,-1,0);vertex(w,seam,-1,0);
+  vertex(w,seam,-1,0);vertex(0,h,-1,0);vertex(w,h,-1,0);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  g.setAttribute("body",new THREE.Float32BufferAttribute(body,1));
+  g.computeVertexNormals();return g;
+}
+const armMat=new THREE.ShaderMaterial({
+  uniforms:{art:{value:null},stroke:{value:0},metal:{value:0}},
+  vertexShader:`attribute float body;
+    varying vec2 st;
+    varying vec2 lighting;
+    uniform float stroke,metal;
+    void main(){
+      vec3 n=normalize(normalMatrix*normal);
+      vec3 key=normalize(vec3(-.52+stroke, .67, .6));
+      float glint=pow(max(dot(n,normalize(key+vec3(.0,.0,1.))),0.),18.);
+      lighting=body*vec2(dot(n,key)*.65-.17,glint*(.055+.105*metal));
+      st=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader:`uniform sampler2D art;
+    varying vec2 st;
+    varying vec2 lighting;
+    void main(){
+      vec4 c=texture2D(art,st);
+      if(c.a<.14)discard;
+      gl_FragColor=vec4(c.rgb*(.84+lighting.x)+vec3(.78,.92,1.)*lighting.y,c.a);
+      #include <colorspace_fragment>
+    }`,
+  depthWrite:false,depthTest:false,transparent:true
+});
+let armMesh=null;
+function mountTool(){
+  const key=TOOLS[S.tool].arm,w=handImg.naturalWidth,h=handImg.naturalHeight;
+  if(!handImg.currentSrc.includes("/ref_arm_"+key+"_v2.png"))return;
+  if(lite||!profiles[key]||h!==420||w!==(key==="drill"?342:key==="pickaxe"?274:269))return;
+  // A DOM img uses its CSS size for texture storage on some WebGL2 devices.
+  const surface=document.createElement("canvas");surface.width=w;surface.height=h;
+  const ctx=surface.getContext("2d");if(!ctx)return;
+  ctx.drawImage(handImg,0,0);
+  const art=new THREE.CanvasTexture(surface);art.colorSpace=THREE.SRGBColorSpace;
+  armMat.uniforms.art.value=art;armMat.uniforms.metal.value=key==="hammer"?0:1;
+  const geo=armGeo[key]||(armGeo[key]=buildHead(key,w,h));
+  if(!armMesh){armMesh=new THREE.Mesh(geo,armMat);armScene.add(armMesh);}
+  armMesh.geometry=geo;armMesh.visible=true;
+  handImg.style.visibility="hidden";
+  fitTool();
+}
+function fitTool(){
+  if(!armMesh||!armMesh.visible)return;
+  armCamera.right=innerWidth;armCamera.top=innerHeight;armCamera.updateProjectionMatrix();
+  armMesh.scale.setScalar(handImg.offsetHeight/handImg.naturalHeight);
+  armMesh.userData.x=handImg.offsetLeft+handImg.offsetWidth*.85;
+  armMesh.userData.y=innerHeight-handImg.offsetTop-handImg.offsetHeight;
+  poseTool(0,0,0,0);
+}
+function poseTool(dx,dy,degrees,sw){
+  if(!armMesh||!armMesh.visible)return;
+  const scale=armMesh.scale.x/100;
+  armMesh.position.set(armMesh.userData.x+dx*handImg.naturalWidth*scale,
+    armMesh.userData.y-dy*handImg.naturalHeight*scale,0);
+  armMesh.rotation.z=-degrees*Math.PI/180;armMat.uniforms.stroke.value=sw;
+}
 const BAG_ICON=["sack","crate","wheelbarrow","pump","direct","auto"];
-[...new Set(TOOLS.map(t=>t.arm))].forEach(a=>{const i=new Image();i.src="assets/ref_arm_"+a+"_v2.png?v="+AV;});
-const handImg=document.getElementById("handImg");handImg.onload=()=>{handImg.style.setProperty("--hk",(handImg.naturalHeight/420).toFixed(3));};
+// Load just the equipped arm. The browser keeps previously used art in cache.
+const handImg=document.getElementById("handImg");
+handImg.onload=()=>{
+  handImg.style.setProperty("--hk",(handImg.naturalHeight/420).toFixed(3));
+  mountTool();
+};
 let swing=0,bob=0;
 const toolIcon=t=>"icon_tool_"+(TOOLS[t].ico||TOOLS[t].key);
-function showTool(){handImg.src="assets/ref_arm_"+TOOLS[S.tool].arm+"_v2.png?v="+AV;document.getElementById("toolIco").src="assets/"+toolIcon(S.tool)+".png?v="+AV;}
+function showTool(){
+  if(armMesh)armMesh.visible=false;
+  handImg.style.visibility="";
+  const u=armMat.uniforms.art;
+  if(u.value){u.value.dispose();u.value=null;}
+  handImg.src="assets/ref_arm_"+TOOLS[S.tool].arm+"_v2.png?v="+AV;document.getElementById("toolIco").src="assets/"+toolIcon(S.tool)+".png?v="+AV;}
 showTool();
 
 // ---------- view: wide but not stretched ----------
@@ -2219,8 +2543,11 @@ function applyFov(){
 function renderView(){
   if(usePanini){renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam);}
   else renderer.render(scene,camera);
+  if(armMesh&&armMesh.visible&&!document.body.classList.contains("intro")){
+    renderer.autoClear=false;renderer.render(armScene,armCamera);renderer.autoClear=true;
+  }
 }
-function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();}
 addEventListener("resize",resize);
 
 // ================= input =================
@@ -3880,6 +4207,7 @@ function step(dt){
           s.vx+=(-dx/d*sp2-s.vx)*k;s.vz+=(-dz/d*sp2-s.vz)*k;s.vy+=(((O?P.y+0.35:P.y+1.2)-s.y)*6-s.vy)*k;
         }
         if(d<(B.suck?(O?2.1:1.3):pr)&&Math.abs(dy)<1.6){
+          if(!lite&&(S.col[s.t]===0||(s.ct>0&&space>=gemW(s.t))))pickupGlint(s);
           if(S.col[s.t]===0){collect(s.t,1);if(--s.n<=0){s.alive=false;continue;}} // a new kind of gem goes straight to the collection
           if(B.direct){if(S.pmark&&S.pmark[s.t]){collect(s.t,s.n,s.ct);s.alive=false;continue;}if(!hand){sell(s);continue;}}
           const take=Math.min(s.n,Math.floor(space/gemW(s.t)+1e-9));if(take<=0)continue;S.bag[s.t]+=take;if(s.ct){S.bagCt[s.t]=Math.max(S.bagCt[s.t]||0,s.ct);s.ct=0;}s.n-=take;if(s.n<=0)s.alive=false;}}
@@ -3897,17 +4225,44 @@ function step(dt){
   const by=Math.abs(Math.sin(bob))*1.2,bx=Math.cos(bob)*0.8;
   const shk=["spin","wide","jet","laser","rapid","wheel","bore"].includes(spAct())&&swing>0?(Math.random()-.5)*1.2:0;
   upFx=Math.max(0,upFx-dt);const up=upFx>0?Math.sin(upFx/0.35*Math.PI):0;
-  handImg.style.transform=`translate(${(-sw*9+bx+shk).toFixed(2)}%,${(-sw*7+by+shk-up*40).toFixed(2)}%) rotate(${(-sw*16-up*25).toFixed(2)}deg)`;
+  const dx=-sw*9+bx+shk,dy=-sw*7+by+shk-up*40,deg=-sw*16-up*25;
+  if(armMesh&&armMesh.visible)poseTool(dx,dy,deg,sw);
+  else handImg.style.transform="translate("+dx.toFixed(2)+"%,"+dy.toFixed(2)+"%) rotate("+deg.toFixed(2)+"deg)";
   foldPlace();
 }
-const o=new THREE.Object3D();
+const o=new THREE.Object3D(),dropPose=new THREE.Object3D();
+const spriteCounts=new Uint16Array(GEMS.length);
+const lampTint=new THREE.Color(0xff9439);
 function draw(){
-  const cnt=GEMS.map(()=>0),time=performance.now()/1000;let h=0;
+  const cnt=spriteCounts,time=performance.now()/1000;let h=0;
+  if(lite)cnt.fill(0);
+  else{
+    rough.count=distant.count=0;
+    const gem=O?smn.gem:ped.gem;
+    if(gem.visible&&gem.userData.gem!=null){
+      gem.rotation.y=time*.28;
+      gem.material.uniforms.tint.value.copy(fxColor(gem.userData.gem,time));
+    }
+  }
   o.quaternion.copy(camera.quaternion);
+  for(const [x,y,z] of lamps){
+    o.position.set(x,y,z);o.translateZ(.62);o.scale.setScalar(6.6);o.updateMatrix();
+    haloMesh.setMatrixAt(h,o.matrix);haloMesh.setColorAt(h++,lampTint);
+  }
   for(const s of stones){if(!s.alive)continue;
     const fx=s.ct>0?Math.max(2,GEMS[s.t].fx):GEMS[s.t].fx,sc=chunkScale(s.n)*ctVis(s);
-    o.position.set(s.x,s.y,s.z);o.scale.setScalar(sc*(fx>=2?1.25+0.1*Math.sin(time*5+s.rx*3):1));o.updateMatrix();
-    sm(s.t).setMatrixAt(cnt[s.t]++,o.matrix);
+    const size=sc*(fx>=2?1.25+0.1*Math.sin(time*5+s.rx*3):1);
+    if(lite){
+      o.position.set(s.x,s.y,s.z);o.scale.setScalar(size);o.updateMatrix();
+      sm(s.t).setMatrixAt(cnt[s.t]++,o.matrix);
+    }else{
+      const mesh=(s.x-P.x)**2+(s.y-P.y)**2+(s.z-P.z)**2<144*sc*sc?rough:distant;
+      const aspect=.84+.115*(s.t%5);
+      dropPose.position.set(s.x,s.y,s.z);dropPose.scale.set(size,size*aspect,size);
+      dropPose.rotation.set(s.rx,s.ry,s.t*.37);dropPose.updateMatrix();
+      mesh.setMatrixAt(mesh.count,dropPose.matrix);
+      mesh.setColorAt(mesh.count++,fxColor(s.t,time));
+    }
     if(fx&&h<HALO_MAX){o.scale.setScalar(sc*R/0.2*(fx>=2?1.1+0.25*Math.sin(time*4+s.ry*3):0.75));o.position.set(s.x,s.y,s.z);o.translateZ(-.05);o.updateMatrix();
       haloMesh.setMatrixAt(h,o.matrix);haloMesh.setColorAt(h,fxColor(s.t,time+s.rx));h++;}}
   for(const c of lists.vein){if(h>=HALO_MAX)break;const t=ctype[c];if(GEMS[t].fx<2)continue;
@@ -3915,7 +4270,12 @@ function draw(){
     o.position.x-=dx*.03;o.position.z-=dz*.03;o.scale.setScalar(0.9+0.2*Math.sin(time*3+c));o.updateMatrix();
     haloMesh.setMatrixAt(h,o.matrix);haloMesh.setColorAt(h,fxColor(t,time+c));h++;}
   haloMesh.count=h;haloMesh.instanceMatrix.needsUpdate=true;if(haloMesh.instanceColor)haloMesh.instanceColor.needsUpdate=true;
-  stoneMeshes.forEach((m,t)=>{if(!m)return;if(m.count||cnt[t]){m.count=cnt[t];m.instanceMatrix.needsUpdate=true;}m.visible=cnt[t]>0;});
+  if(!lite){
+    for(const mesh of [rough,distant]){
+      mesh.visible=mesh.count>0;
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+    }
+  }else stoneMeshes.forEach((m,t)=>{if(!m)return;if(m.count||cnt[t]){m.count=cnt[t];m.instanceMatrix.needsUpdate=true;}m.visible=cnt[t]>0;});
   renderView();
 }
 let runT=0,saveT=0,shopT=0,fpsT=0,fpsN=0,last=performance.now();
