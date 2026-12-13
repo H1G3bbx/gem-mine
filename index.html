@@ -4342,8 +4342,9 @@ function step(dt){
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
   batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();
   if(fever>0){
-    if(!superF&&feverHold>0){const held=Math.min(dt,feverHold);feverHold-=held;dt-=held;}
-    fever-=dt;
+    let feverDt=dt;
+    if(!superF&&feverHold>0){const held=Math.min(feverDt,feverHold);feverHold-=held;feverDt-=held;}
+    fever-=feverDt;
     if(fever<=0){fever=0;feverHold=0;batchN=0;finishAllowance();}
   }else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // normal fever pauses briefly after a successful sale
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
