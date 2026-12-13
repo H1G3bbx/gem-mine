@@ -1321,6 +1321,8 @@ function stageOf(g){let i=0;while(i<49&&STAGE_GEN[i+1]<=g)i++;const a=STAGE_GEN[
 // stones), is a bit harder, and holds rarer gems. ~33 mountains in all.
 const GOAL1=77700000000,GOAL2=8.88e22;   // 777億 ... then the despair: 888垓
 let GOAL=GOAL1;
+// Repair the stale completion flags left by a restart in older versions.
+if(!S.outside&&!S.out&&(S.doorOpen||S.goal2)&&(+S.oreDug||0)<GOAL1){S.doorOpen=false;S.goal2=false;}
 const cgen=new Uint16Array(N);
 const genWorth=g=>g<WORTH.g1?Math.pow(WORTH.b1,g):Math.pow(WORTH.b1,WORTH.g1)*Math.pow(WORTH.b2,g-WORTH.g1);   // ore one cell counts for
 let GEN=S.gen||0,TOTAL=0,cellsNow=0;
@@ -2123,7 +2125,8 @@ function updateFalling(dt){
 
 // ---------- faceting machine (in the hall, left side, facing the middle) ----------
 // built from real 3D parts (body, brass trim, pipes, gauges, hopper); only the hex window is a painted decal
-const M={x:-3.6,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
+// Keep the delivery machine on the left wall side so the gate approach stays clear.
+const M={x:-10.0,z:25.2,half:1.0,top:1.9,lip:2.6,inner:0.8};
 {
   const G=new THREE.Group();G.position.set(M.x,0,M.z);G.rotation.y=-1.0;scene.add(G);
   const brass=stdMat({map:tex("tex_brass_panel.jpg",1,1),color:0xffe0a0,emissive:0x2a1a04,metalness:.25,roughness:.35});
@@ -2738,9 +2741,9 @@ function guide(){
     const dx=M.x-P.x,dz=M.z-P.z,a=Math.atan2(-dx,-dz);let d=a-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
     if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ マシーン":"マシーン ▶";}
   }
-  if(!O&&(doorK>=1||doorAnim>=0)&&!S.out){   // the wall just opened and you've never been out: point at the light
+  if(!O&&S.doorOpen===1&&doorK>=1&&!S.out){   // point at the exit only after the gate has fully opened
     const dx=DOOR.x-P.x,dz=DOOR.z-P.z,a=Math.atan2(-dx,-dz);let d=a-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
-    if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ 光":"光 ▶";}}
+    if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ 出口":"出口 ▶";}}
   if(guideEl.textContent!==t){guideEl.textContent=t;guideEl.hidden=!t;}
   guideEl.className=side;
   if(cap!==Infinity&&bagTotal()>=cap&&S.sold===0&&!hintFullDone){const m="袋がいっぱい！光るマシーンの方を向いて「投げる」を押そう";if(hintEl.textContent!==m){hintEl.textContent=m;hintEl.classList.remove("off");hintFullShown=true;}}
@@ -3162,7 +3165,7 @@ digBtn.hidden=!!S.autoDig;
 let resetArmed=false;
 $("reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="もう一度押すと消える";setTimeout(()=>{resetArmed=false;e.target.textContent="最初からやり直す（2回押す）";},3000);return;}
-  Object.assign(S,{pl:{},parts:{},toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null});
+  Object.assign(S,{pl:{},parts:{},toolMax:0,tl:[],ex:[],gone:null,mtn:null,mtnSize:0,gen:0,oreDug:0,money:0,tool:0,spdLv:0,yldLv:0,spLv:0,bagT:0,bagLv:0,shoeLv:0,rateLv:0,bag:GEMS.map(()=>0),bagCt:GEMS.map(()=>0),col:GEMS.map(()=>0),sold:0,feverG:0,v21:1,mtnV:0,pmark:[],spOff:[],compLv:0,mpol:false,three:false,ougi:0,loop:1,found:GEMS.map(()=>0),outside:false,out:null,doorOpen:false,goal2:false});
   S.ct=GEMS.map(()=>0);try{localStorage.removeItem("gem-mine-ct2");}catch(_){}
   S.resetAt=S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(_){}
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
@@ -3226,11 +3229,6 @@ function aimHud(target){
   else if(t>0){
     setText(sight.firstElementChild,GEMS[t].name);
     setText(sight.lastElementChild,"右指で狙う");
-    sight.hidden=false;
-  }
-  else if(now<chainUntil&&chainN>0&&now<readoutUntil+2){
-    setText(sight.firstElementChild,"別の原石で×"+aimBonus(Math.min(3,chainN+1)));
-    setText(sight.lastElementChild,Math.ceil(chainUntil-now)+"秒");
     sight.hidden=false;
   }else if(!sight.hidden)sight.hidden=true;
 }
@@ -4123,7 +4121,7 @@ function placeCamera(dt){
     beam.scale.set(1,len,1);beam.position.copy(jetS).addScaledVector(t,0.5);beam.quaternion.setFromUnitVectors(jetUp,t.normalize());beam.material.opacity=0.3+jetFx*4;}
 }
 // ---- 777億 (ひげ): the rock wall behind the sell machine rumbles open, and walking through it leads outside ----
-const DOOR=(()=>{const a=Math.atan2(M.z,M.x),r=CAVE_R-2.2;return {a,x:Math.cos(a)*r,z:Math.sin(a)*r,w:5.6,h:7};})();
+const DOOR=(()=>{const a=Math.atan2(25.2,-3.6),r=CAVE_R-2.2;return {a,x:Math.cos(a)*r,z:Math.sin(a)*r,w:5.6,h:7};})();
 let doorShaft=null,doorK=S.doorOpen?1:0,doorAnim=-1,doorGo=false,doorDust=0;
 const doorSlab=new THREE.Mesh(new THREE.BoxGeometry(DOOR.w+0.3,DOOR.h+0.3,0.7),stdMat({color:0x9a8270,roughness:1,map:tex("tex_rock_brown.jpg",2,2)}));
 const doorLight=new THREE.PointLight(0xd8ecff,0,26,1.2);
