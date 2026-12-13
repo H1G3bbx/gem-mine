@@ -2739,9 +2739,9 @@ function guide(){
     const dx=M.x-P.x,dz=M.z-P.z,a=Math.atan2(-dx,-dz);let d=a-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
     if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ マシーン":"マシーン ▶";}
   }
-  if(!O&&(doorK>=1||doorAnim>=0)&&!S.out){   // the wall just opened and you've never been out: point at the light
+  if(!O&&S.doorOpen===1&&doorK>=1&&!S.out){   // point at the exit only after the gate has fully opened
     const dx=DOOR.x-P.x,dz=DOOR.z-P.z,a=Math.atan2(-dx,-dz);let d=a-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
-    if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ 光":"光 ▶";}}
+    if(Math.abs(d)>0.6){side=d>0?"l":"r";t=d>0?"◀ 出口":"出口 ▶";}}
   if(guideEl.textContent!==t){guideEl.textContent=t;guideEl.hidden=!t;}
   guideEl.className=side;
   if(cap!==Infinity&&bagTotal()>=cap&&S.sold===0&&!hintFullDone){const m="袋がいっぱい！光るマシーンの方を向いて「投げる」を押そう";if(hintEl.textContent!==m){hintEl.textContent=m;hintEl.classList.remove("off");hintFullShown=true;}}
