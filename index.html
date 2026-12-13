@@ -4122,11 +4122,11 @@ function placeCamera(dt){
 }
 // ---- 777億 (ひげ): the rock wall behind the sell machine rumbles open, and walking through it leads outside ----
 const DOOR=(()=>{const a=Math.atan2(25.2,-3.6),r=CAVE_R-2.2;return {a,x:Math.cos(a)*r,z:Math.sin(a)*r,w:5.6,h:7};})();
-let doorShaft=null,doorK=S.doorOpen?1:0,doorAnim=-1,doorGo=false,doorDust=0;
+let doorShaft=null,doorGroup=null,doorK=S.doorOpen?1:0,doorAnim=-1,doorGo=false,doorDust=0;
 const doorSlab=new THREE.Mesh(new THREE.BoxGeometry(DOOR.w+0.3,DOOR.h+0.3,0.7),stdMat({color:0x9a8270,roughness:1,map:tex("tex_rock_brown.jpg",2,2)}));
 const doorLight=new THREE.PointLight(0xd8ecff,0,26,1.2);
 if(!O){
-  const G=new THREE.Group(),a=DOOR.a;G.position.set(DOOR.x,0,DOOR.z);G.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a));scene.add(G);
+  const G=new THREE.Group(),a=DOOR.a;doorGroup=G;G.position.set(DOOR.x,0,DOOR.z);G.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a));scene.add(G);
   const rock=stdMat({color:0x8a7668,roughness:1,map:tex("tex_rock_brown.jpg",2,3)}),wood=stdMat({color:0xb09070,roughness:.9,map:tex("tex_wood_beam.jpg",1,3)});
   const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);G.add(m);return m;};
   const W=DOOR.w,Hh=DOOR.h;
@@ -4151,6 +4151,7 @@ function doorUpd(dt){
     doorDust-=dt;   // ひげ: no camera shake (motion sickness); dust and the phone's buzz carry it
     if(doorDust<=0){doorDust=0.12;burst(DOOR.x+(Math.random()-.5)*DOOR.w*0.9,0.3,DOOR.z,8,1.4);}
     if(doorAnim>=1){doorAnim=-1;S.doorOpen=1;save();}}
+  if(doorGroup)doorGroup.visible=doorK>0||doorAnim>=0;
   doorSlab.position.y=DOOR.h/2-doorK*(DOOR.h+0.4);doorSlab.visible=doorK<0.999;doorLight.intensity=doorK*45;if(doorShaft)doorShaft.material.opacity=doorK*0.22;
 }
 // ひげ: walking past a door must not throw you through it. Near an open door a button appears; pressing it goes through.
