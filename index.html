@@ -4009,14 +4009,14 @@ function fistArt(d,mu,H){
 let upN=0,upFx=0;
 // まとめ売り: stones sold in one go (no gap over 1.2s) build a bonus up to +50% at a full load.
 // A full load adds one point. The gauge also settles after a 1.2s gap.
-let batchN=0,batchT=9,fever=0,batchBonus=1,superF=false;
+let batchN=0,batchT=9,fever=0,batchBonus=1,superF=false,feverHold=0;
 // Super fever retains the original mining bonuses. Both use one sale rule.
 const SUPER_P=0.05,fevYld=()=>fever>0?(superF?11:2):1;
 const FEVER_T=8,FEVER_NEED=4;   // gauge: each load adds (load/capacity)^2, so 4 full loads = fever; half loads barely count
 if(typeof S.feverG!=="number")S.feverG=0;
 function endBatch(){
   if(batchN>0&&fever<=0){const f=Math.min(1,batchN/batchRef());S.feverG+=f*f;
-    if(S.feverG>=FEVER_NEED){S.feverG=0;fever=FEVER_T;superF=Math.random()<SUPER_P;startAllowance();feverStart();}}
+    if(S.feverG>=FEVER_NEED){S.feverG=0;fever=FEVER_T;feverHold=0;superF=Math.random()<SUPER_P;startAllowance();feverStart();}}
   batchN=0;
 }
 const batchRef=()=>bagDef().direct?Math.max(20,toolYld()*40):capacity();
@@ -4057,7 +4057,7 @@ function startAllowance(){
 }
 function finishAllowance(){
   if(allowance&&allowance.release)allowance.release();
-  allowance=null;
+  allowance=null;feverHold=0;
 }
 // Round only the running total, never each delivery. Retain low-order
 // bits between sales and clamp before addition, including for huge loads.
@@ -4093,8 +4093,10 @@ function gemVal(t){if(!O||t<80)return GEMS[t].value;const ref=GEMS[Math.max(1,(S
   if(t<90)return Math.min(GEMS[t].value,ref*20);if(t<100)return ref*100;if(t<170)return ref*30*Math.pow(1.041,t-100);
   return t===199?ref*1e6:ref*1000*Math.pow(1.22,t-170);}
 function sell(s){
+  const saleFever=fever>0&&!superF&&s.n>0;
   ctRoll(s.t,s.n,s.ct);
   batchN+=s.n;batchT=0;
+  if(saleFever)feverHold=2;
   const frac=Math.min(1,batchN/batchRef());batchBonus=1+0.5*frac*frac;
   if(frac>=1)endBatch();
   if(O&&s.t<80&&S.out&&s.t>(S.out.mx|0))S.out.mx=s.t;
@@ -4338,7 +4340,13 @@ function step(dt){
   if(!noFire&&(digHeld||(S.autoDig&&(target||dkT)))&&digT<=0){
     const hz=toolHz()*(fever>0?(superF?11:1.5):1)*(spAct()==="o_minigun"?mgSpin():1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
-  batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0){batchN=0;finishAllowance();}}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
+  batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();
+  if(fever>0){
+    let feverDt=dt;
+    if(!superF&&feverHold>0){const held=Math.min(feverDt,feverHold);feverHold-=held;feverDt-=held;}
+    fever-=feverDt;
+    if(fever<=0){fever=0;feverHold=0;batchN=0;finishAllowance();}
+  }else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // normal fever pauses briefly after a successful sale
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
   throwT-=dt;tickRate(dt);
   const md=Math.hypot(P.x-M.x,P.z-M.z);
