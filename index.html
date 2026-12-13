@@ -2460,14 +2460,15 @@ function mountTool(){
 function fitTool(){
   if(!armMesh||!armMesh.visible)return;
   armCamera.right=innerWidth;armCamera.top=innerHeight;armCamera.updateProjectionMatrix();
-  armMesh.scale.setScalar(handImg.offsetHeight/handImg.naturalHeight);
+  armMesh.userData.baseScale=handImg.offsetHeight/handImg.naturalHeight;
   armMesh.userData.x=handImg.offsetLeft+handImg.offsetWidth*.85;
   armMesh.userData.y=innerHeight-handImg.offsetTop-handImg.offsetHeight;
   poseTool(0,0,0,0);
 }
-function poseTool(dx,dy,degrees,sw){
+function poseTool(dx,dy,degrees,sw,zoom=1){
   if(!armMesh||!armMesh.visible)return;
-  const scale=armMesh.scale.x/100;
+  const scale=armMesh.userData.baseScale/100;
+  armMesh.scale.setScalar(armMesh.userData.baseScale*zoom);
   armMesh.position.set(armMesh.userData.x+dx*handImg.naturalWidth*scale,
     armMesh.userData.y-dy*handImg.naturalHeight*scale,0);
   armMesh.rotation.z=-degrees*Math.PI/180;armMat.uniforms.stroke.value=sw;
@@ -2480,8 +2481,105 @@ handImg.onload=()=>{
   mountTool();
 };
 let swing=0,bob=0;
+// One visual stroke for the equipped arm. A primary dig sets a latch, so
+// catch-up ticks, extra shots and echoes never queue independent animations.
+const strokeStyles={
+  fist:"straight",hammer:"hammer",pickaxe:"pick",twinpick:"pick",
+  drill:"drive",jackhammer:"drive",o_drill:"drive",o_piston:"drive",
+  chisel:"tap",o_wedge:"tap",o_tagane:"tap",o_punch:"tap",o_click:"tap",
+  shovel:"scoop",o_peel:"scoop",o_brooch:"scoop",o_winch:"scoop",
+  chainsaw:"sweep",o_saw:"sweep",o_houki:"sweep",o_slider:"sweep",o_hcut:"sweep",
+  o_yasuri:"file",o_dark:"file",o_iron:"file",
+  o_stamp:"press",o_press:"press",
+  waterjet:"push",vacuum:"push",magnet:"push",o_vein:"push"
+};
+const stroke={style:null,pending:false,phase:1,hold:0,toss:0};
+const lastPose={};
+function armPose(dx,dy,deg,light,zoom=1){
+  if(armMesh&&armMesh.visible)poseTool(dx,dy,deg,light,zoom);
+  else{
+    if(lastPose.x===dx&&lastPose.y===dy&&lastPose.deg===deg&&lastPose.zoom===zoom)return;
+    lastPose.x=dx;lastPose.y=dy;lastPose.deg=deg;lastPose.zoom=zoom;
+    handImg.style.transform="translate("+dx.toFixed(2)+"%,"+dy.toFixed(2)+"%) rotate("+deg.toFixed(2)+"deg) scale("+zoom.toFixed(3)+")";
+  }
+}
+function restArm(){
+  stroke.pending=false;stroke.phase=1;stroke.hold=stroke.toss=0;
+  swing=upFx=0;
+  armPose(0,0,0,0);
+}
+function advanceArm(dt,hz,bx,by,up,sw,shk){
+  const style=stroke.style;
+  if(!style){
+    armPose(-sw*9+bx+shk,-sw*7+by+shk-up*40,-sw*16-up*25,sw);
+    return;
+  }
+  if(!stroke.pending&&stroke.phase===1&&stroke.toss===0){
+    armPose(bx,by-40*up,-25*up,0);
+    return;
+  }
+  const motor=style==="drive"||style==="push";
+  // Powered tools stay pressed in for a train of hits. Let the arm finish
+  // its return on release, even when the last hit was a very short tap.
+  if(stroke.pending){
+    stroke.pending=false;
+    if(stroke.phase>=.94)stroke.phase=0;
+    if(motor)stroke.hold=.14;
+  }
+  const duration=motor ? .18:Math.max(.16,Math.min(.86/hz,
+    style==="hammer" ? .39:style==="pick" ? .32:style==="straight" ? .285:.25));
+  const peak=motor ? .32:style==="straight" ? .29:.4;
+  let t=stroke.phase;
+  if(t<1){
+    t=Math.min(1,t+dt/duration);
+    if(!digHeld&&!S.autoDig)stroke.hold=0;
+    if(motor&&stroke.hold>0&&t>peak)t=peak;
+    stroke.hold=Math.max(0,stroke.hold-dt);
+    stroke.phase=t;
+  }
+  stroke.toss=Math.max(0,stroke.toss-dt*Math.max(6,hz*2.2));
+  const toss=stroke.toss>0?Math.sin(stroke.toss*Math.PI):0;
+  let x=bx-9*toss,y=by-7*toss-40*up,deg=-16*toss-25*up,zoom=1,reach=0;
+  if(t<1){
+    // Faster extension, slower recovery. Apply one rigid pose to the whole
+    // arm about the existing sleeve pivot, in both WebGL and sprite modes.
+    const k=t<peak?t/peak:(1-t)/(1-peak);
+    const a=k*k*(3-2*k);
+    const arc=4*a*(1-a)*(t<peak?1:-.45);
+    reach=a;
+    switch(style){
+      case "straight":{
+        const wide=innerWidth>innerHeight;
+        x+=(wide ? -93 : 5)*a;y+=(wide ? 3 : 6)*a;deg-=(wide ? 12 : 10)*a;
+        zoom+=(wide ? .11 : .56)*a;
+        break;
+      }
+      case "hammer":
+        x+=4*a;y-=3*a+10*arc;deg-=20*a-10*arc;zoom+=.29*a;break;
+      case "pick":
+        x-=4*a+6*arc;y-=4*a+5*arc;deg-=16*a+4*arc;zoom+=.22*a;break;
+      case "drive":
+        x-=8*a;y-=3*a;zoom+=.045*a;break;
+      case "tap":
+        x-=9*a;y-=4*a;deg-=7*a;zoom+=.06*a;break;
+      case "scoop":
+        x-=13*a;y+=3*a-6*arc;deg-=10*a;zoom+=.08*a;break;
+      case "sweep":
+        x-=15*a;y-=2*arc;deg-=6*a;break;
+      case "file":
+        x-=10*a;y-=3*a;deg-=2*arc;break;
+      case "press":
+        y+=6*a-7*arc;deg-=5*a;zoom+=.07*a;break;
+      case "push":
+        x-=5*a;y-=2*a;zoom+=.025*a;break;
+    }
+  }
+  armPose(x,y,deg,Math.max(reach,toss),zoom);
+}
 const toolIcon=t=>"icon_tool_"+(TOOLS[t].ico||TOOLS[t].key);
 function showTool(){
+  stroke.style=strokeStyles[TOOLS[S.tool].key];
+  handImg.style.transform="";lastPose.x=null;
   if(armMesh)armMesh.visible=false;
   handImg.style.visibility="";
   const u=armMat.uniforms.art;
@@ -2912,7 +3010,7 @@ const ups=$("ups");
 function equip(q){
   lastRapid=-9;streak=0;mark=null;
   S.tl[S.tool]=[S.spdLv,S.yldLv,S.spLv];S.tool=q;const L=S.tl[q]||[0,0,0];S.spdLv=L[0];S.yldLv=L[1];S.spLv=L[2];
-  computeEx();showTool();swing=1;
+  computeEx();restArm();showTool();
 }
 // one purchase; returns true if something was bought
 function buyUp(id){
@@ -2960,7 +3058,7 @@ function holdTick(now){
     holdUp.next=now+110;renderShop();hud();if(!any)holdUp.rep=false;
   }
 }
-function openModal(id){$(id).hidden=false;const sc=$(id).querySelector(".sheet");if(sc)sc.scrollTop=0;throwHeld=digHeld=false;joy.id=look.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}
+function openModal(id){restArm();$(id).hidden=false;const sc=$(id).querySelector(".sheet");if(sc)sc.scrollTop=0;throwHeld=digHeld=false;joy.id=look.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}
 $("shopBtn").addEventListener("click",()=>{shopView="list";renderShop();openModal("shop");});
 $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("settings");});
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
@@ -3772,6 +3870,7 @@ function digCore(primary){
   if(primary)markOre(hit);
   const fa=hit?null:freeAim(reachOf());dkFar=!!(fa&&fa.rock&&!fa.ok&&DARK());
   if(!hit&&S.autoDig&&!dkFar)return;
+  if(primary&&stroke.style)stroke.pending=true;
   if(SPA==="jet"||SPA==="laser"){ // a beam straight along the view that pierces N cells (rock breaks from any side now)
     const reach=reachOf(),pierce=SPA==="jet"?Math.round(3+v-7):v,ey=EYE(),list=[];let end=reach;
     rayCells(reach,(c,l,t)=>{list.push({c,l});end=t;return list.length>=pierce;});
@@ -4168,7 +4267,7 @@ function step(dt){
       S.bag[t]-=n;
       const st=spawnStone(t,n,sx,y0,sz,(tx-sx)/ft,vy,(tz-sz)/ft,9);if(st&&S.bagCt[t]>0){st.ct=Math.max(st.ct||0,S.bagCt[t]);S.bagCt[t]=0;}
     });
-    throwT=dumpAll?0.4:hand?0.05:0.08;if(md>=DEPOSIT_R&&types.length)swing=Math.max(swing,.6);
+    throwT=dumpAll?0.4:hand?0.05:0.08;if(md>=DEPOSIT_R&&types.length){swing=Math.max(swing,.6);stroke.toss=.6;}
   }
 
   if(FM.spin)FM.spin.rotation.y+=dt*(1+flashT*8);flashT=Math.max(0,flashT-dt);
@@ -4219,15 +4318,14 @@ function step(dt){
     else spPos[q*3+1]=-50;}
   spGeo.attributes.position.needsUpdate=true;
 
-  swing=Math.max(0,swing-dt*Math.max(6,toolHz()*2.2));
+  const armHz=toolHz();
+  swing=Math.max(0,swing-dt*Math.max(6,armHz*2.2));
   const sw=Math.sin(swing*Math.PI);
   if(ml>0.1)bob+=dt*v*2.2;
   const by=Math.abs(Math.sin(bob))*1.2,bx=Math.cos(bob)*0.8;
   const shk=["spin","wide","jet","laser","rapid","wheel","bore"].includes(spAct())&&swing>0?(Math.random()-.5)*1.2:0;
   upFx=Math.max(0,upFx-dt);const up=upFx>0?Math.sin(upFx/0.35*Math.PI):0;
-  const dx=-sw*9+bx+shk,dy=-sw*7+by+shk-up*40,deg=-sw*16-up*25;
-  if(armMesh&&armMesh.visible)poseTool(dx,dy,deg,sw);
-  else handImg.style.transform="translate("+dx.toFixed(2)+"%,"+dy.toFixed(2)+"%) rotate("+deg.toFixed(2)+"deg)";
+  advanceArm(dt,armHz,bx,by,up,sw,shk);
   foldPlace();
 }
 const o=new THREE.Object3D(),dropPose=new THREE.Object3D();
