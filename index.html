@@ -897,7 +897,6 @@ try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
 // v21 migration: old gem/tool indices move to their place in the bigger lists; nothing is thrown away.
 // The untouched old save is kept under gem-mine-v20-backup. If a still-open old tab wrote the old format back over
 // a migrated save (16-gem lists), migrate again and take the collection back from that backup.
-if(!S.outside&&!S.out&&S.doorOpen===1&&S.oreDug<GOAL1){S.doorOpen=0;S.goal2=false;}
 if(S.v21&&Array.isArray(S.col)&&S.col.length===16){S.v21=0;S.mtnV=0;}
 if(!S.v21){
   try{if(!localStorage.getItem("gem-mine-v20-backup")&&localStorage.getItem(SAVE_KEY))localStorage.setItem("gem-mine-v20-backup",localStorage.getItem(SAVE_KEY));}catch(e){}
@@ -1322,6 +1321,8 @@ function stageOf(g){let i=0;while(i<49&&STAGE_GEN[i+1]<=g)i++;const a=STAGE_GEN[
 // stones), is a bit harder, and holds rarer gems. ~33 mountains in all.
 const GOAL1=77700000000,GOAL2=8.88e22;   // 777億 ... then the despair: 888垓
 let GOAL=GOAL1;
+// Repair the stale completion flags left by a restart in older versions.
+if(!S.outside&&!S.out&&(S.doorOpen||S.goal2)&&(+S.oreDug||0)<GOAL1){S.doorOpen=false;S.goal2=false;}
 const cgen=new Uint16Array(N);
 const genWorth=g=>g<WORTH.g1?Math.pow(WORTH.b1,g):Math.pow(WORTH.b1,WORTH.g1)*Math.pow(WORTH.b2,g-WORTH.g1);   // ore one cell counts for
 let GEN=S.gen||0,TOTAL=0,cellsNow=0;
@@ -3228,11 +3229,6 @@ function aimHud(target){
   else if(t>0){
     setText(sight.firstElementChild,GEMS[t].name);
     setText(sight.lastElementChild,"右指で狙う");
-    sight.hidden=false;
-  }
-  else if(now<chainUntil&&chainN>0&&now<readoutUntil+2){
-    setText(sight.firstElementChild,"別の原石で×"+aimBonus(Math.min(3,chainN+1)));
-    setText(sight.lastElementChild,Math.ceil(chainUntil-now)+"秒");
     sight.hidden=false;
   }else if(!sight.hidden)sight.hidden=true;
 }
