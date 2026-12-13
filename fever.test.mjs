@@ -53,9 +53,9 @@ for(const superFever of [false,true]){
   assert.equal(a.paid,18);
   assert.equal(a.paid,b.paid);
   a.sell(1e30);
-  assert.equal(a.paid,9000);
+  assert.equal(a.paid,450000);
   a.sell(1e30);
-  assert.equal(a.paid,9000);
+  assert.equal(a.paid,450000);
 }
 // Smaller loads change the original batch multiplier, not the fever rule.
 const large=timed(),small=timed();
@@ -74,20 +74,26 @@ for(const x of [6.11,1.99,3.9])reverse.credit(x);
 assert.equal(mixed.paid,3);
 assert.equal(mixed.paid,reverse.paid);
 const limited=start({price:185000});
-limited.S.toolMax=1;limited.S.pl.ct1=1e28;limited.sell(1000);
-assert.equal(limited.paid,9);
+limited.S.toolMax=1;limited.S.pl.ct1=1e28;limited.sell(2000);
+assert.equal(limited.paid,462);
 limited.close();
 const old=limited.S.money;
 limited.sell(10);assert.equal(limited.S.money-old,15);
-assert.equal(start({price:3600}).limit,1);
-assert.equal(start({tag:80000}).limit,4);
-assert.equal(start({full:true}).limit,1);
+// The first fever can pay for several deliveries, up to 9 yen total.
+const first=start({price:3600});
+assert.equal(first.limit,9);
+first.sell(10);assert.equal(first.paid,7);
+first.sell(10);assert.equal(first.paid,9);
+first.sell(10);assert.equal(first.S.money,105+9);
+assert.equal(start({price:300}).limit,1);
+assert.equal(start({price:7.1e29,outside:true}).limit,7.1e29/400);
+assert.equal(start({tag:80000}).limit,200);
+assert.equal(start({full:true}).limit,80);
 const huge=start({price:2.2e30,outside:true});
 huge.sell(1e32,199);
 assert.equal(huge.paid,huge.limit);assert(Number.isFinite(huge.S.money));
 const backToBack=start();backToBack.close();backToBack.S.feverG=3;backToBack.sell(10);
 assert.equal(backToBack.limit,0);backToBack.close();backToBack.resetLease();
-backToBack.S.feverG=3;backToBack.sell(10);assert.equal(backToBack.limit,9000);
+backToBack.S.feverG=3;backToBack.sell(10);assert.equal(backToBack.limit,450000);
 assert.equal(backToBack.paid,3);
 console.log('PASS normal/super, trigger, equal gross, splits, caps, timeout, next fever');
-

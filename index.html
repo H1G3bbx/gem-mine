@@ -474,7 +474,8 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
       </div>
       <div class="set">
         <strong>フィーバー中の売値</strong>
-        <p>通常・超とも、発動した納品から売値が最大1.25倍。手動と自動で上乗せ枠を共有します。まとめ売り後の売上4円につき1円を加算。残り枠はフィーバー終了時や再読み込みで消えます。</p>
+        <p>通常・超とも発動した納品から最大1.25倍。まとめ売り後の売上4円ごとに1円を加算します。</p>
+        <p>1回の上乗せ枠は次の道具の基準価格の0.25％（端数切り捨て、最低1円）。安い旧価格があればそちらを優先し、次が未解禁・全購入済みなら所持済みの最上位で計算します。手動・自動で枠は共通です。残り枠は終了時や再読み込みで消えます。</p>
       </div>
       <div class="set">
         <label for="reset">データ</label>
@@ -2714,15 +2715,16 @@ const bagTx=bagEl.querySelector("span"),toolTx=toolEl.querySelector("span"),bagI
 const setText=(el,t)=>{if(el.textContent!==t)el.textContent=t;};
 let gainSum=0,gainT=0;
 const roomEl=$("fgRoom"),paidEl=$("fgPaid");
+const bonusYen=n=>n<1e6?String(n):fmt(n);
 function showAllowance(){
   const a=allowance;
   let room="";
   if(a&&a.ready){
     const left=a.limit-a.paid;
-    room=left>0?"最大+25%・残り"+fmt(left)+"円":a.limit>0?"上乗せ 残り0円":"上乗せ枠なし";
+    room=left>0?"最大+25% 残り"+bonusYen(left)+"円":a.limit>0?"上乗せ 残り0円":"上乗せ枠なし";
   }
   setText(roomEl,room);
-  setText(paidEl,extraGain>0||(a&&a.ready&&gainSum>0&&gainT>0)?"うち加算 +"+fmt(extraGain)+"円":"");
+  setText(paidEl,extraGain>0||(a&&a.ready&&gainSum>0&&gainT>0)?"うち加算 +"+bonusYen(extraGain)+"円":"");
 }
 const guideEl=$("guide");
 function guide(){
@@ -4021,11 +4023,12 @@ const batchRef=()=>bagDef().direct?Math.max(20,toolYld()*40):capacity();
 // One allowance per fever, shared by all delivery paths. Never issue or
 // reprice a shop quote here. If the next tool is hidden or sold out use
 // the last owned tier. A cheaper legacy quote is an upper bound too.
+// 0.25% of the reference price per activation, in whole yen.
 function feverLimit(){
   const q=nextToolOpen()?S.toolMax+1:S.toolMax;
   const base=TOOLS[q].unlock,tag=S.pl&&S.pl[tUnKey(q)];
   const price=Number.isFinite(tag)&&tag>0?Math.min(base,tag):base;
-  return Number.isFinite(price)&&price>0?Math.max(1,Math.floor(price/20000)):0;
+  return Number.isFinite(price)&&price>0?Math.max(1,Math.floor(price/400)):0;
 }
 let allowance=null,extraGain=0;
 function startAllowance(){
