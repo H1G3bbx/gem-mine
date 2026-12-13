@@ -4338,7 +4338,7 @@ function step(dt){
   if(!noFire&&(digHeld||(S.autoDig&&(target||dkT)))&&digT<=0){
     const hz=toolHz()*(fever>0?(superF?11:1.5):1)*(spAct()==="o_minigun"?mgSpin():1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
-  batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0){batchN=0;finishAllowance();}}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
+  batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();const feverHeld=!superF&&batchN>0&&batchT<2;if(fever>0&&!feverHeld){fever-=dt;if(fever<=0){batchN=0;finishAllowance();}}else if(fever<=0&&batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // normal fever pauses briefly after a successful sale
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
   throwT-=dt;tickRate(dt);
   const md=Math.hypot(P.x-M.x,P.z-M.z);
