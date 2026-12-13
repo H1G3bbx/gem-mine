@@ -73,7 +73,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 @keyframes nudge{to{transform:translateX(var(--nx,0))}}
 #guide.l{--nx:-6px}#guide.r{--nx:6px}
 @media (prefers-reduced-motion:reduce){#guide{animation:none}}
-.modal{position:absolute;inset:0;background:rgba(8,6,10,.6);display:flex;align-items:flex-end;justify-content:center}
+.modal{position:absolute;z-index:6;inset:0;background:rgba(8,6,10,.6);display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:min(100%,520px);box-sizing:border-box;background:#17121d;border-top:2px solid var(--gold);border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;max-height:84%;overflow:auto}
 .sheet h2{margin:0;font-family:var(--display);font-weight:400;font-size:22px;color:var(--gold);display:flex;justify-content:space-between;align-items:center}
 .sheet h2 button{font:700 15px var(--body);background:transparent;color:var(--muted);border:1px solid var(--bad);border-radius:10px;padding:6px 12px}
@@ -348,6 +348,40 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   #money{font-size:24px}#fg{font-size:11px}#fg .bar{width:70px}
   .chip{font-size:12px;padding:2px 8px}.chip img{width:16px;height:16px}
 }
+/* Tool bench and the non-interactive ore sight. */
+#prospect{position:absolute;pointer-events:none;left:50%;bottom:calc(50% + 22px);transform:translateX(-50%);display:flex;align-items:center;gap:5px;border:1px solid #46e0c888;background:#101b22eb;color:#fff;border-radius:14px;font:700 12px var(--body);padding:3px 9px;white-space:nowrap;max-width:78vw}
+#prospect span{overflow:hidden;text-overflow:ellipsis}
+#prospect b{color:var(--gem)}
+#cross.ore{border-color:var(--gem);box-shadow:0 0 0 2px #102728,0 0 9px var(--gem)}
+#hard{white-space:normal;width:max-content;text-align:center}
+#shop .sheet{touch-action:pan-y}
+.bench,.toolTip{grid-column:1/-1}
+.bench{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:6px 9px;background:linear-gradient(115deg,#312637,#201b29);padding:10px;border:1px solid #695034;border-radius:14px;margin-bottom:7px;font:700 14px var(--body)}
+.bench img{width:46px;height:46px;object-fit:contain}
+.bench small{display:block;color:var(--muted);font:500 12px/1.55 var(--body)}
+.bench strong{color:var(--gold);font-size:11px;display:block}
+.bench button{min-height:44px;border:0;border-radius:10px;padding:7px 12px;color:#1a1205;background:var(--gold);font:700 13px var(--body)}
+.bench.next{background:linear-gradient(115deg,#163034,#1d1d2b);border-color:#347672}
+.bench.next strong,.bench.next em{color:var(--gem);font-style:normal}
+.bench.next button{background:var(--gem)}
+.bench button:disabled{color:#c4d5da;background:#37454e}
+.wallet{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;color:#ddd4e8;font:700 12px var(--body)}
+.wallet i{height:5px;flex-basis:100%;border-radius:6px;background:#0e121b;overflow:hidden}
+.wallet i::before{content:"";display:block;height:100%;width:var(--paid);background:var(--gem)}
+.toolTip{margin:2px 0 8px;color:var(--muted);font:500 12px/1.6 var(--body)}
+.toolTip b{color:var(--gem)}
+#shop .tcard{min-width:0;overflow-wrap:anywhere}
+#shop .tcard span{font:500 11px var(--body);color:#d7cde1}
+#shop .back,#shop .sortb{min-height:40px}
+@media(max-width:380px){
+  .bench{grid-template-columns:36px minmax(0,1fr) auto;gap:5px;padding:8px;font-size:13px}
+  .bench img{width:36px;height:36px}.bench button{font-size:12px;padding:5px 8px}
+  .bench small{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  .bench{padding:6px 9px;margin:0 0 4px}.bench img{width:38px;height:38px}
+  #shop .shead{top:-8px;margin-top:-8px;padding-top:8px;gap:5px}
+}
 </style>
 
 <div id="app">
@@ -355,6 +389,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div id="foldRock" hidden></div>
   <img id="handImg" src="assets/ref_arm_fist_v2.png" alt="">
   <div id="cross"></div>
+  <div id="prospect" hidden><span></span><b></b></div>
   <div id="oni" hidden></div>
   <div id="hard" hidden></div>
   <div class="hud">
@@ -381,7 +416,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <button id="throwBtn" class="act" type="button" hidden><img src="assets/icon_deposit.png" alt=""><span>投げる</span></button>
   <button id="digBtn" class="act" type="button"><img src="assets/icon_mine.png" alt=""><span>掘る</span></button>
   <div id="joy" hidden><div id="knob"></div></div>
-  <div id="hint">左の親指で移動、右の親指で見回す。<br>岩山に向くと勝手に掘れる。拾った原石は、左の光るマシーンに「投げる」とお金になる！<br>右の小さいマシーンで「磨く」と宝石になる。</div>
+  <div id="hint">左の親指で移動、右の親指で見回す。<br><span id="aimHint"></span>拾った原石は、左の光るマシーンに「投げる」とお金になる！<br>右の小さいマシーンで「磨く」と宝石になる。</div>
   <div id="guide" hidden></div>
   <div id="shop" class="modal" hidden>
     <div class="sheet" role="dialog" aria-label="強化">
@@ -736,12 +771,22 @@ const TOOLS=CAVE_IDS.map((k,j)=>{const own=TOOLS50.find(t=>t.key===k),slot=TOOLS
 // ひげ (2026-12-07): 発破 hits from 25m, but 連鎖発破 and the tools after it only reached 3.2m, so where 発破 worked the new
 // tool lit nothing (the aim dot stayed white). A newer tool never reaches less than the one before it.
 for(let j=1;j<TOOLS.length;j++)TOOLS[j].reach=Math.max(TOOLS[j].reach,TOOLS[j-1].reach);
-// ひげ 2026-12-11: tool unlocks and upgrades were far too cheap (tools came so fast that digging rock was all there was to it).
-// Unlock prices: tool 1 ×3, tool 2 ×5, from tool 3 on ×10 (cave and outside alike). Upgrade prices: base ×4 and each level
-// ×1.6 instead of ×1.45 (Lv1 ×4 … the last level ×~10 of before). Saves only hold levels, so owned tools and levels stay.
-const UNLOCK_K=i=>i<=0?1:i===1?3:i===2?5:10,UP_K=4,UP_G=1.6;
-const hardenPrices=a=>a.forEach((T,i)=>{T.unlock*=UNLOCK_K(i);T.c=T.c.map(c=>c*UP_K);});
-hardenPrices(TOOLS);
+// Base prices per slot. See balance.mjs for the neutral Lv5 rock and sale model.
+// Keep the early bag and the first upgrades within reach. High-volume cave tools
+// pay for larger steps. The drill and rapid tool need smaller steps after the arc.
+const UP_G=1.6;
+function priceTools(list,prices){
+  list.forEach((t,i)=>{
+    t.unlock=prices[i];
+    // Lv1..5 across three tracks cost up to ~32% of the next unlock.
+    // Limit the initial cost at large jumps. Endgame tools keep an upgrade sink.
+    const unit=t.secret?t.unlock*0.08:!prices[i+1]?t.unlock*0.02:
+      Math.min(prices[i+1]*0.0045,i?t.unlock*0.12:Infinity);
+    t.c=[1,1.5,2].map(k=>Math.round(unit*k));
+  });
+}
+priceTools(TOOLS,[0,3600,32000,185000,1.9e6,7.5e6,1.8e7,9.8e7,1.8e8,4.2e8,
+  2.1e9,4.5e9,1.12e10,1.3e11,3.9e11,1.7e12,8.8e12,2.4e13,9.8e13,1.58e14]);
 const STAGE_GEN=[0.0, 0.6, 1.2, 1.8, 2.58, 4.01, 4.61, 5.22, 6.48, 8.19, 9.54, 10.14, 10.74, 11.44, 12.15, 13.3, 15.05, 16.61, 18.43, 19.16, 21.49, 24.61, 27.73, 31.23, 34.74, 39.93, 41.65, 48.66, 50.74, 55.41, 58.53, 63.72, 87.09, 92.29, 101.63, 108.0, 120.98, 136.56, 147.47, 163.05, 177.07, 191.1, 202.52, 233.69, 251.87, 272.64, 301.21, 328.47, 364.83, 407.68, 466.11];   // mountain count at which tool i's rock becomes the surface
 const WORTH={g1:21.49,b1:1.894022,b2:1.058586};
 const R_=v=>`半径 <b>${v.toFixed(1)}m</b>`,M_=v=>`<b>${v.toFixed(0)}m</b>`,N_=(v,u)=>`<b>${v}</b>${u||""}`;
@@ -752,7 +797,7 @@ const SPECIAL={
   skim:     {name:"すくう広さ",val:lv=>1+0.15*lv,             txt:v=>`表面を ${R_(v)}`},
   twin:     {name:"2点の間隔", val:lv=>1+0.15*lv,             txt:v=>`<b>${v.toFixed(1)}m</b> 離れた2か所`},
   spin:     {name:"回転数",    val:lv=>1+0.2*lv,              txt:v=>`速さ <b>×${v.toFixed(1)}</b>`},
-  rapid:    {name:"連打",      val:lv=>4+lv,                  txt:v=>`同じ所を叩くほど最大 <b>×${(1+0.25*v).toFixed(1)}</b>`},
+  rapid:    {name:"連打",      val:lv=>4+lv,                  txt:v=>`連続命中で威力最大 <b>×${(1+0.25*v).toFixed(1)}</b>。4打目から周囲も削る`},
   slice:    {name:"刃の長さ",  val:lv=>2+0.4*lv,              txt:v=>`横 <b>${v.toFixed(1)}m</b> を一閃`},
   jet:      {name:"射程",      val:lv=>7+1.7*lv,              txt:v=>`<b>${v.toFixed(0)}m</b> 先まで、<b>${Math.round(3+v-7)}個</b> 貫く`},
   boomerang:{name:"飛距離",    val:lv=>2+0.3*lv,              txt:v=>`半径 <b>${v.toFixed(1)}m</b> の弧を描く`},
@@ -1024,6 +1069,7 @@ const exBreak=()=>{if(S.outside||FIST())return 0;const v=exRaw("dmg");return v<=
 const breakRoom=()=>S.outside||FIST()?0:Math.max(0,CAVE_GMAX-fullTier(S.tool));
 const fullG=()=>fullTier(S.tool)+Math.min(exBreak(),breakRoom());   // hardest grade this tool digs at full power right now
 const powerVs=g=>FIST()||fullG()>=g?1:0.5*Math.pow(0.2,g-fullG()-1);   // dig efficiency against a grade
+const yieldText=v=>v<100?String(+v.toFixed(2)):fmt(v);
 const hzF=v=>v<1e4?v.toFixed(1):fmt(v);
 const spdC=()=>S.outside&&S.out&&S.out.ps>0?colMul.spd/S.out.ps:colMul.spd;   // outside: only what you collected after going out counts
 const toolHz=()=>TOOLS[S.tool].hz*darkM()*(1+0.1*S.spdLv)*(spAct()==="spin"?spVal():1)*spdC()*exM.spd*pM().spd;
@@ -1041,18 +1087,24 @@ const lvCost=(c0,lv)=>Math.floor(c0*Math.pow(1.45,lv));
 // ひげ 2026-12-10: maxing ダーク加速ヤスリ should cost a fortune. Its level prices get an extra ×10^(6·(lv/9)^3):
 // about ×1 early, ×10 at Lv5→6, ×600 at Lv7→8, ×1,000,000 for the last level.
 const darkCostM=lv=>TOOLS[S.tool]&&TOOLS[S.tool].key==="o_dark"?Math.pow(10,6*Math.pow(lv/9,3)):1;
-// ひげ 2026-12-11: prices also follow the money you hold, quietly, but only for a real hoard. Up to 3× the next tool's
-// designed price in hand, every price is the designed one (saving up to buy a few things at once is fine). Past that, all
-// tool prices rise by (money / that line)^0.7, so 30× in hand pays ×5, 300× pays ×25. A price tag is fixed the first time it
-// shows up (rounded to 3 digits with a little jitter so it reads like an ordinary price) and is deleted once bought, so tags
-// don't drift while you watch. Tags live in S.pl; the designed price is always the minimum.
-const PL_FREE=3,PL_POW=0.7;
-const plScale=()=>{const q=Math.min(S.toolMax+1,TOOLS.length-1),B=TOOLS[q]&&TOOLS[q].unlock;return B>0?B:1;};
-function lockP(k,base){const P=S.pl&&typeof S.pl==="object"?S.pl:(S.pl={});
-  if(!(P[k]>0)){const h=(S.money||0)/(PL_FREE*plScale());let v=base;
-    if(h>1&&base>0){v=base*Math.pow(h,PL_POW)*(0.93+0.14*Math.random());const e=Math.pow(10,Math.floor(Math.log10(v))-2);v=Math.max(base,Math.ceil(v/e)*e);}
-    P[k]=v;}
-  return Math.max(P[k],base);}
+// Price only a NEW quote. A partial share of lasting production growth feeds
+// back into prices. Keep the rest as a reward. Never count the outside entry
+// multiplier twice, or reprice a tag because the player switched equipment.
+function incomeIndex(){
+  const entry=S.outside?S.out.pm:1;
+  const growth=spdC()*colMul.yld*colMul.sale*rateMult(S.rateLv)*loopMul()/entry;
+  return Math.min(30,Math.sqrt(Math.max(1,growth)));
+}
+function lockP(k,base){
+  const tags=S.pl&&typeof S.pl==="object"?S.pl:(S.pl={});
+  if(Number.isFinite(tags[k])&&tags[k]>0)return tags[k];
+  const index=incomeIndex(),next=TOOLS[Math.min(S.toolMax+1,TOOLS.length-1)];
+  const hoard=Math.max(1,S.money/(3*next.unlock*index));
+  const price=base*index*Math.pow(hoard,0.7);
+  // Stable, no random surcharge. Preserve the existing save keys on both sides.
+  tags[k]=Math.max(base,Math.round(Number(price.toPrecision(4))));
+  return tags[k];
+}
 const plKey=(id,lv)=>(S.outside?"o":"c")+id+S.tool+"_"+lv;
 const toolCost=(i,lv)=>{const b=Math.floor((TOOLS[S.tool].c[i]||0)*Math.pow(UP_G,lv)*darkCostM(lv));return lv>=LV_MAX?b:lockP(plKey(["spd","yld","sp"][i],lv),b);};
 const tUnKey=q=>(S.outside?"o":"c")+"t"+q;
@@ -1090,15 +1142,7 @@ function fmt(n){
 // ひげ gets motion sick: none of them moves the camera or shakes the screen; all big motion happens on the slope,
 // going away from you or upward. Tiers are set so each tool's full-power range covers about a tenth of the mountain.
 function FIST(){return !S.outside&&S.tool===0;}
-// ひげ: the first tool up to the third should come quickly; after that it's a time sink. Costs are set from what the tool
-// before earns per second at Lv5 in its own layer (neutral player, no collection bonus): ~3 min, ~5 min, then 30 → 120 min.
-// ひげ (2026-12-06 evening): the outside mountain should take about 100 hours to clear, dug from the top down.
-// Volume per hit is now OVOL below (×OVF(i) of the old one); prices follow what the slower tools earn, and each tool's stint
-// is stretched from the old 3,5,30..120 min to OMN minutes (tool 10 then works ~35 h to finish the mountain).
-// ひげ 2026-12-09: 10 more outside tools (#11-20, after アイロン). The mountain's outer half (by volume) now holds the old 50
-// hardness grades, the inner half repeats them as grades 50-99 that only tools 11-20 dig at full power. Tools 1-9 keep their
-// stints and prices (they dig about the outer half anyway); アイロン gets a short stint, tools 11-20 share the core (~29M cells):
-// in the core each reaches OEFF cells/s at Lv5 (core rock is tougher, see OTF), OIN minutes each. Real pacing is untested (~90 h).
+// The outside ladder now spans three zones plus the secret tool.
 const ONEW=[["加速ヤスリ","o_yasuri",2.5,6],["追い削りタガネ","o_tagane",1.4,8],["段切りブローチ","o_brooch",1.0,6],["側壁スライダー","o_slider",1.0,8],
   ["坑道ポンチ","o_punch",1.0,8],["残岩ホウキ","o_houki",1.0,8],["部屋プレス","o_press",0.9,8],["鉱脈たどり","o_vein",1.0,10],["延長ドリル","o_drill",2.0,10],["水平断ち","o_hcut",0.7,10]];
 // ひげ 2026-12-10: 8 more (#21-28) for the innermost, much harder zone (grades 100+). [name, key, hits/s, reach]. 対戦車ライフル, ミニガン, ロケットランチャー were ひげ's must-haves; the rest are Claude's pick.
@@ -1120,40 +1164,36 @@ const dkNow=t=>{const g=t-dkLast;return g<=DK_GRACE?dkS:Math.max(0,dkS-DK_DRAIN*
 const dkP=()=>Math.pow(2,dkNow(performance.now()/1000)/DK_DBL);
 const darkM=()=>DARK()?0.4*Math.sqrt(dkP()):1;   // T.hz 2.5 × 0.4 = 1 stroke/s at first (素手 2.5/s)
 const dkReach=()=>Math.min(DK_RMAX,2.5*Math.cbrt(dkP()));
-const OVF=i=>(3.84/150)*Math.pow(1.5/1.7,i),OMO=[3,5,30,45,60,75,90,105,120,120],OMN=[3,5,60,150,300,480,720,960,1200,45];
-// ひげ 2026-12-10: the core now has two zones: 11-20 dig the next 3/10 of the mountain (~17M cells), 21-28 the innermost 1/5 (~12M)
-const OEFF=k=>110*Math.pow(1.25,k),OIN=(()=>{let a=0;for(let k=0;k<10;k++)a+=OEFF(k);const c=Math.round(17.4e6/(a*60));return Array(10).fill(c);})();
-const OEFF3=k=>60*Math.pow(1.25,k),OIN3=(()=>{let a=0;for(let k=0;k<8;k++)a+=OEFF3(k);const c=Math.round(11.6e6/(a*60));return Array(8).fill(c);})();
-const OUN=[0,7.5e5,3.2e7,1.8e10,5.8e12,5.9e15,1.1e18,3.4e20,6.4e22,5.3e25].map((v,i)=>i?v*OVF(i-1)*OMN[i-1]/OMO[i-1]:0),
-      OC=[1e4,2.5e5,2.5e7,5.2e9,4e12,5.9e14,1.5e17,2.4e19,1.8e22,4.4e26].map((v,i)=>v*OVF(i)*OMN[i]/OMO[i]);
-{const e8=OUN[9]/OMN[8],e9=e8*250,yk=k=>Math.pow(1.3,k+1);   // what tool 10 (アイロン) earns a minute, then tools 11-20 in the core
-  OUN.push(e9*OMN[9]);for(let k=0;k<10;k++){const e=e9*OEFF(k)/383*yk(k);if(k<9)OUN.push(e*OIN[k]);OC.push(e*OIN[k]*0.12);}
-  // tools 21-28 in the innermost zone: OEFF3 cells/s at Lv5 (much harder than the core: fewer cells, more hits), OIN3 min each
-  let e=e9*OEFF(9)/383*yk(9);OUN.push(e*OIN[9]);
-  for(let k=0;k<8;k++){e=e9*OEFF(9)/383*yk(9)*Math.pow(1.45,k+1);if(k<7)OUN.push(e*OIN3[k]);OC.push(e*OIN3[k]*0.12);}
-  for(let i=10;i<28;i++){OUN[i]=Math.max(OUN[i],OUN[i-1]*1.5);OC[i]=Math.max(OC[i],OC[i-1]*1.5);}
-  OUN.push(OUN[27]*2);OC.push(OC[27]*2);}
+// Lv5 target throughputs for the two harder zones (used by oTough).
+const OEFF=k=>110*Math.pow(1.25,k),OEFF3=k=>60*Math.pow(1.25,k);
 const OTOOLS=(()=>{const CT=TOOLS50.slice(),tiers=[0,3,7,12,18,22,27,31,37,47],hz=[2.0,1.3,1.2,1.2,1.1,1.0,1.0,0.9,0.9,0.8],
   def=[["割りくさび","o_wedge","chisel","chisel"],["型抜きプレス","o_stamp","hammer","hammer"],["水切り砲","o_skip","dynamite","dynamite"],
        ["山の皮むき器","o_peel","shovel","shovel"],["浮かせ風船","o_balloon","magnet","magnet"],["引っこ抜きウインチ","o_winch","waterjet","waterjet"],
        ["暴走丸ノコ","o_saw","chainsaw","chainsaw"],["地すべりの杭","o_slide","quake","quake"],["巨大アリ地獄","o_pit","tornado","tornado"],["大地のアイロン","o_iron","giantfist","giantfist"]];
   const a=def.map((a,i)=>{const t=tiers[i],c=CT[Math.max(1,t)];
     return {name:a[0],key:a[1],sp:a[1],arm:a[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:hz[i],yld:c.yld,reach:i===2?20:i<2?5:8,
-      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1};});
+      out:1};});
   // 11-20 (ひげ's pick from the 50 ideas, 2026-12-09): tier = the same step as tool 1-10 plus 50 (the core's grades)
   ONEW.forEach((n,k)=>{const i=10+k,t=tiers[k]+50;
     a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[9].yld*Math.pow(1.3,k+1),reach:n[3],
-      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
+      out:1});});
   // 21-28 (2026-12-10): the innermost zone, grades 100-149
   const t3=[0,5,11,18,25,32,40,47];
   ONEW3.forEach((n,k)=>{const i=20+k,t=t3[k]+100;
     a.push({name:n[0],key:n[1],sp:n[1],arm:n[1],tier:t,dmg:2*Math.pow(1.6,t+2),hz:n[2],yld:a[19].yld*Math.pow(1.3,k+1),reach:n[3],
-      unlock:OUN[i],c:[OC[i],OC[i]*1.5,OC[i]*2],out:1});});
+      out:1});});
   // ひげ 2026-12-09: ダーク加速ヤスリ, above everything, hidden until all other tools are owned and fully upgraded.
   a.push({name:"ダーク加速ヤスリ",key:"o_dark",sp:"o_dark",arm:"o_dark",tier:147,dmg:2*Math.pow(1.6,149),hz:2.5,yld:a[27].yld*1.5,reach:10,
-    unlock:OUN[28],c:[OC[28],OC[28]*1.5,OC[28]*2],out:1,secret:1});
+    out:1,secret:1});
   return a;})();
-hardenPrices(OTOOLS);
+// 1–10: the ordinary gem ceiling rises steeply. 11–20: its value
+// plateaus but yield and volume keep growing. 21: a sharp drop in volume
+// on the next seam, so keep the next few price ratios small.
+priceTools(OTOOLS,[
+  0,72000,1.2e7,1.2e10,8e12,9e15,2.1e18,4.8e20,7e22,4.8e25,
+  2.6e27,3.8e27,5.6e27,8.2e27,1.2e28,1.75e28,2.5e28,3.5e28,4.8e28,6.3e28,
+  8.2e28,1e29,1.4e29,2.1e29,3.2e29,4.8e29,7.1e29,1e30,2.2e30
+]);
 // ひげ: efficiency is the fun. Each outside tool's special is how much one hit takes off (cells); the shape's size grows with it.
 // ひげ 2026-12-09: each tool has its own strength in WHERE that volume comes from: くさび fast small hits, プレス deep straight down,
 // 水切り砲 long reach, 皮むき long and one layer thin, 風船 deep, ウインチ widest across, 丸ノコ deep narrow trench, 杭 the only one
@@ -2228,6 +2268,12 @@ function holdBtn(el,set){
 }
 const throwBtn=$("throwBtn"),digBtn=$("digBtn");
 holdBtn(throwBtn,v=>{throwHeld=v;});holdBtn(digBtn,v=>{digHeld=v;});
+// The captured pointer still bubbles through app's look handler. Leave the
+// other thumb on the joystick. A tap without movement never turns the camera.
+digBtn.addEventListener("pointerdown",e=>{
+  look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;
+});
+digBtn.addEventListener("lostpointercapture",endPtr);
 
 // ================= UI =================
 const goalTx=$("goalTx"),fgEl=$("fg"),fgT=$("fgT"),fgL=$("fgL"),fgFill=document.querySelector("#fg .fill"),feverEl=$("fever"),hardEl=$("hard"),moneyEl=$("money"),bagEl=$("bag"),toolEl=$("tool"),gainEl=$("gain"),hintEl=$("hint"),crossEl=$("cross"),progEl=$("prog"),shopBtn=$("shopBtn");
@@ -2307,7 +2353,7 @@ function hud(){
   {const T=TOOLS[S.tool],b=$("spTog");b.hidden=!T.sp;if(T.sp){const on=!!spAct();setText(b,SPECIAL[T.sp].name+(on?" ON":" OFF"));b.classList.toggle("off",!on);}}
   {const b=$("sellTog");b.hidden=!bagDef().direct;setText(b,S.manual?"自動納品 OFF":"自動納品 ON");b.classList.toggle("off",!!S.manual);}
   drawerHud();
-  {const h=toolHz();setText(toolTx,`1秒に${h<100?h.toFixed(1):fmt(Math.round(h))}回\n獲得量×${fmt(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:"")+(DARK()?` 届く${dkReach().toFixed(dkReach()<10?1:0)}m`:""));fitEl(toolEl);}
+  {const h=toolHz();setText(toolTx,`1秒に${h<100?h.toFixed(1):fmt(Math.round(h))}回\n獲得量×${yieldText(toolYld())}`+(FIST()&&S.ougi?` 届く${fistWind().reach.toFixed(0)}m`:"")+(DARK()?` 届く${dkReach().toFixed(dkReach()<10?1:0)}m`:""));fitEl(toolEl);}
   const past=S.oreDug>=GOAL1,pct=O?outDug/outTot*100:Math.min(100,(TOTAL-cellsNow)/(TOTAL*0.88)*100),op=O?pct:(S.out&&S.out.pct)||0,ps=v=>v===0?"0":v<0.01?v.toPrecision(2):v<10?v.toFixed(2):v.toFixed(1);
   // ひげ: "残り777億個" read as one mountain holding 777億 -> the bar line names this mountain, the total sits under it as the goal
   if(O&&S.out)S.out.pct=pct;
@@ -2345,12 +2391,43 @@ const ord=a=>sortDn?a.slice().reverse():a;
 const sortBtn=(hi,lo)=>`<div class="sortrow"><button type="button" class="sortb" data-up="sort" data-sort="1">${sortDn?hi+" ▼":lo+" ▲"}</button></div>`;
 const gemSort=()=>sortBtn("レアな順","ふつうの順");
 function flipSort(){sortDn=!sortDn;try{localStorage.setItem("gem-mine-sort",sortDn?"dn":"up");}catch(_){}}
+// Short field notes describe what to aim at, including tools whose stat is just 削る量.
+const fieldNotes={
+  fist:"宝石で鍛えて奥義を開く",chisel:"一点を狙って会心の一打",hammer:"縦に並ぶ原石をまとめて",pickaxe:"密集した岩を丸く削る",
+  shovel:"表面の原石を広くすくう",twinpick:"横に並ぶ岩を一緒に",boomerang:"弧を描いて周りを削る",drill:"狙った岩を高速で掘る",
+  jackhammer:"連続命中の4打目から周囲も削る",chainsaw:"壁を横一列に切る",waterjet:"奥の原石まで一直線",magnet:"散った原石を引き寄せる",
+  dynamite:"少し離れて広く崩す",blaster:"遠くの斜面を一気に崩す",chainblast:"密集した岩に連鎖",sonic:"広く浅くまとめて削る",
+  freeze:"凍らせた場所を続けて叩く",lightning:"周りの岩へ次々に飛び移る",vacuum:"正面を削って原石を吸う",laser:"遠くから一直線に貫く",
+  o_wedge:"近くを素早く小刻みに",o_stamp:"金の輪郭の中を深く抜く",o_skip:"水切りのように遠くまで",o_peel:"表面を薄く長く剥ぐ",
+  o_balloon:"狭い範囲を深く掘る",o_winch:"横に広く一気に引き抜く",o_saw:"細く深い溝を掘る",o_slide:"頭上の斜面を崩す",
+  o_pit:"円形のくぼみを作る",o_iron:"足元の高さまで平らに",o_yasuri:"続けて削るほど範囲が伸びる",o_tagane:"狙った岩の奥まで削る",
+  o_brooch:"下り階段を掘る",o_slider:"壁に沿って横に削る",o_punch:"前方に通路を作る",o_houki:"細かく残った岩を掃く",
+  o_press:"四角い空間を掘り抜く",o_vein:"原石の集まりをたどる",o_drill:"同じ向きで掘り進める",o_hcut:"水平に薄く切り取る",
+  o_click:"光った瞬間に指を離す",o_rifle:"奥まで細く貫く",o_minigun:"押し続けて回転を上げる",o_onigiri:"輪が満ちたら指を離す",
+  o_lift:"上を向いて足場ごと上昇",o_piston:"奥へ伸ばして離すと広がる",o_fold:"削った塊を次の一打で飛ばす",o_rocket:"広いすり鉢状に削る",
+  o_dark:"休まず削るほど速く遠くへ"
+};
+const toolPic=q=>`<img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">`;
 function toolCards(){
-  return sortBtn("強い順","弱い順")+`<div class="tgrid">`+ord(TOOLS.map((t,q)=>{
-    if(!ownT(q)&&(q>S.toolMax+3||(t.secret&&q>S.toolMax&&!darkOpen())))return "";
-    if(ownT(q))return `<button type="button" class="tcard${q===S.tool?" on":""}" data-up="eq${q}"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}${q===S.tool?`<small>使用中 ▶ 強化</small>`:""}</button>`;
-    if(q===S.toolMax+1)return `<button type="button" class="tcard buy" data-up="tool" ${S.money<unlockP(q)?"disabled":""}><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">${t.name}<small>${fmt(unlockP(q))}円</small></button>`;
-    return `<div class="tcard lock"><img src="assets/${toolIcon(q)}.png?v=${AV}" alt="">？？？</div>`;
+  const held=TOOLS[S.tool],n=S.toolMax+1;
+  let h=`<div class="bench">${toolPic(S.tool)}<div><strong>装着中</strong>${held.name}<small>${fieldNotes[held.key]}</small></div>
+    <button type="button" data-up="eq${S.tool}">強化する</button></div>`;
+  if(nextToolOpen()){
+    const t=TOOLS[n],price=unlockP(n),ready=S.money>=price;
+    const paid=ready?100:Math.min(99,Math.floor(100*S.money/price));
+    h+=`<div class="bench next">${toolPic(n)}<div><strong>次の道具 ・ 硬さ${fullTier(n)+1}</strong>${t.name}<small>${fieldNotes[t.key]}</small></div>
+      <button type="button" data-up="tool" ${ready?"":"disabled"}>${ready?"購入して装着":paid+"% 貯まった"}</button>
+      <div class="wallet"><span>価格 ${fmt(price)}円</span><em>${ready?"購入後 "+fmt(S.money-price):"あと "+fmt(Math.ceil(price-S.money))}円</em><i style="--paid:${paid}%"></i></div></div>`;
+  }
+  h+=`<p class="toolTip"><b>狙い掘り</b>　${S.autoDig?"右指で原石に照準を合わせながら":"「掘る」を押したまま指を動かして原石を狙い、"}掘るとその原石が1.5倍。8秒以内に別の種類を狙うと最大2倍！</p>`;
+  h+=`<p class="toolTip">新しい値札は図鑑の恩恵・換金レート・周回・所持金で決まります。表示した値段は購入まで固定です。</p>`;
+  return h+sortBtn("強い順","弱い順")+`<div class="tgrid">`+ord(TOOLS.map((t,q)=>{
+    if(ownT(q)){
+      const current=q===S.tool;
+      return `<button type="button" class="tcard${current?" on":""}" data-up="eq${q}">${toolPic(q)}${t.name}<span>${fieldNotes[t.key]}</span><small>${current?"装着中 ▶ 強化":"装着する"}</small></button>`;
+    }
+    if(t.secret||q<=n||q>n+2)return "";
+    return `<div class="tcard lock">${toolPic(q)}？？？</div>`;
   })).join("")+`</div>`;
 }
 // ---- 改造パーツの画面: the tool page shows the slots; tap one → the 8 parts; tap a part's gem button → pick the gem ----
@@ -2438,9 +2515,10 @@ function renderShop(){
   if(shopTab==="tool"&&shopView==="list")h+=toolCards();
   if(shopTab==="tool"&&shopView==="detail"){
     const hzN=T.hz*darkM()*(1+0.1*(S.spdLv+1))*spdC()*exM.spd*(spAct()==="spin"?spVal():1)*pM().spd,yN=T.yld*(1+0.2*(S.yldLv+1))*colMul.yld*exM.yld*pM().yld;
-    h+=`<div class="target"><button type="button" class="back" data-up="back">◀</button><img src="assets/${ti}.png?v=${AV}" alt=""><b>${T.name}</b></div>`;
+    h+=`<div class="target"><button type="button" class="back" data-up="back">◀</button><img src="assets/${ti}.png?v=${AV}" alt=""><b>${T.name}　装着中</b></div>`;
+    h+=`<p class="toolTip"><b>${fieldNotes[T.key]}</b>　届く距離 ${reachOf().toFixed(1)}m${FIST()?"":"　硬さ"+(fullG()+1)+"まで全力"}${T.sp&&!spAct()?"　特殊効果 OFF":""}</p>`;
     h+=row({id:"spd",icon:ti,name:"速さ",lv:S.spdLv,max:LV_MAX,pips:pips(S.spdLv),eff:S.spdLv<LV_MAX?`<b>${hzF(toolHz())}</b> → <b>${hzF(hzN)}</b> 回/秒`:`<b>${hzF(toolHz())}</b> 回/秒`,price:S.spdLv<LV_MAX?cost.spd():null});
-    h+=row({id:"yld",icon:ti,name:"獲得量",lv:S.yldLv,max:LV_MAX,pips:pips(S.yldLv),eff:S.yldLv<LV_MAX?`<b>×${fmt(toolYld())}</b> → <b>×${fmt(yN)}</b>`:`<b>×${fmt(toolYld())}</b>`,price:S.yldLv<LV_MAX?cost.yld():null});
+    h+=row({id:"yld",icon:ti,name:"獲得量",lv:S.yldLv,max:LV_MAX,pips:pips(S.yldLv),eff:S.yldLv<LV_MAX?`<b>×${yieldText(toolYld())}</b> → <b>×${yieldText(yN)}</b>`:`<b>×${yieldText(toolYld())}</b>`,price:S.yldLv<LV_MAX?cost.yld():null});
     if(T.sp){const SP=SPECIAL[T.sp],now=SP.val(S.spLv);
       h+=row({id:"sp",icon:ti,name:SP.name,lv:S.spLv,max:LV_MAX,pips:pips(S.spLv),eff:SP.txt(now),price:S.spLv<LV_MAX?cost.sp():null});}
     h+=pSlotsHtml();
@@ -2505,6 +2583,7 @@ $("spTog").addEventListener("click",()=>{S.spOff=S.spOff||[];S.spOff[S.tool]=!S.
 $("tool").addEventListener("click",()=>{shopTab="tool";shopView="list";renderShop();openModal("shop");});
 const ups=$("ups");
 function equip(q){
+  lastRapid=-9;streak=0;mark=null;
   S.tl[S.tool]=[S.spdLv,S.yldLv,S.spLv];S.tool=q;const L=S.tl[q]||[0,0,0];S.spdLv=L[0];S.yldLv=L[1];S.spLv=L[2];
   computeEx();showTool();swing=1;
 }
@@ -2518,12 +2597,12 @@ function buyUp(id){
   if(/^p(s\d|tg|u|l\d|k|r\d|back)/.test(id))return pBuy(id);
   if(id==="s3"){const s=pSt();if(s.s3||!buy(s3Price()))return false;s.s3=1;pVer++;return true;}
   if(id==="sort"){flipSort();return false;}
-  if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q))equip(q);return false;}
+  if(id.startsWith("eq")){const q=+id.slice(2);if(q===S.tool)shopView="detail";else if(ownT(q)){equip(q);$("shop").querySelector(".sheet").scrollTop=0;}return false;}
   const L0=[S.compLv,S.mpol,S.three,S.money,S.spdLv,S.yldLv,S.spLv,S.tool,S.bagLv,S.bagT,S.shoeLv,S.rateLv].join();
   if(id==="spd"&&S.spdLv<LV_MAX&&buy(cost.spd())){drop(plKey("spd",S.spdLv));S.spdLv++;}
   if(id==="yld"&&S.yldLv<LV_MAX&&buy(cost.yld())){drop(plKey("yld",S.yldLv));S.yldLv++;}
   if(id==="sp"&&TOOLS[S.tool].sp&&S.spLv<LV_MAX&&buy(cost.sp())){drop(plKey("sp",S.spLv));S.spLv++;}
-  if(id==="tool"&&nextToolOpen()&&buy(unlockP(S.toolMax+1))){drop(tUnKey(S.toolMax+1));S.toolMax++;equip(S.toolMax);dkFix();}
+  if(id==="tool"&&nextToolOpen()&&buy(unlockP(S.toolMax+1))){drop(tUnKey(S.toolMax+1));S.toolMax++;equip(S.toolMax);dkFix();shopView="detail";}
   if(id==="bag"&&S.bagLv<LV_MAX&&buy(cost.bag()))S.bagLv++;
   if(id==="bagT"&&nextBagOpen()&&buy(BAGS[S.bagT+1].unlock)){S.bagT++;S.bagLv=0;}
   if(id==="comp"&&(S.compLv||0)<COMP_MAX&&buy(cost.comp()))S.compLv=(S.compLv||0)+1;
@@ -2641,6 +2720,7 @@ $("reset").addEventListener("click",e=>{
   resetArmed="done";cloudPush(true).finally(()=>location.reload());return;
   location.reload();
 });
+$("aimHint").textContent=S.autoDig?"右指で原石を狙うと獲得量アップ！":"「掘る」を押したまま右指で狙えるよ。";
 if(S.sold>0)hintEl.classList.add("off");
 // any touch hides the hint box (ひげ: it sits in the middle and could not be dismissed); each hint shows only until touched once
 let hintFullShown=false,hintFullDone=false;
@@ -2679,8 +2759,48 @@ function findTarget(reach){
 function caveTarget(reach){
   let h=null;if(O)rayCells(reach,(c,l,t)=>{h={c,l,t};return true;});else h=raycastBlock(reach);if(!h)return null;   // outside: plain distance (ひげ 2026-12-08: tunnels outside too)
   return !UNDIG(ctype[idx(h.c,h.l)])?h:null;}   // ひげ 2026-12-08: any rock you can reach, however high
+// Aimed ore: one marked cell only, even on a large or delayed hit. No extra
+// input zone. An unattended auto swing cannot mark ore. Never mark 入手 stones.
+const sight=$("prospect");
+let mark=null,chainGem=-1,chainN=0,chainUntil=0,readoutUntil=0;
+function nextChain(t,now){return now<chainUntil&&chainGem!==t?Math.min(3,chainN+1):1;}
+const aimBonus=n=>1.25+0.25*n;
+function showOre(t,n,hit){
+  setText(sight.firstElementChild,(hit?"◆ ":"")+GEMS[t].name);
+  setText(sight.lastElementChild,"×"+aimBonus(n));
+  sight.hidden=false;
+}
+function aimHud(target){
+  const t=target?ctype[idx(target.c,target.l)]:-1,now=clock();
+  crossEl.classList.toggle("ore",t>0);
+  if(now<readoutUntil)return;
+  if(t>0&&(!S.autoDig||look.id!==null||digHeld))showOre(t,nextChain(t,now),false);
+  else if(t>0){
+    setText(sight.firstElementChild,GEMS[t].name);
+    setText(sight.lastElementChild,"右指で狙う");
+    sight.hidden=false;
+  }
+  else if(now<chainUntil&&chainN>0&&now<readoutUntil+2){
+    setText(sight.firstElementChild,"別の原石で×"+aimBonus(Math.min(3,chainN+1)));
+    setText(sight.lastElementChild,Math.ceil(chainUntil-now)+"秒");
+    sight.hidden=false;
+  }else if(!sight.hidden)sight.hidden=true;
+}
+function markOre(hit){
+  if(!hit||(S.autoDig&&look.id===null&&!digHeld))return;
+  const q=idx(hit.c,hit.l),t=ctype[q];
+  if(t>0&&!UNDIG(t))mark={q,t,orig:orig[q],gen:cgen[q],x:X0,z:Z0,y:WY,until:clock()+1.6};
+}
+function aimedYield(q){
+  if(!mark||mark.q!==q)return 1;
+  const m=mark,now=clock();mark=null;
+  if(now>m.until||m.x!==X0||m.z!==Z0||m.y!==WY||m.orig!==orig[q]||m.gen!==cgen[q]||m.t!==ctype[q])return 1;
+  chainN=nextChain(m.t,now);chainGem=m.t;chainUntil=now+8;readoutUntil=now+0.7;
+  showOre(m.t,chainN,true);
+  return aimBonus(chainN);
+}
 function dropFrom(q,gain,mult){
-  const t=oreGem(ctype[q]),n=Math.max(1,Math.round(ORE(ctype[q])*toolYld()*fevYld()*(mult||1)));
+  const t=oreGem(ctype[q]),n=Math.max(1,Math.round(ORE(ctype[q])*toolYld()*fevYld()*(mult||1)*aimedYield(q)));
   gain[t]=(gain[t]||0)+n;
 }
 function spawnGain(gain,at){
@@ -3297,18 +3417,20 @@ function oDigInput(){const sa=spAct(),h=O&&MAN()?OHOLD[sa]:null;
   if(lift&&sa!=="o_lift"&&Math.hypot(P.x-lift.x,P.z-lift.z)>1.2)liftEnd();
   const g=$("oni");if(g){const on=O&&sa==="o_onigiri";g.hidden=!on;if(on)g.style.setProperty("--p",(oniE/ONI_N*100).toFixed(0)+"%");g.classList.toggle("full",oniE>=ONI_N);}
   return !!(h&&h.noFire);}
-let streak=0,lastQ=-1,wheelA=0,stopL=[],pet=null,tornado=null;
+let streak=0,lastRapid=-9,wheelA=0,stopL=[],pet=null,tornado=null;
 // 誘爆 parts: dig() remembers where the hit landed and how big it was, then maybe sets off a second blast there
 let pAt=null,pV=0;
-function digOnce(){pAt=null;pV=0;digCore();const pm=pM();if(pm.chain&&pAt&&Math.random()<pm.chain)pChain(pAt,TOOLS[S.tool].dmg*exM.dmg*pm.dmg*digMul,digMul,pV);}
+function digOnce(primary=false){pAt=null;pV=0;digCore(primary);const pm=pM();if(pm.chain&&pAt&&Math.random()<pm.chain)pChain(pAt,TOOLS[S.tool].dmg*exM.dmg*pm.dmg*digMul,digMul,pV);}
 // 多連装: the extra shots go off right after, each aimed a little off (the view itself never moves: only the aim used for the shot).
 // 残像の腕: a faint arm hits the same spot again a moment later, once per echo.
 function digAimed(dy,dp){const y=P.yaw,pt=P.pitch;P.yaw+=dy;P.pitch+=dp;camera.rotation.set(P.pitch,P.yaw,0);camera.updateMatrixWorld();
   try{digOnce();}finally{P.yaw=y;P.pitch=pt;camera.rotation.set(P.pitch,P.yaw,0);camera.updateMatrixWorld();}}
-function dig(){digOnce();const pm=pM(),tool=S.tool,at=pAt;
+function dig(){
+  // Only the primary stroke can mark the reticle target, never extra shots.
+  digOnce(true);const pm=pM(),tool=S.tool,at=pAt;
   for(let k=1;k<pm.shots;k++){const a=Math.random()*Math.PI*2,r=0.03+0.06*Math.random();later(0.05*k,()=>{if(S.tool===tool)digAimed(Math.cos(a)*r,Math.sin(a)*r*0.6);});}
   for(let k=1;k<=pm.echo;k++)later(0.14*k,()=>{if(S.tool!==tool)return;digOnce();if(at)flash(at.x,at.y,at.z,0.6,0xbfe8ff,0.18);});}
-function digCore(){
+function digCore(primary){
   const T=TOOLS[S.tool],SPA=spAct(),pm=pM(),v=SPA?spVal()*(P_NORNG[SPA]?1:pm.rng):0,d=T.dmg*exM.dmg*pm.dmg*digMul,mu=digMul,col=FXC[T.sp]||0xffe0a0;swing=1;
   camera.getWorldDirection(fwd);
   const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
@@ -3320,6 +3442,7 @@ function digCore(){
   // ひげ 2026-12-08: with 自動で掘る OFF, 掘る fires at any time, straight at the reticle, even at air or at rock that is
   // out of reach / too high (then it just flies there). With 自動で掘る ON it still waits for rock under the reticle.
   const hit=findTarget(reachOf());
+  if(primary)markOre(hit);
   const fa=hit?null:freeAim(reachOf());dkFar=!!(fa&&fa.rock&&!fa.ok&&DARK());
   if(!hit&&S.autoDig&&!dkFar)return;
   if(SPA==="jet"||SPA==="laser"){ // a beam straight along the view that pierces N cells (rock breaks from any side now)
@@ -3341,7 +3464,14 @@ function digCore(){
   case "twin":{const L=cellsInSphere(hx,hy,hz,0.5);L.push(H);const x2=hx+rx*v,z2=hz+rz*v,c2=colAt(x2,z2);
     if(c2>=0&&colH[c2]>0){const l2=Math.min(colH[c2]-1,H.l);L.push({c:c2,l:l2});const b=cellsInSphere(x2,(l2+.5)*CS,z2,0.5);for(const e of b)L.push(e);flash(x2,(l2+.5)*CS,z2,0.7,col,0.2);}
     smashAt(L,d,mu);flash(hx,hy,hz,0.7,col,0.2);return;}
-  case "rapid":{if(q===lastQ)streak=Math.min(v,streak+1);else streak=0;lastQ=q;smashAt([H],d*(1+0.25*streak),mu);if(streak===v)flash(hx,hy,hz,0.5,col,0.12);return;}
+  case "rapid":{
+    if(!hit){streak=0;lastRapid=-9;return;}
+    const now=clock();
+    streak=now-lastRapid<0.45?Math.min(v,streak+1):0;lastRapid=now;
+    const wide=streak>=3;
+    smashAt(wide?cellsInSphere(hx,hy,hz,0.55):[H],d*(1+0.25*streak),mu);
+    if(streak===3)flash(hx,hy,hz,0.65,col,0.14);
+    return;}
   case "slice":{const L=[];for(let s=-v/2;s<=v/2;s+=CS*0.8){const c=colAt(hx+rx*s,hz+rz*s);if(c>=0){L.push({c,l:H.l},{c,l:H.l+1});}}
     smashAt(L,d,mu);zap([[hx-rx*v/2,hy+.2,hz-rz*v/2],[hx+rx*v/2,hy+.2,hz+rz*v/2]],col,0.15);return;}
   case "boomerang":{const R=v,cx=P.x+fx*R,cz=P.z+fz*R;for(let k=1;k<12;k++){const a=k/12*Math.PI*2,px=cx-fx*R*Math.cos(a)+rx*R*Math.sin(a),pz=cz-fz*R*Math.cos(a)+rz*R*Math.sin(a);
@@ -3684,7 +3814,7 @@ function step(dt){
   if(spAct()==="magnet"||spAct()==="vacuum"){const r=spAct()==="magnet"?spVal():spVal()+2;for(const s of stones){if(!s.alive||s.noPick>0)continue;const dx=P.x-s.x,dz=P.z-s.z,dd=Math.hypot(dx,dz);if(dd<r&&dd>0.6){s.sleep=false;s.vx+=dx/dd*30*dt;s.vz+=dz/dd*30*dt;if(s.vy<1)s.vy=1;}}}
   const target=spAct()==="wide"?(colTop(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5)>0?{c:colAt(P.x-Math.sin(P.yaw)*1.5,P.z-Math.cos(P.yaw)*1.5),l:0}:null):findTarget(reachOf());
   const dkT=target?null:dkFarAim();crossEl.classList.toggle("hit",!!(target||dkT));footUpd(target);
-  hardLabel(target);
+  hardLabel(target);aimHud(target);
 
   digT-=dt;
   const noFire=oDigInput();

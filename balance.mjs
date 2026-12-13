@@ -1,0 +1,101 @@
+// node balance.mjs [path/to/index.html] — solo, unboosted, all tracks Lv5.
+// Extract the actual game functions so changes to rock generation, prices, ore,
+// specials or sell values are reflected here. No browser, storage or network.
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import assert from 'node:assert/strict';
+const html=readFileSync(process.argv[2] || 'index.html','utf8');
+function part(from,to){
+  const i=html.indexOf(from), j=html.indexOf(to,i);
+  assert(i>=0&&j>i,from);
+  return html.slice(i,j)+'\n';
+}
+const core=[
+  part('const GEMS=[','const BAGS='),
+  part('const MYTH=t','// Collection bonus'),
+  part('const GRACE=','const capOf='),
+  part('const RATE_MAX=','const speedOf='),
+  part('const darkCostM=', 'const cost='),
+  part('function FIST()', 'function remapSide('),
+  part('const CS=0.5','function setCellO('),
+  part('function setCell(q,','function packMountain('),
+  part('const ORE=t','const oreGem='),
+  part('const OTF=', 'function oTough('),
+  part('function gemVal(t)', 'function sell(s)')
+].join('\n');
+const setup=`
+  const Math=globalThis.Math;
+  const S={outside:O,out:{mx:1,pm:1,ps:1},rateLv:0,money:0,col:[],found:[],loop:1,spdLv:5,spLv:5,yldLv:5};
+  const colMul={yld:1,spd:1,sale:1},exM=colMul,pM=()=>colMul,exRaw=()=>1,EX_CAP=3;
+  const oHoles=new Map(),winCol=()=>{};
+`;
+function simulate(){
+  if(O){TOOLS.splice(0,TOOLS.length,...OTOOLS);outInit();}
+  // Sample actual layers by volume. A grade belongs to the first tool
+  // that can dig it at full power. Carry the highest regular sale forward.
+  assert.equal(TOOLS.length,O?29:20);
+  const layers=TOOLS.map(()=>[]);
+  if(O){
+    const rnd=seeded(71);
+    for(let gc=0;gc<H0.length;gc++)
+      for(let l=Math.floor(rnd()*12);l<H0[gc];l+=12){
+        cellO(gc,l);
+        if(!UNDIG(cT))layers[TOOLS.findIndex(t=>t.tier+GRACE>=cGr)].push([cGr,cT]);
+      }
+  }else{
+    TOOLS.forEach((t,i)=>{
+      colH.fill(0);
+      const g=Math.round(STAGE_GEN[i]),rnd=seeded(g);
+      for(let c=0;c<NC;c++){
+        fillColumn(c,g,rnd,false);
+        for(let l=0;l<colH[c];l++)layers[i].push([grade[idx(c,l)],ctype[idx(c,l)]]);
+      }
+    });
+  }
+  // Effective contacts per stroke for typical partial cave hits, estimated.
+  // Includes overlap/air. Spin is already counted by toolHz.
+  const contacts=[1,1,4,10,17,6,12,1,1,10,9,4,60,70,85,130,32,24,45,4];
+  if(htmlRapid)contacts[8]=4;
+  const rows=[];
+  for(let i=0;i<TOOLS.length-1;i++){
+    S.tool=S.toolMax=i;
+    const t=TOOLS[i], next=TOOLS[i+1], rock=layers[i];
+    const hits=O?spVal()*(ONM[t.sp]||1)/(i<10?1:i<20?OTF[i-10]:OTF3[i-20]):contacts[i];
+    const crit=t.sp==='crit'?spVal():0;
+    const dmg=t.dmg*({skim:0.7,sonic:0.5,vacuum:0.5,freeze:0.3*spVal(),rapid:2}[t.sp]||1);
+    let blows=0, cash=0;
+    for(const [g,k] of rock){
+      if(k>0&&k<80)S.out.mx=Math.max(k,S.out.mx);
+      const hp=cellHp(k,g)/(dmg*powerVs(g));
+      blows+=Math.ceil(hp)*(1-crit)+Math.ceil(hp/8)*crit;
+      cash+=Math.round(ORE(k)*toolYld())*gemVal(Math.max(0,k))*(1+2*crit);
+    }
+    const cps=hits*toolHz()*rock.length/blows, income=cps*cash/rock.length*60;
+    assert(Number.isFinite(income)&&income>0&&next.unlock>t.unlock);
+    const price=unlockP(i+1);
+    assert.equal(price,next.unlock);
+    // Only sale changes, so a 9x windfall earns exactly 9x for these samples.
+    colMul.sale=9;
+    assert.equal(unlockP(i+1),price); // tag is fixed
+    S.pl={};
+    const boosted=unlockP(i+1);
+    assert(Math.abs(boosted/price-(indexed?3:1))<0.001);
+    S.money=price*300;
+    assert.equal(unlockP(i+1),boosted);
+    S.pl={};
+    assert(unlockP(i+1)>boosted);
+    colMul.sale=1;S.money=0;S.pl={};
+    let tracks=0;
+    for(let j=0;j<(t.sp?3:2);j++)for(let lv=0;lv<5;lv++)tracks+=toolCost(j,lv);
+    assert(tracks>0&&Number.isFinite(tracks));
+    rows.push([O?'山':'洞',i+1,next.name,cps.toFixed(1),income.toPrecision(3),
+      next.unlock.toPrecision(4), (next.unlock/income).toPrecision(3),
+      t.unlock?(next.unlock/t.unlock).toPrecision(3):'-',rock.length,(boosted/(9*income)).toPrecision(3),(tracks/price).toPrecision(3)]);
+  }
+  return rows;
+}
+console.log('場所 現道具# 次の道具 岩/秒 円/分 価格 必要分 価格比 標本数 売値9倍時の分 Lv5費用比');
+for(const O of [false,true]){
+  const rows=runInNewContext(setup+core+'\n('+simulate.toString()+')()',{O,assert,indexed:html.includes('function incomeIndex('),htmlRapid:html.includes("lastRapid")});
+  rows.forEach(r=>console.log(r.join(' ')));
+}
