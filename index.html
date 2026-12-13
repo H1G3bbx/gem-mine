@@ -2493,7 +2493,7 @@ const strokeStyles={
   o_stamp:"press",o_press:"press",
   waterjet:"push",vacuum:"push",magnet:"push",o_vein:"push"
 };
-const stroke={style:null,pending:false,phase:1,hold:0,toss:0};
+const stroke={style:null,wide:false,pending:false,phase:1,hold:0,toss:0};
 const lastPose={};
 function armPose(dx,dy,deg,light,zoom=1){
   if(armMesh&&armMesh.visible)poseTool(dx,dy,deg,light,zoom);
@@ -2549,7 +2549,7 @@ function advanceArm(dt,hz,bx,by,up,sw,shk){
     reach=a;
     switch(style){
       case "straight":{
-        const wide=innerWidth>innerHeight;
+        const wide=stroke.wide;
         x+=(wide ? -93 : 5)*a;y+=(wide ? 3 : 6)*a;deg-=(wide ? 12 : 10)*a;
         zoom+=(wide ? .11 : .56)*a;
         break;
@@ -2645,7 +2645,7 @@ function renderView(){
     renderer.autoClear=false;renderer.render(armScene,armCamera);renderer.autoClear=true;
   }
 }
-function resize(){renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();}
+function resize(){stroke.wide=innerWidth>innerHeight;renderer.setSize(innerWidth,innerHeight,false);applyFov();fitTool();}
 addEventListener("resize",resize);
 
 // ================= input =================
