@@ -36,6 +36,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #rare.on{opacity:1;transform:translateX(-50%) scale(1)}
 #rare.big{font-size:clamp(22px,7vw,34px);color:#fff6c8;text-shadow:0 2px 0 #000,0 0 20px #ff9cf0,0 0 34px #7fd8ff}
 #fg{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+#fg.on{max-width:47vw}
+#fgRoom,#fgPaid{flex-basis:100%;line-height:1.3;color:#ffe9a8;font-size:11px}
+#fgPaid{color:var(--gem)}
+#fgRoom:empty,#fgPaid:empty{display:none}
 #fg .bar{width:90px;height:6px;border-radius:3px;background:rgba(244,238,230,.14);overflow:hidden}
 #fg .fill{height:100%;width:0;background:linear-gradient(90deg,#ff9a3c,#ffdf6b)}
 #fg.on #fgL{color:#ffdf6b}#fg.on.sup #fgL{color:#ff9cf0}#fg{flex-wrap:wrap;row-gap:1px}#fg #fgT{flex-basis:100%;white-space:nowrap;color:#ffdf6b}#fg #fgT:empty{display:none}#fg.sup #fgT{color:#ff9cf0}
@@ -395,7 +399,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <div class="hud">
     <div class="mrow"><div id="money">0円</div></div>
     <div id="tool" class="chip" role="button" aria-label="道具を選ぶ"><img id="toolIco" src="assets/icon_tool_fist.png" alt=""><span>0回/秒</span></div>
-    <div id="fg"><span id="fgL">フィーバー</span><div class="bar"><div class="fill"></div></div><div id="gain"></div><span id="fgT"></span></div>
+    <div id="fg"><span id="fgL">フィーバー</span><div class="bar"><div class="fill"></div></div><div id="gain"></div><span id="fgT"></span><span id="fgRoom"></span><span id="fgPaid"></span></div>
     <div id="bag" class="chip"><img id="bagIco" src="assets/icon_bag_sack.png" alt=""><span>布袋 0 / 10</span></div>
   </div>
   <div id="fever" hidden></div>
@@ -467,6 +471,10 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
       <div class="set">
         <label for="auto">自動で掘る <input id="auto" type="checkbox" checked style="width:auto"></label>
         <p>オンだと、近くの岩盤に向くだけで掘る。オフだと「掘る」ボタンを押している間だけ掘る</p>
+      </div>
+      <div class="set">
+        <strong>フィーバー中の売値</strong>
+        <p>通常・超とも、発動した納品から売値が最大1.25倍。手動と自動で上乗せ枠を共有します。まとめ売り後の売上4円につき1円を加算。残り枠はフィーバー終了時や再読み込みで消えます。</p>
       </div>
       <div class="set">
         <label for="reset">データ</label>
@@ -2705,6 +2713,17 @@ const goalTx=$("goalTx"),fgEl=$("fg"),fgT=$("fgT"),fgL=$("fgL"),fgFill=document.
 const bagTx=bagEl.querySelector("span"),toolTx=toolEl.querySelector("span"),bagIco=$("bagIco");
 const setText=(el,t)=>{if(el.textContent!==t)el.textContent=t;};
 let gainSum=0,gainT=0;
+const roomEl=$("fgRoom"),paidEl=$("fgPaid");
+function showAllowance(){
+  const a=allowance;
+  let room="";
+  if(a&&a.ready){
+    const left=a.limit-a.paid;
+    room=left>0?"最大+25%・残り"+fmt(left)+"円":a.limit>0?"上乗せ 残り0円":"上乗せ枠なし";
+  }
+  setText(roomEl,room);
+  setText(paidEl,extraGain>0||(a&&a.ready&&gainSum>0&&gainT>0)?"うち加算 +"+fmt(extraGain)+"円":"");
+}
 const guideEl=$("guide");
 function guide(){
   const B=bagDef(),cap=capacity(),full=cap!==Infinity&&bagTotal()>=cap*0.6;
@@ -3987,18 +4006,83 @@ function fistArt(d,mu,H){
 }
 let upN=0,upFx=0;
 // まとめ売り: stones sold in one go (no gap over 1.2s) build a bonus up to +50% at a full load.
-// A full load (90%+) also starts FEVER: 8s of x1.5 sale price, 1.5x dig speed and 2x yield.
+// A full load adds one point. The gauge also settles after a 1.2s gap.
 let batchN=0,batchT=9,fever=0,batchBonus=1,superF=false;
-// ひげ: 5% of fevers are a 超フィーバー: dig speed and dig yield +999% (×11) and selling ×3 (instead of ×1.5)
-const SUPER_P=0.05,fevYld=()=>fever>0?(superF?11:2):1,fevSale=()=>fever>0?(superF?3:1.5):1;
+// Super fever retains the original mining bonuses. Both use one sale rule.
+const SUPER_P=0.05,fevYld=()=>fever>0?(superF?11:2):1;
 const FEVER_T=8,FEVER_NEED=4;   // gauge: each load adds (load/capacity)^2, so 4 full loads = fever; half loads barely count
 if(typeof S.feverG!=="number")S.feverG=0;
 function endBatch(){
   if(batchN>0&&fever<=0){const f=Math.min(1,batchN/batchRef());S.feverG+=f*f;
-    if(S.feverG>=FEVER_NEED){S.feverG=0;fever=FEVER_T;superF=Math.random()<SUPER_P;feverStart();}}
+    if(S.feverG>=FEVER_NEED){S.feverG=0;fever=FEVER_T;superF=Math.random()<SUPER_P;startAllowance();feverStart();}}
   batchN=0;
 }
 const batchRef=()=>bagDef().direct?Math.max(20,toolYld()*40):capacity();
+// One allowance per fever, shared by all delivery paths. Never issue or
+// reprice a shop quote here. If the next tool is hidden or sold out use
+// the last owned tier. A cheaper legacy quote is an upper bound too.
+function feverLimit(){
+  const q=nextToolOpen()?S.toolMax+1:S.toolMax;
+  const base=TOOLS[q].unlock,tag=S.pl&&S.pl[tUnKey(q)];
+  const price=Number.isFinite(tag)&&tag>0?Math.min(base,tag):base;
+  return Number.isFinite(price)&&price>0?Math.max(1,Math.floor(price/20000)):0;
+}
+let allowance=null,extraGain=0;
+function startAllowance(){
+  const a=allowance={limit:feverLimit(),eligible:0,carry:0,paid:0,ready:false};
+  // Like the existing 8-second timer, this ledger is not restored or synced.
+  // Serialize competing claims on this browser. The short lease also covers
+  // an immediate reload. No storage writes on individual sales.
+  const key=SAVE_KEY+"-fever-until";
+  function claim(lock){
+    if(allowance!==a||fever<=0)return;
+    let available=lock!==null;
+    if(available){
+      try{
+        const now=Date.now(),until=Number(localStorage.getItem(key));
+        if(until>now&&until<=now+FEVER_T*1000)available=false;
+        else localStorage.setItem(key,String(now+FEVER_T*1000));
+      }catch(_){} // Retain the in-memory cap when storage is disabled.
+    }
+    if(!available)a.limit=0;
+    a.ready=true;
+    payAllowance(a);
+    if(lock&&available)return new Promise(done=>{a.release=done;});
+  }
+  if(navigator.locks)navigator.locks.request(key,{ifAvailable:true},claim).catch(()=>claim());
+  else claim();
+}
+function finishAllowance(){
+  if(allowance&&allowance.release)allowance.release();
+  allowance=null;
+}
+// Round only the running total, never each delivery. Retain low-order
+// bits between sales and clamp before addition, including for huge loads.
+function addFeverSale(v){
+  const a=allowance;
+  if(!a||a.paid>=a.limit||!Number.isFinite(v)||v<=0)return;
+  const max=a.limit*4;
+  if(v>=max-a.eligible){
+    a.eligible=max;a.carry=0;
+  }else{
+    const delta=v-a.carry,next=a.eligible+delta;
+    a.carry=(next-a.eligible)-delta;
+    a.eligible=next;
+  }
+  payAllowance(a);
+}
+function payAllowance(a){
+  // A same-frame sale can precede the browser lock callback.
+  if(!a.ready)return;
+  // Correct floating-point drift at whole-yen boundaries (e.g. 400 × 0.29).
+  // Never round individual packets to yen, or let the tolerance scale to yen.
+  const raw=a.eligible/4;
+  const earned=Math.floor(raw+Math.min(1e-8,2*Number.EPSILON*raw));
+  const total=Math.min(a.limit,earned),extra=total-a.paid;
+  if(extra<=0)return;
+  a.paid=total;
+  S.money+=extra;gainSum+=extra;extraGain+=extra;gainT=.9;
+}
 // Outside, the special stones are priced against the best ordinary stone you have sold out here so far (S.out.mx),
 // so a lucky ★10 or a 外の石 early on is a big jackpot without skipping the whole tool ladder.
 // ★10: ×20 of that (never more than its own price), mythic: ×100, ふつう70種: ×30 → ×470, 最上位30種: ×1000 → ×100万.
@@ -4011,8 +4095,11 @@ function sell(s){
   const frac=Math.min(1,batchN/batchRef());batchBonus=1+0.5*frac*frac;
   if(frac>=1)endBatch();
   if(O&&s.t<80&&S.out&&s.t>(S.out.mx|0))S.out.mx=s.t;
-  const v=gemVal(s.t)*s.n*rateMult(S.rateLv)*colMul.sale*batchBonus*fevSale()*loopMul();
+  const v=gemVal(s.t)*s.n*rateMult(S.rateLv)*colMul.sale*batchBonus*loopMul();
   S.money+=v;S.sold+=s.n;gainSum+=v;gainT=0.9;
+  // endBatch can activate fever on this sale. Apply the capped extra
+  // once to its ordinary proceeds, including the existing batch bonus.
+  if(fever>0)addFeverSale(v);
   burst(s.x,Math.max(s.y,1),s.z,6);s.alive=false;hintEl.classList.add("off");
 }
 // is the machine roughly in front of you? (within 40° left/right)
@@ -4247,7 +4334,7 @@ function step(dt){
   if(!noFire&&(digHeld||(S.autoDig&&(target||dkT)))&&digT<=0){
     const hz=toolHz()*(fever>0?(superF?11:1.5):1)*(spAct()==="o_minigun"?mgSpin():1),want=Math.max(1,-digT*hz+1),n=Math.min(DARK()?1:12,Math.floor(want));
     digMul=want/n;for(let q=0;q<n;q++)dig();digMul=1;digT+=want/hz;if(digT<0)digT=0;}
-  batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0)batchN=0;}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
+  batchT+=dt;if(batchT>1.2&&batchN>0)endBatch();if(fever>0){fever-=dt;if(fever<=0){batchN=0;finishAllowance();}}else if(batchT>45)S.feverG=Math.max(0,S.feverG-dt*0.01); // slowly cools only after 45s without selling
   // deposit: near the machine it is automatic; from afar, face the machine and press 投げる (lobbed into the hopper)
   throwT-=dt;tickRate(dt);
   const md=Math.hypot(P.x-M.x,P.z-M.z);
@@ -4385,13 +4472,14 @@ function frame(now){
   gainT-=dt;
   {let t="";
    // ひげ: the mid-screen fever banner blocked the view, so fever info now lives in the small gauge row (top-left)
-   const ft=fever>0?(superF?`原石×11 売値×3 ${Math.ceil(fever)}秒`:`原石×2 売値×1.5 ${Math.ceil(fever)}秒`):"";
+   const ft=fever>0?`原石×${superF?11:2} 残り${Math.ceil(fever)}秒`:"";
    if(fgT.textContent!==ft){fgT.textContent=ft;fgEl.classList.toggle("on",fever>0);fgEl.classList.toggle("sup",fever>0&&superF);fgL.textContent=fever>0&&superF?"超フィーバー":"フィーバー";}
    if(fever<=0&&batchT<1.2&&batchN>0&&batchBonus>1.01)t=`まとめ売り +${Math.round((batchBonus-1)*100)}%`;
    fgFill.style.width=(fever>0?fever/FEVER_T:Math.min(1,S.feverG/FEVER_NEED))*100+"%";
    if(feverEl.textContent!==t){feverEl.textContent=t;feverEl.hidden=!t;feverEl.classList.toggle("hot",fever>0);feverEl.classList.toggle("super",fever>0&&superF);}}
   if(gainSum>0&&gainT>0){gainEl.textContent="+"+fmt(gainSum)+"円";gainEl.classList.add("on");}
-  else if(gainT<=0){gainEl.classList.remove("on");gainSum=0;}
+  else if(gainT<=0){gainEl.classList.remove("on");gainSum=extraGain=0;}
+  showAllowance();
   hud();
   saveT+=dt;if(saveT>5){saveT=0;save();}
   cloudT+=dt;if(cloudT>60&&cloudDirty){cloudT=0;cloudPush();}
