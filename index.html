@@ -2368,23 +2368,29 @@ function freeSlot(){ // merge the two closest same-gem resting piles
   for(let i=0;i<MAX;i++){const a=stones[i];if(!a.alive||!a.sleep)continue;for(let j=i+1;j<MAX;j++){const b=stones[j];if(!b.alive||!b.sleep||b.t!==a.t)continue;const d=(a.x-b.x)**2+(a.z-b.z)**2;if(d<bd){bd=d;bi=a;bj=b;}}}
   if(!bi)return null;mergeInto(bi,bj);return bi;
 }
+function nearbyPile(t,n,x,y,z,exclude=null){
+  if(n<=0)return null;
+  const radius2=16;
+  for(const q of stones){
+    if(q===exclude||!q.alive||!q.sleep||q.noPick>0||q.t!==t||q.ct>0||Math.abs(q.y-y)>=.8)continue;
+    const dx=q.x-x,dz=q.z-z,d2=dx*dx+dz*dz;
+    if(d2>=radius2)continue;
+    const steps=Math.ceil(Math.sqrt(d2)/.45);
+    let clear=true;
+    for(let k=1;k<steps;k++){
+      const f=k/steps;
+      if(solidAtWorld(x+dx*f,Math.max(q.y,y)+.3,z+dz*f)){clear=false;break;}
+    }
+    if(clear)return q;
+  }
+  return null;
+}
 function spawnStone(t,n,x,y,z,vx,vy,vz,noPick,mergeNearby=false){
   if(n<=0)return null;
-  // Merge a nearby settled ordinary pile before allocating another physical object.
+  // Merge ordinary mining drops before allocating another physical object.
   if(mergeNearby){
-    const radius2=16;
-    for(const q of stones){
-      if(!q.alive||!q.sleep||q.noPick>0||q.t!==t||q.ct>0||Math.abs(q.y-y)>=.8)continue;
-      const dx=q.x-x,dz=q.z-z,d2=dx*dx+dz*dz;
-      if(d2>=radius2)continue;
-      const steps=Math.ceil(Math.sqrt(d2)/.45);
-      let clear=true;
-      for(let k=1;k<steps;k++){
-        const f=k/steps;
-        if(solidAtWorld(x+dx*f,Math.max(q.y,y)+.3,z+dz*f)){clear=false;break;}
-      }
-      if(clear){q.n+=n;return q;}
-    }
+    const q=nearbyPile(t,n,x,y,z);
+    if(q){q.n+=n;return q;}
   }
   let s=stones.find(s=>!s.alive);
   if(!s){ // pool full: add to the nearest stone of the same gem, else free a slot by merging two piles; never drop stones
@@ -4430,7 +4436,8 @@ function step(dt){
       if(s.y>H-r){s.y=H-r;s.vy=-Math.abs(s.vy)*.3;}
       {const d=Math.hypot(s.x,s.z),lim=CAVE_R-1-r;if(d>lim){s.x*=lim/d;s.z*=lim/d;s.vx*=-.4;s.vz*=-.4;}}
       if(Math.abs(s.vy)<.01&&Math.hypot(s.vx,s.vz)<.25&&(s.y<=r+.001||solidAtWorld(s.x,s.y-r-.02,s.z))){s.sleep=true;s.vx=s.vy=s.vz=0;
-        {const mr=aliveN>350?4:0.5;for(const q of stones)if(q!==s&&q.alive&&q.sleep&&q.t===s.t&&(q.x-s.x)**2+(q.z-s.z)**2<mr&&Math.abs(q.y-s.y)<(aliveN>350?2:.6)){mergeInto(s,q);break;}}} // settled next to a pile of the same gem: becomes one bigger pile
+        if(s.ct<=0&&s.noPick<=0){const q=nearbyPile(s.t,s.n,s.x,s.y,s.z,s);if(q){mergeInto(s,q);continue;}}
+      } // settled next to a pile of the same gem: becomes one bigger pile
     }else if(!solidAtWorld(s.x,s.y-r-.02,s.z)&&s.y>r+.001){s.sleep=false;}
     if(s.noPick<=0){
       const B=bagDef(),space=cap-bagTotal(),hand=handIn();
