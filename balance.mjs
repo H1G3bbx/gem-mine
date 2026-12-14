@@ -4,7 +4,9 @@
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
-const html=readFileSync(process.argv[2] || 'index.html','utf8');
+// node balance.mjs --fever — compare sale caps against the same deliveries.
+const pace=process.argv.includes('--fever');
+const html=readFileSync(process.argv.slice(2).find(p=>p!=='--fever') || 'index.html','utf8');
 function part(from,to){
   const i=html.indexOf(from), j=html.indexOf(to,i);
   assert(i>=0&&j>i,from);
@@ -21,7 +23,11 @@ const core=[
   part('function setCell(q,','function packMountain('),
   part('const ORE=t','const oreGem='),
   part('const OTF=', 'function oTough('),
-  part('function gemVal(t)', 'function sell(s)')
+  pace?[
+    part('const BAGS=', 'const handIn='),
+    part('let batchN=', '// is the machine roughly'),
+    'function advance(dt){'+part('  batchT+=dt;','  // deposit:')+'}'
+  ].join('\n'):part('function gemVal(t)', 'function sell(s)')
 ].join('\n');
 const setup=`
   const Math=globalThis.Math;
@@ -29,6 +35,90 @@ const setup=`
   const colMul={yld:1,spd:1,sale:1},exM=colMul,pM=()=>colMul,exRaw=()=>1,EX_CAP=3;
   const oHoles=new Map(),winCol=()=>{};
 `;
+const fixtures=`
+  const nextToolOpen=()=>true,capacity=()=>BAGS[S.bagT].c,ctRoll=()=>{},burst=()=>{},feverStart=()=>{};
+  const hintEl={classList:{add(){}}},SAVE_KEY="dummy",navigator={},localStorage={getItem:()=>null,setItem(){}};
+  let gainSum=0,gainT=0;
+`;
+// One hour at a fixed tier. Use the real seller and timer, with no purchases,
+// storage, aim chains, gem compression or collection bonuses. Travel, contact
+// rate and pickup order are estimates. Auto pickup has no travel/flight delay.
+function study(cps,rocks,price,bag){
+  const rand=seeded(731);
+  Math.random=seeded(133);
+  S.bagT=bag;S.bagLv=0;S.money=S.sold=S.feverG=0;
+  const direct=bagDef().direct,cap=batchRef(),windows=[];
+  let gross=0,volume=0,fullSales=0,loads=0,fill=0,wait=0,progress=0,load={},dump=false;
+  function deliver(t,n){
+    const active=fever>0;
+    sell({t,n});
+    const cash=gemVal(t)*n*batchBonus; // all other sale multipliers are 1
+    gross+=cash;
+    if(!active){
+      volume+=cash;
+      if(!batchN){fullSales+=volume;loads++;volume=0;}
+    }
+    if(fever>0){
+      if(windows.at(-1)?.id!==allowance)windows.push({id:allowance,super:superF,value:0});
+      windows.at(-1).value+=cash;
+    }
+  }
+  // Cloth bag: one packet per 80 ms. Pump: one per species in the same
+  // frame. Outside: up to three piles per species per strike, as in oGain.
+  function unload(){
+    const types=Object.keys(load).map(Number);
+    if(direct||bagDef().dump){
+      for(const t of types){
+        const m=direct?Math.min(3,load[t]):1;
+        for(let j=0;j<m;j++)deliver(t,Math.floor(load[t]/m)+(j<load[t]%m?1:0));
+      }
+      fill=0;load={};
+    }else{
+      const t=types.at(-1),n=Math.min(load[t],Math.ceil(cap/10));
+      deliver(t,n);load[t]-=n;fill-=n;
+      if(!load[t])delete load[t];
+    }
+    if(!direct){dump=fill>0;wait=dump ? .08 : 2;}
+  }
+  const dt=1/60,hz=toolHz(),yield0=toolYld();
+  let debt=0;
+  for(let frame=0;frame<3600*60;frame++){
+    advance(dt);
+    if((wait-=dt)>0)continue;
+    if(dump){unload();continue;}
+    progress+=dt*hz*(fever>0?(superF?11:1.5):1);
+    if(progress<1)continue;
+    const hits=Math.floor(progress);progress-=hits;
+    debt+=hits*cps/hz;
+    while(debt>=1){
+      debt--;
+      const t=Math.max(0,rocks[Math.floor(rand()*rocks.length)][1]);
+      const n=Math.min(direct?Infinity:cap-fill,Math.round(ORE(t)*yield0*fevYld()));
+      load[t]=(load[t]||0)+n;fill+=n;
+      if(!direct&&fill>=cap){dump=true;wait=2;debt=progress=0;break;}
+    }
+    if(direct&&fill>0)unload();
+  }
+  const sum=fn=>windows.reduce((s,w)=>s+fn(w),0);
+  const normal=sum(w=>Number(!w.super)),rare=windows.length-normal;
+  const show=n=>Number(n.toPrecision(5));
+  console.log(TOOLS[S.tool].name,bagDef().name,'次の価格',price,'岩/秒',show(cps),
+    '満載相当平均',show(fullSales/loads),'通常/超',normal,rare,'加算前売上',show(gross));
+  console.log('方式 通常平均 超平均 全発動平均 加算/時 加算前売上比(%) 上限到達数');
+  function report(name,paid,limit){
+    const total=sum(paid);
+    console.log(name,show(sum(w=>w.super?0:paid(w))/normal),show(sum(w=>w.super?paid(w):0)/rare),
+      show(total/windows.length),show(total),show(total/gross*100),limit?sum(w=>Number(paid(w)>=limit)):'-');
+  }
+  report('旧倍率',w=>w.value*(w.super?2:.5));
+  for(const divisor of [20000,1000,400,200]){
+    const limit=Math.max(1,Math.floor(price/divisor));
+    report(100/divisor+'%',w=>Math.min(limit,Math.floor(w.value/4)),limit);
+  }
+  report('実装',w=>w.id.paid,feverLimit());
+  assert(Math.abs(gross+sum(w=>w.id.paid)-S.money)<gross*1e-9);
+  S.money=0;S.pl={};finishAllowance();fever=batchN=0;batchT=9;
+}
 function simulate(){
   if(O){TOOLS.splice(0,TOOLS.length,...OTOOLS);outInit();}
   // Sample actual layers by volume. A grade belongs to the first tool
@@ -88,14 +178,19 @@ function simulate(){
     let tracks=0;
     for(let j=0;j<(t.sp?3:2);j++)for(let lv=0;lv<5;lv++)tracks+=toolCost(j,lv);
     assert(tracks>0&&Number.isFinite(tracks));
+    if(pace){
+      if(!O&&i===0)study(cps,rock,price,0);
+      if(!O&&i===7)study(cps,rock,price,3);
+      if(O&&i===25)study(cps,rock,price,5);
+    }
     rows.push([O?'山':'洞',i+1,next.name,cps.toFixed(1),income.toPrecision(3),
       next.unlock.toPrecision(4), (next.unlock/income).toPrecision(3),
       t.unlock?(next.unlock/t.unlock).toPrecision(3):'-',rock.length,(boosted/(9*income)).toPrecision(3),(tracks/price).toPrecision(3)]);
   }
   return rows;
 }
-console.log('場所 現道具# 次の道具 岩/秒 円/分 価格 必要分 価格比 標本数 売値9倍時の分 Lv5費用比');
+if(!pace)console.log('場所 現道具# 次の道具 岩/秒 円/分 価格 必要分 価格比 標本数 売値9倍時の分 Lv5費用比');
 for(const O of [false,true]){
-  const rows=runInNewContext(setup+core+'\n('+simulate.toString()+')()',{O,assert,indexed:html.includes('function incomeIndex('),htmlRapid:html.includes("lastRapid")});
-  rows.forEach(r=>console.log(r.join(' ')));
+  const rows=runInNewContext(setup+core+(pace?fixtures+study.toString():'')+'\n('+simulate.toString()+')()',{O,pace,console,assert,indexed:html.includes('function incomeIndex('),htmlRapid:html.includes("lastRapid")});
+  if(!pace)rows.forEach(r=>console.log(r.join(' ')));
 }
