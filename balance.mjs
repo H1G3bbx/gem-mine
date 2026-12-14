@@ -123,7 +123,7 @@ function simulate(){
   if(O){TOOLS.splice(0,TOOLS.length,...OTOOLS);outInit();}
   // Sample actual layers by volume. A grade belongs to the first tool
   // that can dig it at full power. Carry the highest regular sale forward.
-  assert.equal(TOOLS.length,O?29:20);
+  assert.equal(TOOLS.length,O?30:20);
   const layers=TOOLS.map(()=>[]);
   if(O){
     const rnd=seeded(71);
@@ -149,8 +149,8 @@ function simulate(){
   const rows=[];
   for(let i=0;i<TOOLS.length-1;i++){
     S.tool=S.toolMax=i;
-    const t=TOOLS[i], next=TOOLS[i+1], rock=layers[i];
-    const hits=O?spVal()*(ONM[t.sp]||1)/(i<10?1:i<20?OTF[i-10]:OTF3[i-20]):contacts[i];
+    const t=TOOLS[i], next=TOOLS[i+1], rock=layers[i].length?layers[i]:layers[i-1];   // 連鎖発破 shares ロケラン's rock (same tier)
+    const hits=O?spVal()*(ONM[t.sp]||1)/(i<10?1:i<20?OTF[i-10]:OTF3[Math.min(7,i-20)]):contacts[i];
     const crit=t.sp==='crit'?spVal():0;
     const dmg=t.dmg*({skim:0.7,sonic:0.5,vacuum:0.5,freeze:0.3*spVal(),rapid:2}[t.sp]||1);
     let blows=0, cash=0;
