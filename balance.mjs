@@ -163,13 +163,21 @@ function simulate(){
     const cps=hits*toolHz()*rock.length/blows, income=cps*cash/rock.length*60;
     assert(Number.isFinite(income)&&income>0&&next.unlock>t.unlock);
     const price=unlockP(i+1);
-    assert.equal(price,next.unlock);
+    assert(Math.abs(price/purchaseBase(i+1)-1)<0.0005);
+    // At throughput drops, keeping the previous price would also extend slow stages.
+    const stepDown=O?[11,21]:[8];
+    assert.equal(price<purchaseBase(i),stepDown.includes(i+1));
+    assert(price>=next.unlock);
+    S.pl[tUnKey(i+1)]=next.unlock;
+    assert.equal(unlockP(i+1),next.unlock);
+    S.pl[tUnKey(i+1)]=price;
     // Only sale changes, so a 9x windfall earns exactly 9x for these samples.
     colMul.sale=9;
     assert.equal(unlockP(i+1),price); // tag is fixed
     S.pl={};
     const boosted=unlockP(i+1);
-    assert(Math.abs(boosted/price-(indexed?3:1))<0.001);
+    const base=purchaseBase(i+1);
+    assert.equal(boosted,Math.max(base,Math.round(Number((base*(indexed?3:1)).toPrecision(4)))));
     S.money=price*300;
     assert.equal(unlockP(i+1),boosted);
     S.pl={};
@@ -184,8 +192,8 @@ function simulate(){
       if(O&&i===25)study(cps,rock,price,5);
     }
     rows.push([O?'山':'洞',i+1,next.name,cps.toFixed(1),income.toPrecision(3),
-      next.unlock.toPrecision(4), (next.unlock/income).toPrecision(3),
-      t.unlock?(next.unlock/t.unlock).toPrecision(3):'-',rock.length,(boosted/(9*income)).toPrecision(3),(tracks/price).toPrecision(3)]);
+      price.toPrecision(4), (price/income).toPrecision(3),
+      t.unlock?(price/purchaseBase(i)).toPrecision(3):'-',rock.length,(boosted/(9*income)).toPrecision(3),(tracks/price).toPrecision(3)]);
   }
   return rows;
 }
