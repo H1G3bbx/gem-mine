@@ -3070,8 +3070,13 @@ function renderShop(){
       h+=row({id:"sp",icon:ti,name:SP.name,lv:S.spLv,max:LV_MAX,pips:pips(S.spLv),eff:SP.txt(now),price:S.spLv<LV_MAX?cost.sp():null});}
     h+=pSlotsHtml();
     const mx=v=>!FIST()&&v>=EX_CAP?"MAX":"×"+(v<100?v.toFixed(2):fmt(v));
-    {const b=Math.min(exBreak(),breakRoom());
-    h+=`<h3>宝石で強化　<span class="mul">速さ${mx(exM.spd)}　獲得量${mx(exM.yld)}　威力${mx(exM.dmg)}${b?`（硬さ${fullTier(S.tool)+b+1}まで全力）`:""}</span></h3>`;}
+    {const b=Math.min(exBreak(),breakRoom()),pending=exM.dmg>=EX_CAP&&b<breakRoom();
+    h+=`<h3>宝石で強化　<span class="mul">速さ${mx(exM.spd)}　獲得量${mx(exM.yld)}　威力${pending?"×3":mx(exM.dmg)}${b?`（通常時は硬さ${fullTier(S.tool)+b+1}まで全力）`:""}</span></h3>`;
+    if(pending){
+      const start=EX_CAP*1.6**b,end=EX_CAP*1.6**(b+1);
+      const left=Math.max(1,100-Math.floor(100*(Math.max(start,exRaw("dmg"))-start)/(end-start)+1e-9));
+      h+=`<p class="toolTip">次の硬さ突破まで残り${left}%</p>`;
+    }}
     if(FIST()){const o=S.ougi||0,w=fistWind();
       h+=`<div class="ougi">`+OUGI.map((q,i)=>i<o?`<span class="on">◆${q.name}</span>`:i===o?`<span class="next">◇${q.name}<i style="--p:${Math.min(100,(S.spdLv<LV_MAX||S.yldLv<LV_MAX?0:Math.log10(Math.max(1,exM.dmg))/Math.log10(q.need)*100)).toFixed(0)}%"></i></span>`:`<span class="lock">◇？？？</span>`).join("")+`</div>`;
       // what unlocks the next art, as three checks (ひげ: couldn't tell how to learn them)
