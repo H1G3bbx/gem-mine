@@ -62,6 +62,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hid
 #throwBtn.solo{right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:96px;height:96px}
 #throwBtn:disabled{border-color:var(--bad);background:rgba(122,111,132,.15);color:var(--muted);box-shadow:none}
 #joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(244,238,230,.35);background:rgba(244,238,230,.06);pointer-events:none}
+#joy.walk{border-color:rgba(70,224,200,.8);background:rgba(70,224,200,.16)}
+#joy.walk #knob{display:none}
+#joy.walk::after{content:"▲";position:absolute;left:0;right:0;top:50%;margin-top:-.6em;text-align:center;font-size:28px;color:rgba(70,224,200,.95)}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(244,238,230,.55)}
 #cross{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;border:2px solid rgba(244,238,230,.75);pointer-events:none}
 #hard{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);max-width:86vw;white-space:nowrap;font-size:13px;font-weight:700;color:#ffb3a0;background:rgba(40,12,12,.72);border:1px solid rgba(255,120,100,.5);border-radius:999px;padding:3px 10px;pointer-events:none}
@@ -420,7 +423,7 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
   <button id="throwBtn" class="act" type="button" hidden><img src="assets/icon_deposit.png" alt=""><span>投げる</span></button>
   <button id="digBtn" class="act" type="button"><img src="assets/icon_mine.png" alt=""><span>掘る</span></button>
   <div id="joy" hidden><div id="knob"></div></div>
-  <div id="hint">左の親指で移動、右の親指で見回す。<br><span id="aimHint"></span>拾った原石は、左の光るマシーンに「投げる」とお金になる！<br>右の小さいマシーンで「磨く」と宝石になる。</div>
+  <div id="hint"><span id="moveHint">左の親指で移動、右の親指で見回す。</span><br><span id="aimHint"></span>拾った原石は、左の光るマシーンに「投げる」とお金になる！<br>右の小さいマシーンで「磨く」と宝石になる。</div>
   <div id="guide" hidden></div>
   <div id="shop" class="modal" hidden>
     <div class="sheet" role="dialog" aria-label="強化">
@@ -467,6 +470,10 @@ body.intro .hud,body.intro #prog,body.intro .top-right,body.intro #handImg,body.
       <div class="set">
         <label for="lite">軽量モード <input id="lite" type="checkbox" style="width:auto"></label>
         <p>道具と原石は従来の絵に戻し、描画解像度を抑えます。この端末だけに保存し、次の起動から反映します。</p>
+      </div>
+      <div class="set">
+        <label for="one">片手で操作 <input id="one" type="checkbox" style="width:auto"></label>
+        <p>1本の指だけで遊べる。なぞると見回し、押したまま止めると前に歩く（歩きながらなぞると曲がる）。この端末だけに保存</p>
       </div>
       <div class="set">
         <label for="auto">自動で掘る <input id="auto" type="checkbox" checked style="width:auto"></label>
@@ -2700,9 +2707,24 @@ const keys={};let throwHeld=false,digHeld=false,throwT=0,digT=0;
 const joy={id:null,ox:0,oy:0,dx:0,dy:0},look={id:null,x:0,y:0};
 const $=id=>document.getElementById(id);
 const app=$("app"),joyEl=$("joy"),knob=$("knob");
+// One-hand mode (ひげ 2026-12-15): one finger anywhere does both. Drag = look around. Press and keep the finger
+// still for a moment = walk forward; dragging while walking steers. A screen setting in its own localStorage key, not the save.
+const ONE_KEY="gem-mine-onehand";let oneHand=false;try{oneHand=localStorage.getItem(ONE_KEY)==="1";}catch(_){}
+const one={id:null,x0:0,y0:0,t0:0,moved:false,walk:false};
+function oneEnd(){one.id=null;one.walk=false;joyEl.hidden=true;joyEl.classList.remove("walk");}
+function oneTick(){
+  if(one.id===null||one.walk||one.moved||performance.now()-one.t0<260)return;
+  one.walk=true;joyEl.classList.add("walk");joyEl.style.left=look.x+"px";joyEl.style.top=look.y+"px";joyEl.hidden=false;
+  try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}
+}
 const modalOpen=()=>!$("welcome").hidden||!$("shop").hidden||!$("settings").hidden||!$("pol").hidden||!$("col").hidden;
 app.addEventListener("pointerdown",e=>{
   if(e.target.closest("button,input,.modal,#tool,#drawer"))return;
+  if(oneHand&&e.pointerType!=="mouse"){   // a new finger always takes over (iOS can drop pointerup)
+    joy.id=null;joy.dx=joy.dy=0;oneEnd();
+    one.id=e.pointerId;one.x0=e.clientX;one.y0=e.clientY;one.t0=performance.now();one.moved=false;
+    look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;return;
+  }
   if(e.pointerType!=="mouse"&&e.clientX<innerWidth*0.45){
     joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.dx=joy.dy=0;
     joyEl.style.left=e.clientX+"px";joyEl.style.top=e.clientY+"px";joyEl.hidden=false;knob.style.transform="";
@@ -2710,19 +2732,23 @@ app.addEventListener("pointerdown",e=>{
 });
 // ひげ: the view sometimes stopped turning. iOS can drop pointerup/cancel, leaving a finger "held" forever;
 // a new finger now always takes over, and lifting every finger clears both.
-addEventListener("touchend",e=>{if(e.touches.length===0){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;look.id=null;}},true);
-addEventListener("touchcancel",e=>{if(e.touches.length===0){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;look.id=null;}},true);
+addEventListener("touchend",e=>{if(e.touches.length===0){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;look.id=null;oneEnd();}},true);
+addEventListener("touchcancel",e=>{if(e.touches.length===0){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;look.id=null;oneEnd();}},true);
 app.addEventListener("pointermove",e=>{
   if(e.pointerId===joy.id){
     let dx=e.clientX-joy.ox,dy=e.clientY-joy.oy;const l=Math.hypot(dx,dy),m=50;
     if(l>m){dx*=m/l;dy*=m/l;}joy.dx=dx/m;joy.dy=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`;
   }else if(e.pointerId===look.id){
+    if(e.pointerId===one.id){
+      if(!one.walk&&!one.moved&&Math.hypot(e.clientX-one.x0,e.clientY-one.y0)>9)one.moved=true;
+      if(one.walk){joyEl.style.left=e.clientX+"px";joyEl.style.top=e.clientY+"px";}
+    }
     const k=(e.pointerType==="mouse"?0.003:0.004)*S.sens;
     P.yaw-=(e.clientX-look.x)*k;P.pitch-=(e.clientY-look.y)*k;
     P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch));look.x=e.clientX;look.y=e.clientY;
   }
 });
-function endPtr(e){if(e.pointerId===joy.id){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}if(e.pointerId===look.id)look.id=null;}
+function endPtr(e){if(e.pointerId===joy.id){joy.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}if(e.pointerId===one.id)oneEnd();if(e.pointerId===look.id)look.id=null;}
 app.addEventListener("pointerup",endPtr);app.addEventListener("pointercancel",endPtr);
 app.addEventListener("contextmenu",e=>e.preventDefault());
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;keys[e.code]=true;if(e.code==="Space"||e.code==="KeyF")throwHeld=true;if(e.code==="KeyE")digHeld=true;});
@@ -3115,7 +3141,7 @@ function holdTick(now){
     holdUp.next=now+110;renderShop();hud();if(!any)holdUp.rep=false;
   }
 }
-function openModal(id){restArm();$(id).hidden=false;const sc=$(id).querySelector(".sheet");if(sc)sc.scrollTop=0;throwHeld=digHeld=false;joy.id=look.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;}
+function openModal(id){restArm();$(id).hidden=false;const sc=$(id).querySelector(".sheet");if(sc)sc.scrollTop=0;throwHeld=digHeld=false;joy.id=look.id=null;joy.dx=joy.dy=0;joyEl.hidden=true;oneEnd();}
 $("shopBtn").addEventListener("click",()=>{shopView="list";renderShop();openModal("shop");});
 $("setBtn").addEventListener("click",()=>{syncSettings();syncNG();openModal("settings");});
 // ---- 強くてニューゲーム: after 777億, start again from the first mountain keeping the 図鑑, 奥義 and the one-time buys.
@@ -3186,7 +3212,8 @@ document.querySelectorAll(".modal").forEach(m=>{
   m.addEventListener("pointerdown",e=>{if(e.target===m)m.hidden=true;});
   m.querySelector(".close").addEventListener("click",()=>{m.hidden=true;});
 });
-function syncSettings(){$("sens").value=S.sens;$("sensOut").textContent=(+S.sens).toFixed(2);$("fov").value=S.hfov;$("fovOut").textContent=S.hfov+"°";$("pan").checked=!!S.panini;$("auto").checked=!!S.autoDig;}
+function syncSettings(){$("sens").value=S.sens;$("sensOut").textContent=(+S.sens).toFixed(2);$("fov").value=S.hfov;$("fovOut").textContent=S.hfov+"°";$("pan").checked=!!S.panini;$("auto").checked=!!S.autoDig;$("one").checked=oneHand;}
+$("one").addEventListener("change",e=>{oneHand=e.target.checked;try{localStorage.setItem(ONE_KEY,oneHand?"1":"0");}catch(_){}oneEnd();oneHint();});
 $("sellTog").addEventListener("click",()=>{S.manual=!S.manual;save();hud();drPoke();});
 $("auto").addEventListener("change",e=>{S.autoDig=e.target.checked;digBtn.hidden=S.autoDig;save();});
 $("sens").addEventListener("input",e=>{S.sens=+e.target.value;$("sensOut").textContent=S.sens.toFixed(2);save();});
@@ -3203,6 +3230,7 @@ $("reset").addEventListener("click",e=>{
   location.reload();
 });
 $("aimHint").textContent=S.autoDig?"右指で原石を狙うと獲得量アップ！":"「掘る」を押したまま右指で狙えるよ。";
+function oneHint(){setText($("moveHint"),oneHand?"なぞって見回す。押したまま止めると前に歩く。":"左の親指で移動、右の親指で見回す。");}oneHint();
 if(S.sold>0)hintEl.classList.add("off");
 // any touch hides the hint box (ひげ: it sits in the middle and could not be dismissed); each hint shows only until touched once
 let hintFullShown=false,hintFullDone=false;
@@ -4364,6 +4392,7 @@ getBtn.addEventListener("click",()=>{const m=mythHere;if(!m||m.l>=colH[m.c]||cty
 function step(dt){
   if(introT>=0){introCam(dt);return;}
   let mx=joy.dx,mz=joy.dy;
+  oneTick();if(one.walk)mz-=1;
   if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;
   if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
   const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
