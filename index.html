@@ -4143,7 +4143,12 @@ function fistArt(d,mu,H,hit){
     const cx=hit?X0+(hit.c%NX+.5)*CS:P.x-Math.sin(P.yaw)*dist;
     const cz=hit?Z0+(Math.floor(hit.c/NX)+.5)*CS:P.z-Math.cos(P.yaw)*dist;
     smashAt(cylinder(cx,cz,w.up,0,NY),d*(10+L*L),mu);upFx=0.35;shake=.7;
-    const top=Math.max(2,colTop(cx,cz))+6;for(let k=0;k<3;k++){const ox=(Math.random()-.5)*w.up,oz=(Math.random()-.5)*w.up;zap(jag([cx+ox,0.2,cz+oz],[cx+ox,top,cz+oz],8),k?0xb8a0ff:0x9fe8ff,0.3);}
+    const y=hit?(WY+hit.l+.5)*CS:0,top=Math.max(2,colTop(cx,cz),y)+6;
+    if(hit){
+      const hand=new THREE.Vector3(.26,-.22,-.65).applyQuaternion(camera.quaternion);
+      zap(jag([P.x+hand.x,EYE()+hand.y,P.z+hand.z],[cx,y,cz],10),0xb8efff,.14);
+    }
+    for(let k=0;k<3;k++){const offset=k||!hit?w.up:0,ox=(Math.random()-.5)*offset,oz=(Math.random()-.5)*offset;zap(jag([cx+ox,0.2,cz+oz],[cx+ox,top,cz+oz],8),k?0xb8a0ff:0x9fe8ff,0.3);}
     flash(cx,1,cz,w.up*1.5,0x9fe8ff,0.3);flash(cx,top-3,cz,w.up,0xffffff,0.25);try{navigator.vibrate&&navigator.vibrate([30,20,80]);}catch(_){}}
 }
 let upN=0,upFx=0;
