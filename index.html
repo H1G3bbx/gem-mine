@@ -4118,13 +4118,13 @@ function digCore(primary){
   case "snap":{ball(hx,hy,hz,v,d*2,0xffffff,0.6);shake=.6;return;}
   case "cosmos":{const L=surface(hx,hz,v,3);L.push(H);smashAt(L,d,mu);for(let k=0;k<8;k++){const a=k/8*Math.PI*2;flash(hx+Math.cos(a)*v*0.6,hy,hz+Math.sin(a)*v*0.6,1,col,0.4);}return;}
   }
-  if(FIST()&&(S.ougi||0)>0){fistArt(d,mu,H);return;}
+  if(FIST()&&(S.ougi||0)>0){fistArt(d,mu,H,hit);return;}
   const at=smashAt([H],d,mu);if(at)burst(at.x,at.y,at.z,8,1.2);   // ドリル etc: one cell, fast
 }
 const jetTo=new THREE.Vector3(),jetS=new THREE.Vector3(),jetUp=new THREE.Vector3(0,1,0);
 // 素手 with its secret arts: blades of wind fly along the aim (fanned out by 真空扇), each piercing N cells;
 // 旋風 bursts a whirl at every pierced cell; 神風 repeats the whole thing a few times. Drawn as faint air rings.
-function fistArt(d,mu,H){
+function fistArt(d,mu,H,hit){
   const w=fistWind(),ex=1.6,yaw0=P.yaw,pitch=P.pitch;
   const shot=()=>{const L=[H],ends=[];
     for(let b=0;b<w.fan;b++){const a=yaw0+(w.fan>1?(b/(w.fan-1)-0.5)*w.spread:0),dx=-Math.sin(a)*Math.cos(pitch),dy=Math.sin(pitch),dz=-Math.cos(a)*Math.cos(pitch);
@@ -4138,9 +4138,17 @@ function fistArt(d,mu,H){
     if(windCd<=0){windCd=0.08;const k=Math.max(1,Math.floor(ends.length/6));for(let i=0;i<ends.length;i+=k){const e=ends[i];wind(e[0],e[1],e[2],Math.min(0.45,e[3]/40),ends.length>6?1:3);}}};
   shot();for(let k=1;k<=w.waves;k++)later(k*0.12,shot);
   if(w.up&&++upN>=Math.max(1,5-Math.floor((fistL()-6)/2))){upN=0;   // 雷神昇拳: a dash and a rising uppercut; lightning runs up the torn-out column. Every 5th punch at first, every punch once strong enough
-    const L=fistL(),fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),dist=Math.min(w.reach,3+w.up*2),cx=P.x+fx*dist,cz=P.z+fz*dist;
+    // Use the first targeted column even if the wind strike just cleared its surface.
+    const L=fistL(),dist=Math.min(w.reach,3+w.up*2);
+    const cx=hit?X0+(hit.c%NX+.5)*CS:P.x-Math.sin(P.yaw)*dist;
+    const cz=hit?Z0+(Math.floor(hit.c/NX)+.5)*CS:P.z-Math.cos(P.yaw)*dist;
     smashAt(cylinder(cx,cz,w.up,0,NY),d*(10+L*L),mu);upFx=0.35;shake=.7;
-    const top=Math.max(2,colTop(cx,cz))+6;for(let k=0;k<3;k++){const ox=(Math.random()-.5)*w.up,oz=(Math.random()-.5)*w.up;zap(jag([cx+ox,0.2,cz+oz],[cx+ox,top,cz+oz],8),k?0xb8a0ff:0x9fe8ff,0.3);}
+    const y=hit?(WY+hit.l+.5)*CS:0,top=Math.max(2,colTop(cx,cz),y)+6;
+    if(hit){
+      const hand=new THREE.Vector3(.26,-.22,-.65).applyQuaternion(camera.quaternion);
+      zap(jag([P.x+hand.x,EYE()+hand.y,P.z+hand.z],[cx,y,cz],10),0xb8efff,.14);
+    }
+    for(let k=0;k<3;k++){const offset=k||!hit?w.up:0,ox=(Math.random()-.5)*offset,oz=(Math.random()-.5)*offset;zap(jag([cx+ox,0.2,cz+oz],[cx+ox,top,cz+oz],8),k?0xb8a0ff:0x9fe8ff,0.3);}
     flash(cx,1,cz,w.up*1.5,0x9fe8ff,0.3);flash(cx,top-3,cz,w.up,0xffffff,0.25);try{navigator.vibrate&&navigator.vibrate([30,20,80]);}catch(_){}}
 }
 let upN=0,upFx=0;
